@@ -1,7 +1,7 @@
 {
-  "name": "NHL Pronos — buteur, passeur, pointeur",
-  "short_name": "NHL Pronos",
-  "description": "Quel marché jouer sur chaque match NHL, et pourquoi. Podiums du jour, analyses chiffrées, probabilités et indice de confiance.",
+  "name": "NHL PRO — Hockey Analytics",
+  "short_name": "NHL PRO",
+  "description": "Résultats NHL, scores officiels, analyses statistiques, probabilités et suivi des matchs.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "/",
