@@ -1813,7 +1813,7 @@ const PROXY_CORS = {
 const proxyJson = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json; charset=utf-8", ...PROXY_CORS },
 });
-const proxyDateValid = (d) => /^\\d{4}-\\d{2}-\\d{2}$/.test(d)
+const proxyDateValid = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d)
   && !isNaN(Date.parse(d + "T00:00:00Z"))
   && new Date(d + "T00:00:00Z").toISOString().slice(0, 10) === d;
 
@@ -1874,7 +1874,7 @@ export default {
   async fetch(request, env, ctx) {
     ENV = env || {};
     const routeUrl = new URL(request.url);
-    const route = routeUrl.pathname.replace(/\\/+$/, "") || "/";
+    const route = routeUrl.pathname.replace(/\/+$/, "") || "/";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: PROXY_CORS });
     if (route === "/healthz") return proxyJson({ ok: true, service: "nhl-telegram-bot", bot: !!TOKEN(), ts: new Date().toISOString() });
     if (route === "/live" && request.method === "GET") {
