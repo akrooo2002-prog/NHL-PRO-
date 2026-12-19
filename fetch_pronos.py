@@ -157,11 +157,15 @@ def _club_stats_for_season(season):
             return _CLUB_STATS_CACHE[season]
 
         index = fetch_team_index()
-        teams = sorted(index)
+        # Arizona est le même club que Utah avant le changement de nom
+        # (saison 2024-25). L'API conserve l'ancien tricod ARI pour ces saisons.
+        api_teams = [(abbr, "ARI" if abbr == "UTA" and int(season) < 20242025 else abbr)
+                     for abbr in sorted(index)]
         skaters_by_id, goalies_by_id, team_rows = {}, {}, []
 
-        def load_team(abbr):
-            return abbr, get(f"{WEB}/club-stats/{abbr}/{season}/2", tries=3)
+        def load_team(pair):
+            abbr, api_abbr = pair
+            return abbr, get(f"{WEB}/club-stats/{api_abbr}/{season}/2", tries=3)
 
         with ThreadPoolExecutor(min(WORKERS, 8)) as ex:
             results = list(ex.map(load_team, api_teams))
