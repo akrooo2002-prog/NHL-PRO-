@@ -1529,10 +1529,14 @@ async function enregistrePronos(date, d) {
   const vieux = await ENV.GARDIENS.get(cle, "json").catch(() => null);
   const jeux = await jourAdapte(date, d);
   if (!jeux.length) return;
-  if (vieux && vieux.picks && vieux.picks.length) {
-    const premier = jeux.map((g) => String(g.startUtc || "9999")).sort()[0];
-    if (new Date(premier) <= new Date()) return;        // 1re mise au jeu → prono figée
-  }
+  // Garde-fou anti-fuite temporelle : même sans snapshot précédent, on ne
+  // crée JAMAIS de pronostic après le début du premier match de la journée.
+  // Sinon un premier appel tardif pourrait enregistrer des picks avec le match
+  // déjà commencé et contaminer l'auto-calibrage avec de l'information future.
+  const premier = jeux.map((g) => String(g.startUtc || "9999")).sort()[0];
+  if (!premier || new Date(premier) <= new Date()) return;
+  // Avant le premier coup d'envoi, le snapshot peut être actualisé. Après,
+  // la garde ci-dessus le rend immuable.
   const picks = snapshotPicksDe(jeux);
   if (picks.length)
     await ENV.GARDIENS.put(cle, JSON.stringify({ ts: Date.now(), date, picks }),
