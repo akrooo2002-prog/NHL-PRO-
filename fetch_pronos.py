@@ -275,17 +275,34 @@ def fetch_teams(season):
     return _club_stats_for_season(season)[2]
 
 def fetch_bios(pids):
-    """Carrière NHL + repêchage, par lots de 60 joueurs."""
+    """Carrière NHL + repêchage depuis les saisons, sans filtre playerId invalide.
+
+    Le rapport /skater/bios accepte le filtre seasonId mais l'API NHL rejette
+    les expressions playerId=... OR ... avec GAME_OR_PLAYER_ID. On récupère
+    donc les bios par saison (petit nombre de requêtes), puis on ne conserve
+    que les joueurs des effectifs demandés.
+    """
+    wanted = {str(p) for p in pids}
+    if not wanted:
+        return {}
     out = {}
-    lots = [pids[i:i + 60] for i in range(0, len(pids), 60)]
-    def un_lot(lot):
-        expr = " or ".join(f"playerId={p}" for p in lot)
-        d = get(f"{REST}/skater/bios", {"cayenneExp": expr, "limit": "100", "start": "0"})
+
+    def une_saison(season):
+        d = get(f"{REST}/skater/bios", {
+            "cayenneExp": f"seasonId={season}", "limit": "-1", "start": "0"
+        })
         return (d or {}).get("data", [])
-    with ThreadPoolExecutor(WORKERS) as ex:
-        for res in ex.map(un_lot, lots):
-            for r in res:
-                out[str(r["playerId"])] = r
+
+    with ThreadPoolExecutor(min(WORKERS, 6)) as ex:
+        for rows in ex.map(une_saison, SEASONS):
+            for row in rows:
+                pid = str(row.get("playerId") or "")
+                if pid in wanted:
+                    # Les bios étant répétées selon les saisons, garder la ligne
+                    # la plus récente qui contient des données de carrière.
+                    previous = out.get(pid)
+                    if previous is None or int(row.get("seasonId") or 0) >= int(previous.get("seasonId") or 0):
+                        out[pid] = row
     return out
 
 
