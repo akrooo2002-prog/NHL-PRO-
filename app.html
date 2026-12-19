@@ -750,7 +750,9 @@ let REND=0;
 async function render(){
   const tok=++REND;
   const m=$("#main"); m.innerHTML='<div class="card"><p class="note spin-note">Chargement…</p></div>';
-  if(S.tab==="dashboard") await rDashboard(m);\n  else if(S.tab==="odds") await rOdds(m);\n  else if(S.tab==="results") await rResults(m);
+  if(S.tab==="dashboard") await rDashboard(m);
+  else if(S.tab==="odds") await rOdds(m);
+  else if(S.tab==="results") await rResults(m);
   else if(S.tab==="podium") await rPodium(m);
   else if(S.tab==="top") await rTop(m);
   else if(S.tab==="matchs") await rMatchs(m);
@@ -968,7 +970,7 @@ function resultState(g){
   return "upcoming";
 }
 function resultName(t){return (t&&t.name&&t.name.default)||t.abbrev||"Équipe";}
-function resultScore(t){return Number.isFinite(Number(t&&t.score))?Number(t.score):"—";}
+function resultScore(t){return !t||t.score==null||t.score===""?"—":(Number.isFinite(Number(t.score))?Number(t.score):"—");}
 async function fetchResults(date,force){
   if(!force&&S.resultsCache[date])return S.resultsCache[date];
   const path=S.api?(PROXY+"live?date="+date):("api/live?date="+date);
