@@ -12,6 +12,9 @@
 name: Rafraîchir les analyses
 
 on:
+  push:
+    branches:
+      - refonte/apple-model-audit
   schedule:
     # toutes les 2 h : les clubs confirment leurs gardiens au fil de la journée
     # (Daily Faceoff) — chaque passage capte les nouvelles confirmations.
@@ -98,6 +101,7 @@ jobs:
           ls -lh site.zip
 
       - name: Publication du site et des fonctions sur Netlify
+        if: github.ref == 'refs/heads/main'
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
