@@ -761,9 +761,9 @@ async function render(){
   else if(S.tab==="live") await rLive(m);
   else rMethode(m);
   if(tok!==REND||!m.isConnected) return;
-  $("#foot").innerHTML="Sources : <code>api.nhle.com/stats/rest/en</code> (stats officielles) et "
-    +"<code>api-web.nhle.com/v1</code> (calendrier, effectifs, gardiens, scores). "
-    +"Aucune cote : classement 100 % statistique. Généré le "+esc(S.d.generatedUtc)+".";
+  $("#foot").innerHTML="Sources : <code>api.nhle.com</code> (statistiques et résultats officiels), "
+    +"<code>SportsGameOdds</code> (marchés et cotes, si le flux est disponible). "
+    +"Les probabilités du modèle sont des estimations, pas des garanties. Généré le "+esc(S.d.generatedUtc)+".";
 }
 const goDetail=id=>{S.game=id;S.tab="detail";nav();render();
   try{history.replaceState(null,"","#/match/"+id);}catch(e){}
