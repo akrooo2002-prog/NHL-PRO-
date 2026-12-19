@@ -5,6 +5,7 @@
 #   wrangler secret put GITHUB_REPO      ->  ton-pseudo/ton-depot
 #   wrangler secret put GITHUB_TOKEN     ->  jeton GitHub (droit « Actions: write »)
 #   wrangler secret put REFRESH_TOKEN    ->  une phrase longue au hasard (facultatif)
+#   wrangler secret put SGO_API_KEY      ->  clé SportsGameOdds (pour /odds)
 
 name = "nhl-pronos-proxy"
 main = "worker.js"
