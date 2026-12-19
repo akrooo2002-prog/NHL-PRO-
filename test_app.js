@@ -107,7 +107,7 @@ sandbox.window = sandbox; sandbox.globalThis = sandbox; sandbox.scrollTo = () =>
 vm.createContext(sandbox);
 vm.runInContext(js + "\nglobalThis.__x={S:S,effG:effG,palier:palier,confiance:confiance,court:court,"
   + "SEUIL:SEUIL,goalieOptions:goalieOptions,podiumJour:podiumJour,scorersOf:scorersOf,refresh:refresh,"
-  + "rPodium:rPodium,rMatchs:rMatchs,rDetail:rDetail,rLive:rLive,rMethode:rMethode,dates:dates};\n",
+  + "rPodium:rPodium,rMatchs:rMatchs,rDetail:rDetail,rLive:rLive,rMethode:rMethode,rStats:rStats,dates:dates};\n",
   sandbox, { filename: "app-inline.js" });
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -180,6 +180,13 @@ const note = (cond, label, extra = "") => {
     ok(!err && m.count("TR") >= nJoueurs + 1 && m.text().length > 800, "onglet « analyse »",
        err || `${m.count("TR")} <tr> (min ${nJoueurs + 1}), ${m.text().length} car.`);
     delete S.complets[g0.id];
+  }
+  {
+    const m = new FakeEl("div");
+    let err = null;
+    try { await sandbox.rStats(m); } catch (e) { err = e.stack.split("\\n").slice(0, 2).join(" | "); }
+    ok(!err && m.count("TABLE") >= 5 && m.text().includes("Statistiques avancées"),
+       "onglet « stats avancées »", err || m.count("TABLE") + " tableaux");
   }
   // le Live a besoin du proxy : on le teste réellement plus bas
   try { const m = new FakeEl("div"); await sandbox.rLive(m); await wait(1500);
