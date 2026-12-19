@@ -255,7 +255,7 @@ body{background:var(--bg);background-image:none;color:var(--txt);font-family:-ap
 .card,.match,.result-card{background:#11151c;border:1px solid #242b36;border-radius:18px;box-shadow:none}
 .card{padding:17px;margin-bottom:12px}.card h2{font-size:16px;font-weight:700;letter-spacing:-.35px}
 .note{color:#9ba5b4;font-size:13px}
-#nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible;justify-content:initial;background:rgba(12,15,20,.96);border-top:1px solid #252c37;padding:7px 8px calc(7px + env(safe-area-inset-bottom));gap:2px}
+#nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible;justify-content:initial;background:rgba(12,15,20,.96);border-top:1px solid #252c37;padding:7px 8px calc(7px + env(safe-area-inset-bottom));gap:2px}
 #nav button{flex:initial;min-width:0;width:100%;font-size:10px;padding:7px 1px 5px;color:#8e98a7;gap:4px}
 #nav button svg{width:21px;height:21px}#nav button.on{color:#fff}#nav button.on svg{filter:none}
 .btn{border-radius:12px;background:#1a2029;border-color:#303845;color:#f5f7fb;min-height:40px}
@@ -735,8 +735,9 @@ const ICO={
   detail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M8 11h6M11 8v6"/></svg>',
   live:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.3 7-11a7 7 0 1 0-14 0c0 5.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>',
   methode:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/></svg>',
+  stats:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h17"/><path d="M8 16v-4M13 16V8M18 16V3"/></svg>',
   select:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M17 15l2 2 4-4"/></svg>'};
-const TABS=[["dashboard","Accueil"],["results","Résultats"],["matchs","Matchs"],["podium","Analyses"],["odds","Cotes"]];
+const TABS=[["dashboard","Accueil"],["results","Résultats"],["matchs","Matchs"],["podium","Analyses"],["stats","Stats"],["odds","Cotes"]];
 function nav(){
   const n=$("#nav"); n.innerHTML="";
   TABS.forEach(([id,l])=>{
@@ -751,6 +752,7 @@ async function render(){
   const tok=++REND;
   const m=$("#main"); m.innerHTML='<div class="card"><p class="note spin-note">Chargement…</p></div>';
   if(S.tab==="dashboard") await rDashboard(m);
+  else if(S.tab==="stats") await rStats(m);
   else if(S.tab==="odds") await rOdds(m);
   else if(S.tab==="results") await rResults(m);
   else if(S.tab==="podium") await rPodium(m);
@@ -935,6 +937,37 @@ async function rDashboard(m){
     upcoming.forEach(g=>{const c=el("article","dash-game");c.innerHTML='<div class="state">'+esc(dateFr(g.date))+' · '+esc(heureFr(g.startUtc))+'</div><div class="team"><span>'+esc(g.away)+'</span><b>@</b></div><div class="team"><span>'+esc(g.home)+'</span><b>—</b></div><div class="meta">'+esc(g.awayNameFr||g.awayName||"")+" · "+esc(g.homeNameFr||g.homeName||"")+'</div>';c.onclick=()=>goDetail(g.id);c.style.cursor="pointer";grid.appendChild(c);});
     m.appendChild(grid);
   }
+}
+async function rStats(m){
+  m.innerHTML='<div class="dash-top"><div><div class="dash-eyebrow">NHL analytics</div><div class="dash-title">Statistiques avancées</div></div></div>';
+  const all=new Map();
+  (S.d.games||[]).forEach(g=>(g.players||[]).forEach(p=>{
+    const id=String(p.id);
+    if(!all.has(id)) all.set(id,p);
+  }));
+  const players=[...all.values()];
+  const panels=[
+    ["Buts par match","g",p=>Number(p.perGame&&p.perGame.g)||0],
+    ["Passes par match","a",p=>Number(p.perGame&&p.perGame.a)||0],
+    ["Points par match","pts",p=>Number(p.perGame&&p.perGame.pts)||0],
+    ["Tirs par match","sh",p=>Number(p.perGame&&p.perGame.sh)||0]
+  ];
+  panels.forEach(([label,key,get])=>{
+    const rows=players.slice().sort((a,b)=>get(b)-get(a)).slice(0,10);
+    const card=el("div","card");
+    card.innerHTML='<h2>'+esc(label)+'</h2><div class="tw"><table><thead><tr><th>#</th><th>Joueur</th><th>Équipe</th><th>Valeur</th><th>MJ</th></tr></thead><tbody>'
+      +rows.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.abbr)+'</td><td class="n"><b>'+f2(get(p))+'</b></td><td class="n">'+(p.gp||0)+'</td></tr>').join("")
+      +'</tbody></table></div>';
+    m.appendChild(card);
+  });
+  const goalies=Object.entries(S.d.goalies||{}).map(([team,g])=>({team,...g}))
+    .filter(g=>g&&g.sv!=null).sort((a,b)=>(b.sv||0)-(a.sv||0));
+  const gc=el("div","card");
+  gc.innerHTML='<h2>Gardiens — statistiques de référence</h2><p class="note">Classement selon les statistiques disponibles dans le jeu de données chargé. Ce n’est pas une confirmation du gardien partant.</p><div class="tw"><table><thead><tr><th>#</th><th>Gardien</th><th>Équipe</th><th>ARR %</th><th>MOY</th><th>MJ</th></tr></thead><tbody>'
+    +goalies.map((g,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(g.name||"—")+'</td><td>'+esc(g.team)+'</td><td class="n">'+pcx(g.sv)+'</td><td class="n">'+f2(g.gaa)+'</td><td class="n">'+(g.gp||0)+'</td></tr>').join("")
+    +'</tbody></table></div>';
+  m.appendChild(gc);
+  m.appendChild(el("p","note","Les classements patineurs dédoublonnent les joueurs par identifiant NHL. Les valeurs sont celles de la base d’analyse chargée, pas des statistiques live."));
 }
 async function rOdds(m){
   m.innerHTML='<div class="dash-top"><div><div class="dash-eyebrow">Marché des bookmakers</div><div class="dash-title">Cotes & value</div></div></div><div class="card"><p class="note">Cotes NHL et marchés joueurs fournis par SportsGameOdds. Les données ne sont affichées que si la connexion API est configurée et valide.</p><div id="oddsStatus" class="dash-empty">Chargement des cotes…</div></div><div id="oddsRows"></div>';
