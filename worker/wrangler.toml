@@ -1,3 +1,4 @@
+# Déclenchement du build Cloudflare depuis GitHub — configuration NHL PRO.
 # Cloudflare Workers — offre gratuite (100 000 requêtes/jour, sans carte bancaire).
 #   npm i -g wrangler && wrangler login && wrangler deploy
 #
