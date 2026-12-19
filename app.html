@@ -244,33 +244,59 @@ body{background:radial-gradient(ellipse at 50% -18%,#173354 0,transparent 48%),v
 .results-footnote{font-size:11px;color:var(--mut);line-height:1.55}
 @media(max-width:680px){#main{padding:14px 12px 105px}.results-hero{grid-template-columns:1fr}.results-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.results-grid{grid-template-columns:1fr}.results-title{font-size:23px}.result-card{padding:13px}}
 
+
+/* NHL PRO 2027 — Apple Sports direction */
+:root{--bg:#080a0e;--card:#11151c;--card2:#171d26;--line:#252c37;--txt:#f5f7fb;--mut:#929ba9;--acc:#f5f7fb;--ok:#37d996;--warn:#ffbf5b;--bad:#ff6677}
+body{background:var(--bg);background-image:none;color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;letter-spacing:-.012em}
+#hdr{background:rgba(8,10,14,.94);border-bottom:1px solid #202630;padding:12px 18px;padding-top:calc(12px + env(safe-area-inset-top))}
+.brand h1{font-size:19px;font-weight:760;letter-spacing:-.65px}.logo{width:30px;height:30px;border-radius:10px;background:#f5f7fb;color:#0a0c10}
+#hdrSub,.badges,#foot{display:none!important}
+#main{max-width:1120px;padding:20px 16px 112px}
+.card,.match,.result-card{background:#11151c;border:1px solid #242b36;border-radius:18px;box-shadow:none}
+.card{padding:17px;margin-bottom:12px}.card h2{font-size:16px;font-weight:700;letter-spacing:-.35px}
+.note{color:#9ba5b4;font-size:13px}
+#nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible;justify-content:initial;background:rgba(12,15,20,.96);border-top:1px solid #252c37;padding:7px 8px calc(7px + env(safe-area-inset-bottom));gap:2px}
+#nav button{flex:initial;min-width:0;width:100%;font-size:10px;padding:7px 1px 5px;color:#8e98a7;gap:4px}
+#nav button svg{width:21px;height:21px}#nav button.on{color:#fff}#nav button.on svg{filter:none}
+.btn{border-radius:12px;background:#1a2029;border-color:#303845;color:#f5f7fb;min-height:40px}
+.btn.pri{background:#f5f7fb;border-color:#f5f7fb;color:#10141a}
+.results-title{font-size:27px;font-weight:780;letter-spacing:-1.1px}.results-sub{font-size:12px;color:#929ba9}
+.results-kpis{gap:8px}.r-kpi{background:#171d26;border:1px solid #282f3a;border-radius:15px}.r-kpi .v{font-size:25px;letter-spacing:-1px}
+.results-grid{gap:10px}.result-card{padding:16px}.result-team .score{font-size:27px}
+.result-team.winner .name,.result-team.winner .score{color:#fff}
+.results-hero{grid-template-columns:1fr}.results-toolbar{margin-top:8px}
+.day{color:#aab3c0}
+.podium .pod{border-radius:16px;background:#171d26;border-color:#2a313c}
+@media(max-width:680px){#main{padding:14px 12px 110px}.results-title{font-size:24px}.card{padding:15px}}
+/* dashboard */
+.dash-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:2px 0 16px}
+.dash-eyebrow{font-size:11px;color:#9aa4b2;text-transform:uppercase;letter-spacing:.13em;font-weight:700}
+.dash-title{font-size:29px;font-weight:800;letter-spacing:-1.1px;margin-top:3px}
+.dash-date{font-size:12px;color:#9aa4b2;text-align:right}
+.dash-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.dash-kpi{background:#151a22;border:1px solid #272e39;border-radius:15px;padding:13px}
+.dash-kpi strong{display:block;font-size:23px;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
+.dash-kpi span{font-size:10px;color:#9aa4b2;text-transform:uppercase;letter-spacing:.07em}
+.dash-section{display:flex;justify-content:space-between;align-items:center;margin:22px 2px 10px}
+.dash-section h2{font-size:16px;margin:0;font-weight:750}
+.dash-link{background:none;border:0;color:#aab4c2;font:inherit;font-size:12px}
+.dash-games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.dash-game{border:1px solid #282f3a;background:#11151c;border-radius:16px;padding:14px;min-width:0}
+.dash-game .state{font-size:10px;color:#9aa4b2;letter-spacing:.1em;margin-bottom:9px}
+.dash-game .team{display:flex;align-items:center;justify-content:space-between;padding:5px 0;font-size:13px;font-weight:650}
+.dash-game .team b{font-size:21px;font-weight:780;font-variant-numeric:tabular-nums}
+.dash-game .team.winner{color:#fff}
+.dash-game .meta{border-top:1px solid #272e39;margin-top:8px;padding-top:8px;font-size:11px;color:#9aa4b2}
+.dash-empty{padding:24px;text-align:center;border:1px dashed #303845;border-radius:15px;color:#9aa4b2;font-size:13px}
+.odds-table{width:100%;border-collapse:collapse;font-size:12px}.odds-table th,.odds-table td{padding:9px 7px;border-bottom:1px solid #252c37;text-align:left;white-space:normal}
+.odds-table th{color:#9aa4b2;font-size:10px;text-transform:uppercase;letter-spacing:.08em}
+@media(max-width:640px){.dash-games{grid-template-columns:1fr}.dash-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.dash-kpi{padding:10px}.dash-kpi strong{font-size:20px}.dash-title{font-size:26px}}
+
 </style>
 </head>
 <body>
 
-<header id="hdr">
-  <div class="brand">
-    <div class="logo">N</div>
-    <h1>NHL PRO</h1>
-    <div class="sp"></div>
-    <button class="btn sm" id="bReload" title="Recharger la page (équivalent F5)">
-      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-        <path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 3v6h6"/></svg>
-    </button>
-    <button class="btn sm" id="bRefresh" title="Relancer la collecte et le moteur">
-      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-        <path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
-      <span id="bRefreshTx">Rafraîchir</span>
-    </button>
-  </div>
-  <div class="badges">
-    <span class="badge" id="bSeason">—</span>
-    <span class="badge" id="bMode">—</span>
-    <span class="badge" id="bAge">—</span>
-  </div>
-  <p id="hdrSub">Chargement…</p>
-</header>
-
+<header id="hdr"><div class="brand"><div class="logo">N</div><h1>NHL PRO</h1><div class="sp"></div><button class="btn sm" id="bReload" aria-label="Recharger">↻</button><button class="btn sm pri" id="bRefresh"><span id="bRefreshTx">Actualiser</span></button></div><div class="badges"><span id="bSeason"></span><span id="bMode"></span><span id="bAge"></span></div><p id="hdrSub"></p></header>
 <main id="main"></main>
 <div class="foot" id="foot"></div>
 <nav id="nav"></nav>
@@ -279,7 +305,7 @@ body{background:radial-gradient(ellipse at 50% -18%,#173354 0,transparent 48%),v
 "use strict";
 /* ============================ état ============================ */
 let PROXY="";
-const S={d:null,srv:null,statique:false,api:"",complets:{},tab:"results",game:null,date:null,
+const S={d:null,srv:null,statique:false,api:"",complets:{},tab:"dashboard",game:null,date:null,
   resultsDate:new Date().toISOString().slice(0,10),resultsCache:{},resultsErr:null,
   mk:"pointeur",sort:{},ov:{},hidePre:false,live:null,liveAt:null,liveErr:null,jours:{},complets2:null,
   expand:false,search:""};
@@ -710,7 +736,7 @@ const ICO={
   live:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.3 7-11a7 7 0 1 0-14 0c0 5.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>',
   methode:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/></svg>',
   select:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M17 15l2 2 4-4"/></svg>'};
-const TABS=[["results","Résultats"],["podium","Pronos"],["top","Top"],["matchs","Matchs"],["select","Marchés"],["detail","Analyse"],["live","Live"],["methode","Méthode"]];
+const TABS=[["dashboard","Accueil"],["results","Résultats"],["matchs","Matchs"],["podium","Analyses"],["odds","Cotes"]];
 function nav(){
   const n=$("#nav"); n.innerHTML="";
   TABS.forEach(([id,l])=>{
@@ -724,7 +750,7 @@ let REND=0;
 async function render(){
   const tok=++REND;
   const m=$("#main"); m.innerHTML='<div class="card"><p class="note spin-note">Chargement…</p></div>';
-  if(S.tab==="results") await rResults(m);
+  if(S.tab==="dashboard") await rDashboard(m);\n  else if(S.tab==="odds") await rOdds(m);\n  else if(S.tab==="results") await rResults(m);
   else if(S.tab==="podium") await rPodium(m);
   else if(S.tab==="top") await rTop(m);
   else if(S.tab==="matchs") await rMatchs(m);
@@ -870,6 +896,67 @@ function dayPicker(m){
 }
 
 
+
+/* ============================ accueil premium ============================ */
+async function rDashboard(m){
+  m.innerHTML="";
+  const now=new Date(),today=now.toISOString().slice(0,10);
+  const top=el("div","dash-top");
+  top.innerHTML='<div><div class="dash-eyebrow">National Hockey League</div><div class="dash-title">Tableau de bord</div></div><div class="dash-date">'+esc(now.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}))+'</div>';
+  m.appendChild(top);
+  const k=el("div","dash-kpis");
+  k.innerHTML='<div class="dash-kpi"><strong>—</strong><span>Matchs aujourd’hui</span></div><div class="dash-kpi"><strong>—</strong><span>En direct</span></div><div class="dash-kpi"><strong>—</strong><span>Terminés</span></div>';
+  m.appendChild(k);
+  const sec=el("div","dash-section");sec.innerHTML='<h2>Centre des matchs</h2><button class="dash-link" id="dashAll">Tous les résultats ›</button>';m.appendChild(sec);
+  const gamesBox=el("div","dash-games");gamesBox.innerHTML='<div class="dash-empty">Chargement des scores officiels…</div>';m.appendChild(gamesBox);
+  $("#dashAll").onclick=()=>{S.tab="results";nav();render();};
+  try{
+    const data=await fetchResults(today,false),games=data.games||[];
+    const live=games.filter(g=>resultState(g)==="live"),final=games.filter(g=>resultState(g)==="final");
+    k.innerHTML=[[games.length,"Matchs aujourd’hui"],[live.length,"En direct"],[final.length,"Terminés"]].map(([v,l])=>'<div class="dash-kpi"><strong>'+v+'</strong><span>'+l+'</span></div>').join("");
+    gamesBox.innerHTML="";
+    if(!games.length){gamesBox.innerHTML='<div class="dash-empty">Aucun match NHL programmé aujourd’hui.</div>';}
+    games.sort((a,b)=>String(a.startTimeUTC||"").localeCompare(String(b.startTimeUTC||"")));
+    games.forEach(g=>{
+      const state=resultState(g),a=g.awayTeam||{},h=g.homeTeam||{},as=resultScore(a),hs=resultScore(h);
+      const c=el("article","dash-game"),winner=state==="final"?(as>hs?"a":hs>as?"h":""):"";
+      const label=state==="live"?"EN DIRECT":state==="final"?"TERMINÉ":"À VENIR";
+      c.innerHTML='<div class="state">'+(state==="live"?'● ':'')+label+'</div><div class="team '+(winner==="a"?"winner":"")+'"><span>'+(a.abbrev||"—")+' · '+esc(resultName(a))+'</span><b>'+as+'</b></div><div class="team '+(winner==="h"?"winner":"")+'"><span>'+(h.abbrev||"—")+' · '+esc(resultName(h))+'</span><b>'+hs+'</b></div><div class="meta">'+(state==="upcoming"?heureFr(g.startTimeUTC):state==="live"?(g.periodDescriptor?.periodType||"En cours"):"Score officiel")+'</div>';
+      gamesBox.appendChild(c);
+    });
+  }catch(e){gamesBox.innerHTML='<div class="dash-empty">Scores temporairement indisponibles. Réessaie dans un instant.</div>';}
+  const next=el("div","dash-section");next.innerHTML="<h2>Prochains matchs analysés</h2>";m.appendChild(next);
+  const upcoming=(S.d.games||[]).filter(g=>g.date>=today&&!g.preseason).slice(0,6);
+  if(!upcoming.length){m.appendChild(el("div","dash-empty","Aucun match à venir dans les données d’analyse."));}
+  else{
+    const grid=el("div","dash-games");
+    upcoming.forEach(g=>{const c=el("article","dash-game");c.innerHTML='<div class="state">'+esc(dateFr(g.date))+' · '+esc(heureFr(g.startUtc))+'</div><div class="team"><span>'+esc(g.away)+'</span><b>@</b></div><div class="team"><span>'+esc(g.home)+'</span><b>—</b></div><div class="meta">'+esc(g.awayNameFr||g.awayName||"")+" · "+esc(g.homeNameFr||g.homeName||"")+'</div>';c.onclick=()=>goDetail(g.id);c.style.cursor="pointer";grid.appendChild(c);});
+    m.appendChild(grid);
+  }
+}
+async function rOdds(m){
+  m.innerHTML='<div class="dash-top"><div><div class="dash-eyebrow">Marché des bookmakers</div><div class="dash-title">Cotes & value</div></div></div><div class="card"><p class="note">Cotes NHL et marchés joueurs fournis par SportsGameOdds. Les données ne sont affichées que si la connexion API est configurée et valide.</p><div id="oddsStatus" class="dash-empty">Chargement des cotes…</div></div><div id="oddsRows"></div>';
+  try{
+    const r=await apiFetch("odds?date="+new Date().toISOString().slice(0,10),null,18000),d=await r.json();
+    const st=$("#oddsStatus");
+    if(!d.configured){st.textContent="Connexion SportsGameOdds à configurer côté serveur.";return;}
+    if(!d.success){st.textContent=d.error||"Flux de cotes indisponible.";return;}
+    st.textContent=(d.events||[]).length+" événement(s) NHL · actualisation selon ton forfait.";
+    const rows=[];
+    (d.events||[]).forEach(ev=>Object.values(ev.odds||{}).forEach(o=>{
+      if(!o||!o.marketName)return;
+      const isPlayer=o.statEntityID&&!["all","home","away"].includes(String(o.statEntityID).toLowerCase());
+      if(!isPlayer)return;
+      Object.entries(o.byBookmaker||{}).forEach(([book,b])=>{
+        if(b&&b.available&&b.odds!=null)rows.push({event:ev,market:o,book,price:b.odds,line:b.overUnder??o.fairOverUnder??"—",updated:b.lastUpdatedAt||""});
+      });
+    }));
+    const root=$("#oddsRows");
+    if(!rows.length){root.innerHTML='<div class="dash-empty">Aucun marché joueur disponible pour le moment.</div>';return;}
+    const table=el("div","card");table.innerHTML='<h2>Marchés joueurs disponibles</h2><div class="tw"><table class="odds-table"><thead><tr><th>Match</th><th>Marché</th><th>Ligne</th><th>Bookmaker</th><th>Cote</th></tr></thead><tbody>'+rows.slice(0,120).map(x=>'<tr><td>'+esc((x.event.teams?.away?.names?.short||x.event.teams?.away?.names?.long||"")+" @ "+(x.event.teams?.home?.names?.short||x.event.teams?.home?.names?.long||""))+'</td><td>'+esc(x.market.marketName)+'</td><td>'+esc(x.line)+'</td><td>'+esc(x.book)+'</td><td><b>'+esc(x.price)+'</b></td></tr>').join("")+'</tbody></table></div>';
+    root.appendChild(table);
+  }catch(e){$("#oddsStatus").textContent="Impossible de joindre le service de cotes pour le moment.";}
+}
 /* ============================ résultats NHL ============================ */
 function resultDateShift(date,delta){
   const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10);
@@ -965,17 +1052,6 @@ async function rPodium(m){
     m.appendChild(el("div","card fallback",'<p class="note"><b>Présaison.</b> Temps de glace et '
       +"alignements non représentatifs : les probabilités ci-dessous sont très fragiles. "
       +"Attendez la saison régulière pour vous y fier.</p></div>"));
-  }
-  if(S.statique&&S.api){
-    m.appendChild(el("div","card",'<p class="note"><b>Proxy actif</b> ('+esc(S.api)
-      +") : le suivi en direct et le bouton Rafraîchir fonctionnent. Le rafraîchissement "
-      +"passe par GitHub Actions et prend 2 à 3 minutes.</p></div>"));
-  }
-  if(S.statique&&S.api){
-    m.appendChild(el("div","card",'<p class="note"><b>Publication automatique active.</b> '
-      +"Les analyses sont recalculées par GitHub Actions et publiées sur Netlify. "
-      +"Le bouton <b>Rafraîchir</b> déclenche une nouvelle collecte ; les scores "
-      +"officiels sont consultables dans l'onglet Résultats.</p>"));
   }
   if(!fresh()){
     m.appendChild(el("div","card fallback",'<p class="note">Analyse de '+age(S.d.generatedUtc)
