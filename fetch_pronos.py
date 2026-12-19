@@ -125,11 +125,9 @@ def fetch_skaters(season):
     rows, start, page = [], 0, 100
     while True:
         d = get(f"{REST}/skater/summary", {
-            "isAggregate": "true", "reportType": "basic", "isGame": "false",
-            "reportName": "skatersummary", "cayenneExp": f"seasonId={season} and gameTypeId=2",
+            "cayenneExp": f"seasonId={season} and gameTypeId=2",
             "limit": str(page), "start": str(start),
-            "sort": json.dumps([{"property": "points", "direction": "DESC"},
-                                {"property": "playerId", "direction": "ASC"}]),
+            "sort": "points", "dir": "desc",
         })
         batch = (d or {}).get("data", [])
         if not batch:
@@ -145,11 +143,9 @@ def fetch_goalies(season):
     rows, start, page = [], 0, 100
     while True:
         d = get(f"{REST}/goalie/summary", {
-            "isAggregate": "true", "reportType": "basic", "isGame": "false",
-            "reportName": "goaliesummary", "cayenneExp": f"seasonId={season} and gameTypeId=2",
+            "cayenneExp": f"seasonId={season} and gameTypeId=2",
             "limit": str(page), "start": str(start),
-            "sort": json.dumps([{"property": "gamesPlayed", "direction": "DESC"},
-                                {"property": "playerId", "direction": "ASC"}]),
+            "sort": "gamesPlayed", "dir": "desc",
         })
         batch = (d or {}).get("data", [])
         if not batch:
@@ -163,8 +159,7 @@ def fetch_goalies(season):
 
 def fetch_teams(season):
     d = get(f"{REST}/team/summary", {
-        "isAggregate": "true", "reportType": "basic", "isGame": "false",
-        "reportName": "teamsummary", "cayenneExp": f"seasonId={season} and gameTypeId=2",
+        "cayenneExp": f"seasonId={season} and gameTypeId=2",
         "limit": "50", "start": "0",
     })
     return (d or {}).get("data", [])
@@ -255,7 +250,14 @@ def collecte(games, log=print, saisons=None, workers=None, box=None, logs_n=None
     # viderait les classements — on garde alors la saison précédente.
     joues = {s: sum(r.get("gamesPlayed", 0) for r in teams_stats.get(s, [])) for s in skaters}
     solides = [s for s in joues if joues[s] >= 160]
-    ref = max(solides) if solides else max(s for s in joues if joues[s] > 0)
+    exploitables = [s for s in joues if joues[s] > 0]
+    if not exploitables:
+        raise RuntimeError(
+            "Aucune statistique NHL exploitable n'a été récupérée "
+            "(skaters, gardiens et équipes). Vérifier l'API NHL et les paramètres "
+            "de saison ; collecte interrompue sans écraser les données existantes."
+        )
+    ref = max(solides) if solides else max(exploitables)
     targets = []
     for t in teams:
         r = rosters.get(t, {})
