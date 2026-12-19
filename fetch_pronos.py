@@ -164,7 +164,7 @@ def _club_stats_for_season(season):
             return abbr, get(f"{WEB}/club-stats/{abbr}/{season}/2", tries=3)
 
         with ThreadPoolExecutor(min(WORKERS, 8)) as ex:
-            results = list(ex.map(load_team, teams))
+            results = list(ex.map(load_team, api_teams))
 
         for abbr, data in results:
             if not data:
@@ -221,7 +221,8 @@ def _club_stats_for_season(season):
                     "gamesPlayed": 0, "gamesStarted": 0, "wins": 0,
                     "losses": 0, "otLosses": 0, "goalsAgainst": 0,
                     "shotsAgainst": 0, "saves": 0, "shutouts": 0,
-                    "timeOnIce": 0, "teamAbbrevs": set(),
+                    "timeOnIce": 0, "gaaWeighted": 0.0, "gaaWeight": 0,
+                    "teamAbbrevs": set(),
                 })
                 first = (src.get("firstName") or {}).get("default", "")
                 last = (src.get("lastName") or {}).get("default", "")
@@ -230,6 +231,11 @@ def _club_stats_for_season(season):
                             "otLosses", "goalsAgainst", "shotsAgainst", "saves",
                             "shutouts", "timeOnIce"):
                     dst[key] += _num(src, key)
+                src_gaa = _num(src, "goalsAgainstAverage")
+                src_gp = _num(src, "gamesPlayed")
+                if src_gaa and src_gp:
+                    dst["gaaWeighted"] += src_gaa * src_gp
+                    dst["gaaWeight"] += src_gp
                 dst["teamAbbrevs"].add(abbr)
 
         skaters = list(skaters_by_id.values())
@@ -241,11 +247,10 @@ def _club_stats_for_season(season):
             row["teamAbbrevs"] = ",".join(sorted(row["teamAbbrevs"]))
             row["savePct"] = (row["saves"] / row["shotsAgainst"]
                               if row["shotsAgainst"] else 0)
-            if row["timeOnIce"]:
-                row["goalsAgainstAverage"] = (
-                    row["goalsAgainst"] * 3600 / row["timeOnIce"])
-            else:
-                row["goalsAgainstAverage"] = 0
+            row["goalsAgainstAverage"] = (
+                row["gaaWeighted"] / row["gaaWeight"] if row["gaaWeight"] else 0)
+            row.pop("gaaWeighted", None)
+            row.pop("gaaWeight", None)
 
         result = (skaters, goalies, team_rows)
         _CLUB_STATS_CACHE[season] = result
