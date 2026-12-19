@@ -1800,9 +1800,104 @@ async function fluxNews() {
     ...cache.arts.map((a) => "• " + esc(a.h) + (a.d ? "  <i>(" + esc(a.d) + ")</i>" : ""))].join("\n")];
 }
 
+
+/* ---------- proxy NHL + SportsGameOdds (fusion avec le bot Telegram) ---------- */
+const PROXY_NHL = "https://api-web.nhle.com/v1/";
+const PROXY_CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Max-Age": "86400",
+  "Vary": "Origin",
+};
+const proxyJson = (body, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { "Content-Type": "application/json; charset=utf-8", ...PROXY_CORS },
+});
+const proxyDateValid = (d) => /^\\d{4}-\\d{2}-\\d{2}$/.test(d)
+  && !isNaN(Date.parse(d + "T00:00:00Z"))
+  && new Date(d + "T00:00:00Z").toISOString().slice(0, 10) === d;
+
+async function proxyLive(date) {
+  if (!proxyDateValid(date)) return proxyJson({ error: "date invalide (AAAA-MM-JJ)" }, 400);
+  const target = PROXY_NHL + "score/" + date;
+  const key = new Request(target, { method: "GET" });
+  const hit = await caches.default.match(key);
+  if (hit) return new Response(await hit.text(), {
+    status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "X-Cache": "HIT", ...PROXY_CORS },
+  });
+  let upstream;
+  try {
+    upstream = await fetch(target, { headers: {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
+      "Accept": "application/json",
+    }});
+  } catch (_) { return proxyJson({ error: "API NHL injoignable" }, 502); }
+  const body = await upstream.text();
+  if (!upstream.ok) return proxyJson({ error: "API NHL a refusé la requête", code: upstream.status }, upstream.status);
+  await caches.default.put(key, new Response(body, {
+    headers: { "Content-Type": "application/json", "Cache-Control": "max-age=20" },
+  }));
+  return new Response(body, {
+    status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "X-Cache": "MISS", ...PROXY_CORS },
+  });
+}
+
+async function proxyOdds(env) {
+  const key = env.SGO_API_KEY;
+  if (!key) return proxyJson({ configured: false, success: false, error: "SGO_API_KEY absent sur le Worker" }, 503);
+  const cacheKey = new Request("https://nhl-odds-cache.internal/v1/events", { method: "GET" });
+  const cached = await caches.default.match(cacheKey);
+  if (cached) return proxyJson({ ...(await cached.json()), cached: true });
+  const target = "https://api.sportsgameodds.com/v2/events?leagueID=NHL&oddsAvailable=true&includeAltLines=false&limit=50";
+  let upstream;
+  try {
+    upstream = await fetch(target, { headers: { "X-Api-Key": key, "Accept": "application/json" }, signal: AbortSignal.timeout(15000) });
+  } catch (_) { return proxyJson({ configured: true, success: false, error: "SportsGameOdds injoignable" }, 502); }
+  let data;
+  try { data = await upstream.json(); }
+  catch (_) { return proxyJson({ configured: true, success: false, error: "Réponse SportsGameOdds illisible" }, 502); }
+  if (!upstream.ok || data.success === false) {
+    const status = upstream.status || 502;
+    const error = status === 401 || status === 403 ? "Clé SportsGameOdds refusée ou inactive"
+      : status === 429 ? "Quota SportsGameOdds atteint" : "SportsGameOdds a refusé la requête";
+    return proxyJson({ configured: true, success: false, error, upstreamStatus: status }, status);
+  }
+  const payload = { configured: true, success: true, events: Array.isArray(data.data) ? data.data : [],
+    fetchedAt: new Date().toISOString(), nextCursor: data.nextCursor || null };
+  await caches.default.put(cacheKey, new Response(JSON.stringify(payload), {
+    headers: { "Content-Type": "application/json", "Cache-Control": "max-age=300" },
+  }));
+  return proxyJson(payload);
+}
+
 export default {
   async fetch(request, env, ctx) {
     ENV = env || {};
+    const routeUrl = new URL(request.url);
+    const route = routeUrl.pathname.replace(/\\/+$/, "") || "/";
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: PROXY_CORS });
+    if (route === "/healthz") return proxyJson({ ok: true, service: "nhl-telegram-bot", bot: !!TOKEN(), ts: new Date().toISOString() });
+    if (route === "/live" && request.method === "GET") {
+      const date = routeUrl.searchParams.get("date") || new Date().toISOString().slice(0, 10);
+      return proxyLive(date);
+    }
+    if (route === "/odds" && request.method === "GET") return proxyOdds(ENV);
+    if (route === "/refresh" && request.method === "GET") {
+      const caller = routeUrl.searchParams.get("token") || "";
+      if (ENV.REFRESH_TOKEN && caller !== ENV.REFRESH_TOKEN) return proxyJson({ error: "jeton absent ou incorrect" }, 403);
+      const ghToken = ENV.GITHUB_TOKEN || ENV.GITHUB_PAT;
+      if (!ghToken) return proxyJson({ error: "GITHUB_TOKEN/GITHUB_PAT absent sur le Worker" }, 501);
+      let gh;
+      try {
+        gh = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
+          method: "POST", headers: { Authorization: "Bearer " + ghToken, Accept: "application/vnd.github+json",
+            "User-Agent": "nhl-pronos", "X-GitHub-Api-Version": "2022-11-28" },
+          body: JSON.stringify({ ref: "main" }),
+        });
+      } catch (_) { return proxyJson({ error: "GitHub injoignable" }, 502); }
+      if (gh.status === 204) return proxyJson({ etat: "lance", detail: "Régénération GitHub Actions lancée." }, 202);
+      return proxyJson({ error: "GitHub a refusé", code: gh.status, detail: (await gh.text()).slice(0, 300) }, gh.status);
+    }
     if (request.method === "GET") {
       const u = new URL(request.url);
       if (u.pathname === "/verifs" && ENV.GARDIENS) {
