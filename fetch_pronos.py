@@ -132,13 +132,16 @@ def fetch_team_index():
 
 
 def _fetch_all_stats(endpoint, page=1000):
-    """Télécharge une seule fois les stats de saison régulière, puis filtre
-    localement. Le filtre seasonId dans cayenneExp déclenche actuellement
-    Unsupported request (SEASON) sur l'API NHL malgré la syntaxe documentée."""
+    """Télécharge les stats de saison régulière avec une plage factuelle.
+    L'API Stats NHL renvoie MISSING_RANGE si factCayenneExp est absent.
+    Le filtre seasonId reste local pour éviter Unsupported request (SEASON)."""
     rows, start = [], 0
     while True:
         d = get(f"{REST}/{endpoint}", {
             "cayenneExp": "gameTypeId=2",
+            "factCayenneExp": "gamesPlayed>=1",
+            "isAggregate": "false",
+            "isGame": "false",
             "limit": str(page),
             "start": str(start),
         })
@@ -157,8 +160,8 @@ _STATS_LOCK = threading.Lock()
 
 
 def _fetch_stats_pages(endpoint, season, page=1000):
-    # Évite le filtre seasonId côté serveur : il est rejeté en HTTP 400.
-    # Le filtre de saison est appliqué localement sur le champ seasonId retourné.
+    # Le filtre de saison est appliqué localement : le filtre serveur seasonId
+    # a déjà provoqué Unsupported request (SEASON).
     if endpoint not in _STATS_CACHE:
         with _STATS_LOCK:
             if endpoint not in _STATS_CACHE:
