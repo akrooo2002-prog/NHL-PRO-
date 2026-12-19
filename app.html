@@ -925,7 +925,7 @@ async function rResults(m){
       card.innerHTML='<div class="result-state">'+(state==="live"?'<span><i class="live-dot"></i>EN DIRECT</span>':stateText)+'<span>'+esc(period)+'</span></div>'
         +'<div class="result-team '+(winner==="away"?"winner":"")+'"><div class="identity"><span class="abbr">'+esc(a.abbrev||"EXT")+'</span><span class="name">'+esc(resultName(a))+'</span></div><span class="score">'+as+'</span></div>'
         +'<div class="result-team '+(winner==="home"?"winner":"")+'"><div class="identity"><span class="abbr">'+esc(h.abbrev||"DOM")+'</span><span class="name">'+esc(resultName(h))+'</span></div><span class="score">'+hs+'</span></div>'
-        +'<div class="result-meta"><span>'+(done?(winner==="none"?"Égalité":(winner==="away"?esc(a.abbrev):esc(h.abbrev))+" vainqueur"):(state==="live"?"Période "+esc(g.period||"—")+" · "+esc(g.clock||""):heureFr(g.startTimeUTC)))+'</span><span>'+esc(g.venue||"NHL")+'</span></div>';
+        +'<div class="result-meta"><span>'+(done?(winner==="none"?"Égalité":(winner==="away"?esc(a.abbrev):esc(h.abbrev))+" vainqueur"):(state==="live"?"Période "+esc(g.period||"—")+" · "+esc(g.clock||""):heureFr(g.startTimeUTC)))+'</span><span>'+esc((g.venue&&g.venue.default)||g.venue||"NHL")+'</span></div>';
       list.appendChild(card);
     });
     section.appendChild(el("p","results-footnote","Source : scores officiels NHL. Ces indicateurs décrivent les résultats publiés pour la date sélectionnée. Ils ne constituent pas encore un taux de réussite du modèle : celui-ci nécessite d'archiver chaque pronostic avant le match et de le rapprocher ensuite de la feuille officielle."));
@@ -971,12 +971,11 @@ async function rPodium(m){
       +") : le suivi en direct et le bouton Rafraîchir fonctionnent. Le rafraîchissement "
       +"passe par GitHub Actions et prend 2 à 3 minutes.</p></div>"));
   }
-  if(S.statique){
-    m.appendChild(el("div","card fallback",'<p class="note"><b>Version statique.</b> '
-      +"Les données ont été figées le "+esc(S.d.generatedUtc.replace("T"," ").replace("Z"," UTC"))
-      +". Le bouton <b>Recharger</b> relit ce dépôt, il ne peut pas relancer la collecte : "
-      +"pour des stats plus fraîches, régénère le dossier avec "
-      +"<code>python3 refresh.py &amp;&amp; python3 build_static.py</code> et redépose-le.</p></div>"));
+  if(S.statique&&S.api){
+    m.appendChild(el("div","card",'<p class="note"><b>Publication automatique active.</b> '
+      +"Les analyses sont recalculées par GitHub Actions et publiées sur Netlify. "
+      +"Le bouton <b>Rafraîchir</b> déclenche une nouvelle collecte ; les scores "
+      +"officiels sont consultables dans l'onglet Résultats.</p>"));
   }
   if(!fresh()){
     m.appendChild(el("div","card fallback",'<p class="note">Analyse de '+age(S.d.generatedUtc)
