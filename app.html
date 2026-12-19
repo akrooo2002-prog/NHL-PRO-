@@ -939,9 +939,10 @@ async function rDashboard(m){
 async function rOdds(m){
   m.innerHTML='<div class="dash-top"><div><div class="dash-eyebrow">Marché des bookmakers</div><div class="dash-title">Cotes & value</div></div></div><div class="card"><p class="note">Cotes NHL et marchés joueurs fournis par SportsGameOdds. Les données ne sont affichées que si la connexion API est configurée et valide.</p><div id="oddsStatus" class="dash-empty">Chargement des cotes…</div></div><div id="oddsRows"></div>';
   try{
-    const r=await apiFetch("odds?date="+new Date().toISOString().slice(0,10),null,18000),d=await r.json();
+    const oddsPath=S.api?(PROXY+"odds"):"odds";
+    const r=await apiFetch(oddsPath,null,18000),d=await r.json();
     const st=$("#oddsStatus");
-    if(!d.configured){st.textContent="Connexion SportsGameOdds à configurer côté serveur.";return;}
+    if(!d.configured){st.textContent="Connexion SportsGameOdds indisponible sur le proxy configuré.";return;}
     if(!d.success){st.textContent=d.error||"Flux de cotes indisponible.";return;}
     st.textContent=(d.events||[]).length+" événement(s) NHL · actualisation selon ton forfait.";
     const rows=[];
