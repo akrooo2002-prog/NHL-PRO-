@@ -104,6 +104,47 @@ export default {
       });
     }
 
+    // --- cotes NHL et marchés joueurs SportsGameOdds -------------------------
+    if (route === "/odds") {
+      const key = env.SGO_API_KEY;
+      if (!key) return json({ configured: false, success: false, error: "SGO_API_KEY absent sur le Worker" }, 503, origine);
+      const cacheKey = new Request("https://nhl-odds-cache.internal/v1/events", { method: "GET" });
+      const cached = await caches.default.match(cacheKey);
+      if (cached) {
+        const payload = await cached.json();
+        return json({ ...payload, cached: true }, 200, origine);
+      }
+      const cible = "https://api.sportsgameodds.com/v2/events?leagueID=NHL&oddsAvailable=true&includeAltLines=false&limit=50";
+      let amont;
+      try {
+        amont = await fetch(cible, {
+          headers: { "X-Api-Key": key, "Accept": "application/json" },
+          signal: AbortSignal.timeout(15000),
+        });
+      } catch (e) {
+        return json({ configured: true, success: false, error: "SportsGameOdds injoignable" }, 502, origine);
+      }
+      let data;
+      try { data = await amont.json(); }
+      catch (_) { return json({ configured: true, success: false, error: "Réponse SportsGameOdds illisible" }, 502, origine); }
+      if (!amont.ok || data.success === false) {
+        const code = amont.status || 502;
+        const message = code === 401 || code === 403 ? "Clé SportsGameOdds refusée ou inactive"
+          : code === 429 ? "Quota SportsGameOdds atteint" : "SportsGameOdds a refusé la requête";
+        return json({ configured: true, success: false, error: message, upstreamStatus: code }, code >= 400 && code < 600 ? code : 502, origine);
+      }
+      const payload = {
+        configured: true, success: true,
+        events: Array.isArray(data.data) ? data.data : [],
+        fetchedAt: new Date().toISOString(),
+        nextCursor: data.nextCursor || null,
+      };
+      await caches.default.put(cacheKey, new Response(JSON.stringify(payload), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "max-age=300" },
+      }));
+      return json(payload, 200, origine);
+    }
+
     // --- déclencher la régénération des données -----------------------------
     if (route === "/refresh") {
       const { GITHUB_REPO, GITHUB_TOKEN, GITHUB_WORKFLOW } = env;
