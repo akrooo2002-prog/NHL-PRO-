@@ -135,7 +135,7 @@ def fetch_skaters(season):
     while True:
         d = get(f"{REST}/skater/summary", {
             "isAggregate": "false", "isGame": "false",
-            "cayenneExp": f"seasonId={season} and gameTypeId=2",
+            "cayenneExp": f"gameTypeId=2 and seasonId<={season} and seasonId>={season}",
             "limit": str(page), "start": str(start),
             "sort": json.dumps([{"property": "points", "direction": "DESC"},
                                 {"property": "playerId", "direction": "ASC"}]),
@@ -155,7 +155,7 @@ def fetch_goalies(season):
     while True:
         d = get(f"{REST}/goalie/summary", {
             "isAggregate": "false", "isGame": "false",
-            "cayenneExp": f"seasonId={season} and gameTypeId=2",
+            "cayenneExp": f"gameTypeId=2 and seasonId<={season} and seasonId>={season}",
             "limit": str(page), "start": str(start),
             "sort": json.dumps([{"property": "gamesPlayed", "direction": "DESC"},
                                 {"property": "playerId", "direction": "ASC"}]),
@@ -173,7 +173,7 @@ def fetch_goalies(season):
 def fetch_teams(season):
     d = get(f"{REST}/team/summary", {
         "isAggregate": "false", "isGame": "false",
-        "cayenneExp": f"seasonId={season} and gameTypeId=2",
+        "cayenneExp": f"gameTypeId=2 and seasonId<={season} and seasonId>={season}",
         "limit": "50", "start": "0",
     })
     return (d or {}).get("data", [])
