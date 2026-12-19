@@ -352,10 +352,19 @@ async function retireGardien(date, team) {
 
 // ---- adaptation : MÊMES formules que engine.py, via les λ publiées sans gardien ----
 // λ'g = λg(sans gardien) × f'   ;   λ'a = (λa(sans gardien) − 0,6·λg) × f' + 0,6·λ'g
+function recalProb(prob, mk, platt) {
+  const fit = (platt || {})[mk];
+  if (!fit || (fit.n || 0) < 60) return prob;
+  const q = Math.max(1e-4, Math.min(1 - 1e-4, Number(prob) || 0));
+  const z = Math.max(-30, Math.min(30, fit.a * Math.log(q / (1 - q)) + fit.b));
+  return Math.max(0, Math.min(0.995, 1 / (1 + Math.exp(-z))));
+}
+
 function adapteMatch(m, ov, d) {
   const paliers = d.paliers || PALIERS_DEF;
   const baremes = d.baremes || BAREMES_DEF;
   const calib = d.calib || {};   // facteurs empiriques publiés par le moteur
+  const platt = d.platt || {};   // calibration de courbe, isolée par marché
   const svMoy = (d.league && d.league.savePctAvg) || 0.8945;
   const preseason = !!m.preseason;
   m.adaptations = [];
@@ -377,7 +386,7 @@ function adapteMatch(m, ov, d) {
       p.goalieF = fNouv; p.oppGoalie = o.name;
       [["buteur", ng], ["passeur", na], ["pointeur", np]].forEach(([mk, lam]) => {
         const rec = p[mk]; if (!rec) return;
-        rec.prob = Math.round((1 - Math.exp(-lam)) * (calib[mk] || 1) * 10000) / 10000;
+        rec.prob = Math.round(recalProb((1 - Math.exp(-lam)) * (calib[mk] || 1), mk, platt) * 10000) / 10000;
         rec.lam = jsRound(lam, 3);
         rec.score = jsRound(100 * rec.prob, 1);
         if (rec.score > 0) {
@@ -390,7 +399,7 @@ function adapteMatch(m, ov, d) {
       [["doubleButeur", ng, 2], ["tripleButeur", ng, 3],
        ["doublePointeur", np, 2], ["triplePointeur", np, 3]].forEach(([mk, lam, k]) => {
         const rec = p[mk]; if (!rec) return;
-        rec.prob = Math.round((0.5 * poissonGeq(lam, k) + 0.5 * BASE_SEUIL[mk]) * (calib[mk] || 1) * 10000) / 10000;
+        rec.prob = Math.round(recalProb((0.5 * poissonGeq(lam, k) + 0.5 * BASE_SEUIL[mk]) * (calib[mk] || 1), mk, platt) * 10000) / 10000;
         rec.lam = jsRound(lam, 3);
         rec.score = jsRound(100 * rec.prob, 1);
         if (rec.score > 0) rec.confidence = jsRound(confidenceFr(rec.prob, p.gp, p.flags || [], preseason), 1);
@@ -429,17 +438,17 @@ function adapteMatch(m, ov, d) {
   m.combos = {};
   [["away", m.away], ["home", m.home]].forEach(([side, ab]) => {
     m.combos[side] = {
-      double: comboDe(m, ab, 2, "doubleChance", 1, baremes, calib),
-      triple: comboDe(m, ab, 3, "tripleChance", 1, baremes, calib),
-      duo15: comboDe(m, ab, 2, "duo15", 2, baremes, calib),
-      trio15: comboDe(m, ab, 3, "trio15", 2, baremes, calib),
+      double: comboDe(m, ab, 2, "doubleChance", 1, baremes, calib, d.platt || {}),
+      triple: comboDe(m, ab, 3, "tripleChance", 1, baremes, calib, d.platt || {}),
+      duo15: comboDe(m, ab, 2, "duo15", 2, baremes, calib, d.platt || {}),
+      trio15: comboDe(m, ab, 3, "trio15", 2, baremes, calib, d.platt || {}),
     };
   });
   m.combos.mixte = {
-    double: comboDe(m, null, 2, "doubleChance", 1, baremes, calib),
-    triple: comboDe(m, null, 3, "tripleChance", 1, baremes, calib),
-    duo15: comboDe(m, null, 2, "duo15", 2, baremes, calib),
-    trio15: comboDe(m, null, 3, "trio15", 2, baremes, calib),
+    double: comboDe(m, null, 2, "doubleChance", 1, baremes, calib, d.platt || {}),
+    triple: comboDe(m, null, 3, "tripleChance", 1, baremes, calib, d.platt || {}),
+    duo15: comboDe(m, null, 2, "duo15", 2, baremes, calib, d.platt || {}),
+    trio15: comboDe(m, null, 3, "trio15", 2, baremes, calib, d.platt || {}),
   };
   return m;
 }
@@ -506,7 +515,7 @@ function outsidersDe(m, mkt, octx) {
   return retenus;
 }
 // combos : port exact de _combo() d'engine.py
-function comboDe(m, sideAbbr, n, mkKey, k, baremes, calib) {
+function comboDe(m, sideAbbr, n, mkKey, k, baremes, calib, platt) {
   // sideAbbr null → MIXTE : les n meilleurs buteurs du match, toutes équipes
   const sel = m.players.filter((p) => (sideAbbr === null || p.abbr === sideAbbr)
     && !(p.flags || []).includes("absent") && p.buteur && p.buteur.rank)
@@ -524,7 +533,7 @@ function comboDe(m, sideAbbr, n, mkKey, k, baremes, calib) {
     prob = poissonGeq(lam, k) * 0.75;
   }
   const cleCal = { doubleChance: "duo", tripleChance: "trio" }[mkKey] || mkKey;
-  prob = Math.round(prob * (((calib || {})[cleCal]) || 1) * 10000) / 10000;
+  prob = Math.round(recalProb(prob * (((calib || {})[cleCal]) || 1), cleCal, platt) * 10000) / 10000;
   const pc100 = prob * 100;
   const pal = baremeDe(pc100, mkKey, baremes);
   const conf = jsRound(0.6 * sel.reduce((som, p) => som + (p.buteur.confidence || 0), 0) / n + 0.4 * pc100, 1);
