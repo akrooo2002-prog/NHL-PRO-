@@ -8,7 +8,7 @@
 #   wrangler secret put SGO_API_KEY      ->  clé SportsGameOdds (pour /odds)
 
 name = "nhl-telegram-bot"
-main = "worker.js"
+main = "telegram.js"
 compatibility_date = "2026-01-01"
 
 [vars]
