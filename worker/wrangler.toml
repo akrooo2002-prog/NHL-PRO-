@@ -18,3 +18,7 @@ GITHUB_WORKFLOW = "refresh.yml"
 # (le site se met alors à jour tout seul, sans même cliquer) :
 # [triggers]
 # crons = ["10 */1 * * *"]
+
+[[kv_namespaces]]
+binding = "GARDIENS"
+id = "f5c5056158654a7cbf34bf200b36148d"
