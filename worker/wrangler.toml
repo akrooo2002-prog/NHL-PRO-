@@ -7,7 +7,7 @@
 #   wrangler secret put REFRESH_TOKEN    ->  une phrase longue au hasard (facultatif)
 #   wrangler secret put SGO_API_KEY      ->  clé SportsGameOdds (pour /odds)
 
-name = "nhl-pronos-proxy"
+name = "nhl-telegram-bot"
 main = "worker.js"
 compatibility_date = "2026-01-01"
 
