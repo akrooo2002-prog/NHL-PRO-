@@ -130,13 +130,14 @@ def fetch_team_index():
     return out
 
 
-def _fetch_stats_pages(endpoint, season, page=100):
-    # Syntaxe Cayenne documentée : saison exacte, puis type de match.
-    # Pagination classique pour éviter les requêtes limit=-1 rejetées par l'API.
+def _fetch_all_stats(endpoint, page=1000):
+    """Télécharge une seule fois les stats de saison régulière, puis filtre
+    localement. Le filtre seasonId dans cayenneExp déclenche actuellement
+    Unsupported request (SEASON) sur l'API NHL malgré la syntaxe documentée."""
     rows, start = [], 0
     while True:
         d = get(f"{REST}/{endpoint}", {
-            "cayenneExp": f"seasonId={season} and gameTypeId=2",
+            "cayenneExp": "gameTypeId=2",
             "limit": str(page),
             "start": str(start),
         })
@@ -150,17 +151,30 @@ def _fetch_stats_pages(endpoint, season, page=100):
     return rows
 
 
+_STATS_CACHE = {}
+
+
+def _fetch_stats_pages(endpoint, season, page=1000):
+    # Évite le filtre seasonId côté serveur : il est rejeté en HTTP 400.
+    # Le filtre de saison est appliqué localement sur le champ seasonId retourné.
+    if endpoint not in _STATS_CACHE:
+        _STATS_CACHE[endpoint] = _fetch_all_stats(endpoint, page)
+        print(f"     NHL Stats {endpoint}: {len(_STATS_CACHE[endpoint])} lignes brutes")
+    target = int(season)
+    return [r for r in _STATS_CACHE[endpoint]
+            if str(r.get("seasonId", "")) == str(target)]
+
+
 def fetch_skaters(season):
-    return _fetch_stats_pages("skater/summary", season, 100)
+    return _fetch_stats_pages("skater/summary", season)
 
 
 def fetch_goalies(season):
-    return _fetch_stats_pages("goalie/summary", season, 100)
+    return _fetch_stats_pages("goalie/summary", season)
 
 
 def fetch_teams(season):
-    return _fetch_stats_pages("team/summary", season, 50)
-
+    return _fetch_stats_pages("team/summary", season)
 
 def fetch_bios(pids):
     """Carrière NHL + repêchage, par lots de 60 joueurs."""
