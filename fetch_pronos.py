@@ -131,57 +131,139 @@ def fetch_team_index():
     return out
 
 
-def _fetch_all_stats(endpoint, page=1000):
-    """Télécharge les stats de saison régulière avec une plage factuelle.
-    L'API Stats NHL renvoie MISSING_RANGE si factCayenneExp est absent.
-    Le filtre seasonId reste local pour éviter Unsupported request (SEASON)."""
-    rows, start = [], 0
-    while True:
-        d = get(f"{REST}/{endpoint}", {
-            "cayenneExp": "gameTypeId=2",
-            "factCayenneExp": "gamesPlayed>=1",
-            "isAggregate": "false",
-            "isGame": "false",
-            "limit": str(page),
-            "start": str(start),
-        })
-        batch = (d or {}).get("data", [])
-        if not batch:
-            break
-        rows.extend(batch)
-        if len(batch) < page:
-            break
-        start += page
-    return rows
+_CLUB_STATS_CACHE = {}
+_CLUB_STATS_LOCK = threading.Lock()
 
 
-_STATS_CACHE = {}
-_STATS_LOCK = threading.Lock()
+def _num(row, *keys):
+    for key in keys:
+        value = row.get(key)
+        if isinstance(value, (int, float)):
+            return value
+    return 0
 
 
-def _fetch_stats_pages(endpoint, season, page=1000):
-    # Le filtre de saison est appliqué localement : le filtre serveur seasonId
-    # a déjà provoqué Unsupported request (SEASON).
-    if endpoint not in _STATS_CACHE:
-        with _STATS_LOCK:
-            if endpoint not in _STATS_CACHE:
-                _STATS_CACHE[endpoint] = _fetch_all_stats(endpoint, page)
-                print(f"     NHL Stats {endpoint}: {len(_STATS_CACHE[endpoint])} lignes brutes")
-    target = int(season)
-    return [r for r in _STATS_CACHE[endpoint]
-            if str(r.get("seasonId", "")) == str(target)]
+def _club_stats_for_season(season):
+    """Construit les tableaux compatibles moteur depuis l'API NHL Web club-stats.
+    Les joueurs sont regroupés par playerId (transferts inclus).
+    Les stats collectives sont dérivées des totaux joueurs/gardiens ; PK/PP,
+    non exposés par cette route, restent neutres plutôt que d'être inventés."""
+    season = str(season)
+    if season in _CLUB_STATS_CACHE:
+        return _CLUB_STATS_CACHE[season]
+
+    with _CLUB_STATS_LOCK:
+        if season in _CLUB_STATS_CACHE:
+            return _CLUB_STATS_CACHE[season]
+
+        index = fetch_team_index()
+        teams = sorted(index)
+        skaters_by_id, goalies_by_id, team_rows = {}, {}, []
+
+        def load_team(abbr):
+            return abbr, get(f"{WEB}/club-stats/{abbr}/{season}/2", tries=3)
+
+        with ThreadPoolExecutor(min(WORKERS, 8)) as ex:
+            results = list(ex.map(load_team, teams))
+
+        for abbr, data in results:
+            if not data:
+                continue
+            sk_rows = data.get("skaters") or []
+            go_rows = data.get("goalies") or []
+            if not isinstance(sk_rows, list) or not isinstance(go_rows, list):
+                continue
+
+            team_gp = max([_num(x, "gamesPlayed") for x in sk_rows] or [0])
+            team_goals = sum(_num(x, "goals") for x in sk_rows)
+            team_ga = sum(_num(x, "goalsAgainst") for x in go_rows)
+            team_sa = sum(_num(x, "shotsAgainst") for x in go_rows)
+            team_rows.append({
+                "franchiseName": (index.get(abbr) or {}).get("nameEn") or abbr,
+                "gamesPlayed": team_gp,
+                "goalsForPerGame": team_goals / team_gp if team_gp else 0,
+                "goalsAgainstPerGame": team_ga / team_gp if team_gp else 0,
+                "shotsAgainstPerGame": team_sa / team_gp if team_gp else 0,
+                # club-stats ne publie pas les taux spéciaux d'équipe.
+                # Valeurs neutres : aucune équipe n'est artificiellement favorisée.
+                "penaltyKillPct": 80.0,
+                "powerPlayPct": 20.0,
+            })
+
+            for src in sk_rows:
+                pid = src.get("playerId")
+                if pid is None:
+                    continue
+                dst = skaters_by_id.setdefault(pid, {
+                    "playerId": pid, "skaterFullName": "",
+                    "goals": 0, "assists": 0, "points": 0, "shots": 0,
+                    "gamesPlayed": 0, "evGoals": 0, "ppGoals": 0,
+                    "ppPoints": 0, "teamAbbrevs": set(),
+                })
+                first = (src.get("firstName") or {}).get("default", "")
+                last = (src.get("lastName") or {}).get("default", "")
+                dst["skaterFullName"] = (first + " " + last).strip()
+                for key in ("goals", "assists", "points", "shots", "gamesPlayed"):
+                    dst[key] += _num(src, key)
+                pp_goals = _num(src, "powerPlayGoals", "ppGoals")
+                sh_goals = _num(src, "shorthandedGoals", "shGoals")
+                dst["ppGoals"] += pp_goals
+                dst["ppPoints"] += _num(src, "powerPlayPoints", "ppPoints")
+                dst["evGoals"] += max(0, _num(src, "goals") - pp_goals - sh_goals)
+                dst["teamAbbrevs"].add(abbr)
+
+            for src in go_rows:
+                pid = src.get("playerId")
+                if pid is None:
+                    continue
+                dst = goalies_by_id.setdefault(pid, {
+                    "playerId": pid, "goalieFullName": "",
+                    "gamesPlayed": 0, "gamesStarted": 0, "wins": 0,
+                    "losses": 0, "otLosses": 0, "goalsAgainst": 0,
+                    "shotsAgainst": 0, "saves": 0, "shutouts": 0,
+                    "timeOnIce": 0, "teamAbbrevs": set(),
+                })
+                first = (src.get("firstName") or {}).get("default", "")
+                last = (src.get("lastName") or {}).get("default", "")
+                dst["goalieFullName"] = (first + " " + last).strip()
+                for key in ("gamesPlayed", "gamesStarted", "wins", "losses",
+                            "otLosses", "goalsAgainst", "shotsAgainst", "saves",
+                            "shutouts", "timeOnIce"):
+                    dst[key] += _num(src, key)
+                dst["teamAbbrevs"].add(abbr)
+
+        skaters = list(skaters_by_id.values())
+        goalies = list(goalies_by_id.values())
+        for row in skaters:
+            row["teamAbbrevs"] = ",".join(sorted(row["teamAbbrevs"]))
+            row["shootingPct"] = (100 * row["goals"] / row["shots"]) if row["shots"] else 0
+        for row in goalies:
+            row["teamAbbrevs"] = ",".join(sorted(row["teamAbbrevs"]))
+            row["savePct"] = (row["saves"] / row["shotsAgainst"]
+                              if row["shotsAgainst"] else 0)
+            if row["timeOnIce"]:
+                row["goalsAgainstAverage"] = (
+                    row["goalsAgainst"] * 3600 / row["timeOnIce"])
+            else:
+                row["goalsAgainstAverage"] = 0
+
+        result = (skaters, goalies, team_rows)
+        _CLUB_STATS_CACHE[season] = result
+        print(f"     NHL Web club-stats {season}: {len(skaters)} patineurs, "
+              f"{len(goalies)} gardiens, {len(team_rows)} équipes")
+        return result
 
 
 def fetch_skaters(season):
-    return _fetch_stats_pages("skater/summary", season)
+    return _club_stats_for_season(season)[0]
 
 
 def fetch_goalies(season):
-    return _fetch_stats_pages("goalie/summary", season)
+    return _club_stats_for_season(season)[1]
 
 
 def fetch_teams(season):
-    return _fetch_stats_pages("team/summary", season)
+    return _club_stats_for_season(season)[2]
 
 def fetch_bios(pids):
     """Carrière NHL + repêchage, par lots de 60 joueurs."""
