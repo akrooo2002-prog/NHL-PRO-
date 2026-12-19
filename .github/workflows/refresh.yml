@@ -12,6 +12,10 @@
 name: Rafraîchir les analyses
 
 on:
+  push:
+    branches:
+      - main
+      - refonte/apple-model-audit
   schedule:
     # toutes les 2 h : les clubs confirment leurs gardiens au fil de la journée
     # (Daily Faceoff) — chaque passage capte les nouvelles confirmations.
@@ -62,8 +66,12 @@ jobs:
       - name: Tests
         run: |
           python3 server.py --selftest --skip-refresh
+          python3 audit_calibration.py --selftest
+          python3 audit_calibration.py --min-train 60 --min-test 30
           sed -n '/^<script>$/,/^<\/script>$/p' app.html | sed '1d;$d' > /tmp/app-inline.js
           node --check /tmp/app-inline.js
+          node worker/test_odds.js
+          node --check worker/telegram.js
 
       - name: Construction du dossier statique
         run: |
@@ -84,13 +92,9 @@ jobs:
           # adresse du proxy Live / Rafraîchir :
           #   · functions Netlify même origine ("/") par défaut ;
           #   · ou Worker Cloudflare si la variable WORKER_URL est définie.
-          if [ -n "${{ vars.WORKER_URL }}" ]; then
-            printf '{"api":"%s"}\n' "${{ vars.WORKER_URL }}" > dist/config.json
-            echo "config.json -> ${{ vars.WORKER_URL }}"
-          else
-            printf '{"api":"https://nhl-pronos-pro.netlify.app"}\n' > dist/config.json
-            echo "config.json -> https://nhl-pronos-pro.netlify.app (fonctions Netlify)"
-          fi
+          WORKER_URL="https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"
+          printf '{"api":"%s"}\n' "$WORKER_URL" > dist/config.json
+          echo "config.json -> $WORKER_URL (Cloudflare Worker : Live, rafraîchissement, SportsGameOdds)"
           test -f dist/data/index.json
           test -f dist/app.html
           test -f dist/sw.js
@@ -98,6 +102,7 @@ jobs:
           ls -lh site.zip
 
       - name: Publication du site et des fonctions sur Netlify
+        if: github.ref == 'refs/heads/main'
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}

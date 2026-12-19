@@ -275,34 +275,35 @@ def fetch_teams(season):
     return _club_stats_for_season(season)[2]
 
 def fetch_bios(pids):
-    """Carrière NHL + repêchage, par lots de 60 joueurs."""
-    out = {}
-    lots = [pids[i:i + 60] for i in range(0, len(pids), 60)]
-    def un_lot(lot):
-        expr = " or ".join(f"playerId={p}" for p in lot)
-        d = get(f"{REST}/skater/bios", {"cayenneExp": expr, "limit": "100", "start": "0"})
-        return (d or {}).get("data", [])
-    with ThreadPoolExecutor(WORKERS) as ex:
-        for res in ex.map(un_lot, lots):
-            for r in res:
-                out[str(r["playerId"])] = r
-    return out
+    """Les bios Stats REST sont indisponibles avec les filtres testés.
+    Les profils officiels NHL Web sont désormais la source unique."""
+    return {}
 
 
 def fetch_landing(pid):
-    """Carrière TODTES ligues d'un joueur sans référence NHL (recrue)."""
-    d = get(f"{WEB}/player/{pid}/landing")
+    """Profil officiel NHL : carrière, repêchage, latéralité et saisons."""
+    d = get(f"{WEB}/player/{pid}/landing", tries=3)
     if not d:
         return None
+    career = (d.get("careerTotals") or {}).get("regularSeason") or {}
+    draft = d.get("draftDetails") or {}
+    seasons = []
+    for x in (d.get("seasonTotals") or []):
+        if x.get("gameTypeId") != 2 or (x.get("gamesPlayed") or 0) < 3:
+            continue
+        seasons.append({
+            "season": x.get("season"), "league": x.get("leagueAbbrev"),
+            "team": x.get("teamAbbrevs"), "gp": x.get("gamesPlayed"),
+            "g": x.get("goals"), "a": x.get("assists"), "pts": x.get("points")
+        })
     return {
         "birthDate": d.get("birthDate"),
-        "seasons": [
-            {"season": x.get("season"), "league": x.get("leagueAbbrev"),
-             "team": x.get("teamAbbrevs"), "gp": x.get("gamesPlayed"),
-             "g": x.get("goals"), "a": x.get("assists"), "pts": x.get("points")}
-            for x in (d.get("seasonTotals") or [])
-            if x.get("gameTypeId") == 2 and (x.get("gamesPlayed") or 0) >= 3
-        ],
+        "gamesPlayed": career.get("gamesPlayed") or 0,
+        "draftYear": draft.get("year"),
+        "draftRound": draft.get("round"),
+        "draftOverall": draft.get("overallPick"),
+        "shootsCatches": d.get("shootsCatches"),
+        "seasons": seasons,
     }
 
 
@@ -433,19 +434,33 @@ def collecte(games, log=print, saisons=None, workers=None, box=None, logs_n=None
         for grp in ("forwards", "defensemen"):
             roster_ids.extend(p["id"] for p in r.get(grp, []))
     roster_ids = sorted(set(roster_ids))
-    bios = fetch_bios(roster_ids)
-    log(f"     {len(bios)}/{len(roster_ids)} joueurs ont un historique NHL")
-    # ceux qui n'ont aucun historique NHL : on va chercher leur dernière saison ailleurs
-    sans_hist = [p for p in roster_ids
-                 if str(p) not in bios or (bios[str(p)].get("gamesPlayed") or 0) < 3]
-    rookies = {}
+    # Un seul profil par joueur : il fournit à la fois l'expérience NHL,
+    # le repêchage et les saisons dans les ligues de développement.
+    profiles = {}
     with ThreadPoolExecutor(nw) as ex:
-        futs = {ex.submit(fetch_landing, p): p for p in sans_hist}
-        for f in as_completed(futs):
-            d = f.result()
+        futs = {ex.submit(fetch_landing, p): p for p in roster_ids}
+        for i, f in enumerate(as_completed(futs), 1):
+            pid = str(futs[f])
+            try:
+                d = f.result()
+            except Exception as exc:
+                log(f"     profil NHL {pid} indisponible : {exc}")
+                d = None
             if d:
-                rookies[str(futs[f])] = d
-    log(f"     {len(rookies)} profils sans référence NHL récupérés (recrues / ligues mineures)")
+                profiles[pid] = d
+            if i % 100 == 0:
+                log(f"     profils NHL : {i}/{len(futs)}")
+    bios = {pid: {k: v for k, v in profile.items()
+                  if k in ("birthDate", "gamesPlayed", "draftYear", "draftRound",
+                           "draftOverall", "shootsCatches")}
+            for pid, profile in profiles.items()}
+    # Le moteur ne projette en recrue que les joueurs sans minimum NHL.
+    rookies = {pid: profile for pid, profile in profiles.items()
+               if (profile.get("gamesPlayed") or 0) < 3}
+    n_vets = sum(1 for profile in profiles.values()
+                 if (profile.get("gamesPlayed") or 0) >= 3)
+    log(f"     {len(profiles)}/{len(roster_ids)} profils NHL récupérés ; "
+        f"{n_vets} avec expérience NHL, {len(rookies)} sans 3 matchs NHL")
 
     log("6/6 écriture…")
     payload = {

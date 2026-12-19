@@ -352,10 +352,19 @@ async function retireGardien(date, team) {
 
 // ---- adaptation : MÊMES formules que engine.py, via les λ publiées sans gardien ----
 // λ'g = λg(sans gardien) × f'   ;   λ'a = (λa(sans gardien) − 0,6·λg) × f' + 0,6·λ'g
+function recalProb(prob, mk, platt) {
+  const fit = (platt || {})[mk];
+  if (!fit || (fit.n || 0) < 60) return prob;
+  const q = Math.max(1e-4, Math.min(1 - 1e-4, Number(prob) || 0));
+  const z = Math.max(-30, Math.min(30, fit.a * Math.log(q / (1 - q)) + fit.b));
+  return Math.max(0, Math.min(0.995, 1 / (1 + Math.exp(-z))));
+}
+
 function adapteMatch(m, ov, d) {
   const paliers = d.paliers || PALIERS_DEF;
   const baremes = d.baremes || BAREMES_DEF;
   const calib = d.calib || {};   // facteurs empiriques publiés par le moteur
+  const platt = d.platt || {};   // calibration de courbe, isolée par marché
   const svMoy = (d.league && d.league.savePctAvg) || 0.8945;
   const preseason = !!m.preseason;
   m.adaptations = [];
@@ -377,7 +386,7 @@ function adapteMatch(m, ov, d) {
       p.goalieF = fNouv; p.oppGoalie = o.name;
       [["buteur", ng], ["passeur", na], ["pointeur", np]].forEach(([mk, lam]) => {
         const rec = p[mk]; if (!rec) return;
-        rec.prob = Math.round((1 - Math.exp(-lam)) * (calib[mk] || 1) * 10000) / 10000;
+        rec.prob = Math.round(recalProb((1 - Math.exp(-lam)) * (calib[mk] || 1), mk, platt) * 10000) / 10000;
         rec.lam = jsRound(lam, 3);
         rec.score = jsRound(100 * rec.prob, 1);
         if (rec.score > 0) {
@@ -390,7 +399,7 @@ function adapteMatch(m, ov, d) {
       [["doubleButeur", ng, 2], ["tripleButeur", ng, 3],
        ["doublePointeur", np, 2], ["triplePointeur", np, 3]].forEach(([mk, lam, k]) => {
         const rec = p[mk]; if (!rec) return;
-        rec.prob = Math.round((0.5 * poissonGeq(lam, k) + 0.5 * BASE_SEUIL[mk]) * (calib[mk] || 1) * 10000) / 10000;
+        rec.prob = Math.round(recalProb((0.5 * poissonGeq(lam, k) + 0.5 * BASE_SEUIL[mk]) * (calib[mk] || 1), mk, platt) * 10000) / 10000;
         rec.lam = jsRound(lam, 3);
         rec.score = jsRound(100 * rec.prob, 1);
         if (rec.score > 0) rec.confidence = jsRound(confidenceFr(rec.prob, p.gp, p.flags || [], preseason), 1);
@@ -429,17 +438,17 @@ function adapteMatch(m, ov, d) {
   m.combos = {};
   [["away", m.away], ["home", m.home]].forEach(([side, ab]) => {
     m.combos[side] = {
-      double: comboDe(m, ab, 2, "doubleChance", 1, baremes, calib),
-      triple: comboDe(m, ab, 3, "tripleChance", 1, baremes, calib),
-      duo15: comboDe(m, ab, 2, "duo15", 2, baremes, calib),
-      trio15: comboDe(m, ab, 3, "trio15", 2, baremes, calib),
+      double: comboDe(m, ab, 2, "doubleChance", 1, baremes, calib, d.platt || {}),
+      triple: comboDe(m, ab, 3, "tripleChance", 1, baremes, calib, d.platt || {}),
+      duo15: comboDe(m, ab, 2, "duo15", 2, baremes, calib, d.platt || {}),
+      trio15: comboDe(m, ab, 3, "trio15", 2, baremes, calib, d.platt || {}),
     };
   });
   m.combos.mixte = {
-    double: comboDe(m, null, 2, "doubleChance", 1, baremes, calib),
-    triple: comboDe(m, null, 3, "tripleChance", 1, baremes, calib),
-    duo15: comboDe(m, null, 2, "duo15", 2, baremes, calib),
-    trio15: comboDe(m, null, 3, "trio15", 2, baremes, calib),
+    double: comboDe(m, null, 2, "doubleChance", 1, baremes, calib, d.platt || {}),
+    triple: comboDe(m, null, 3, "tripleChance", 1, baremes, calib, d.platt || {}),
+    duo15: comboDe(m, null, 2, "duo15", 2, baremes, calib, d.platt || {}),
+    trio15: comboDe(m, null, 3, "trio15", 2, baremes, calib, d.platt || {}),
   };
   return m;
 }
@@ -506,7 +515,7 @@ function outsidersDe(m, mkt, octx) {
   return retenus;
 }
 // combos : port exact de _combo() d'engine.py
-function comboDe(m, sideAbbr, n, mkKey, k, baremes, calib) {
+function comboDe(m, sideAbbr, n, mkKey, k, baremes, calib, platt) {
   // sideAbbr null → MIXTE : les n meilleurs buteurs du match, toutes équipes
   const sel = m.players.filter((p) => (sideAbbr === null || p.abbr === sideAbbr)
     && !(p.flags || []).includes("absent") && p.buteur && p.buteur.rank)
@@ -524,7 +533,7 @@ function comboDe(m, sideAbbr, n, mkKey, k, baremes, calib) {
     prob = poissonGeq(lam, k) * 0.75;
   }
   const cleCal = { doubleChance: "duo", tripleChance: "trio" }[mkKey] || mkKey;
-  prob = Math.round(prob * (((calib || {})[cleCal]) || 1) * 10000) / 10000;
+  prob = Math.round(recalProb(prob * (((calib || {})[cleCal]) || 1), cleCal, platt) * 10000) / 10000;
   const pc100 = prob * 100;
   const pal = baremeDe(pc100, mkKey, baremes);
   const conf = jsRound(0.6 * sel.reduce((som, p) => som + (p.buteur.confidence || 0), 0) / n + 0.4 * pc100, 1);
@@ -1529,10 +1538,14 @@ async function enregistrePronos(date, d) {
   const vieux = await ENV.GARDIENS.get(cle, "json").catch(() => null);
   const jeux = await jourAdapte(date, d);
   if (!jeux.length) return;
-  if (vieux && vieux.picks && vieux.picks.length) {
-    const premier = jeux.map((g) => String(g.startUtc || "9999")).sort()[0];
-    if (new Date(premier) <= new Date()) return;        // 1re mise au jeu → prono figée
-  }
+  // Garde-fou anti-fuite temporelle : même sans snapshot précédent, on ne
+  // crée JAMAIS de pronostic après le début du premier match de la journée.
+  // Sinon un premier appel tardif pourrait enregistrer des picks avec le match
+  // déjà commencé et contaminer l'auto-calibrage avec de l'information future.
+  const premier = jeux.map((g) => String(g.startUtc || "9999")).sort()[0];
+  if (!premier || new Date(premier) <= new Date()) return;
+  // Avant le premier coup d'envoi, le snapshot peut être actualisé. Après,
+  // la garde ci-dessus le rend immuable.
   const picks = snapshotPicksDe(jeux);
   if (picks.length)
     await ENV.GARDIENS.put(cle, JSON.stringify({ ts: Date.now(), date, picks }),
@@ -1800,9 +1813,104 @@ async function fluxNews() {
     ...cache.arts.map((a) => "• " + esc(a.h) + (a.d ? "  <i>(" + esc(a.d) + ")</i>" : ""))].join("\n")];
 }
 
+
+/* ---------- proxy NHL + SportsGameOdds (fusion avec le bot Telegram) ---------- */
+const PROXY_NHL = "https://api-web.nhle.com/v1/";
+const PROXY_CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Max-Age": "86400",
+  "Vary": "Origin",
+};
+const proxyJson = (body, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { "Content-Type": "application/json; charset=utf-8", ...PROXY_CORS },
+});
+const proxyDateValid = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d)
+  && !isNaN(Date.parse(d + "T00:00:00Z"))
+  && new Date(d + "T00:00:00Z").toISOString().slice(0, 10) === d;
+
+async function proxyLive(date) {
+  if (!proxyDateValid(date)) return proxyJson({ error: "date invalide (AAAA-MM-JJ)" }, 400);
+  const target = PROXY_NHL + "score/" + date;
+  const key = new Request(target, { method: "GET" });
+  const hit = await caches.default.match(key);
+  if (hit) return new Response(await hit.text(), {
+    status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "X-Cache": "HIT", ...PROXY_CORS },
+  });
+  let upstream;
+  try {
+    upstream = await fetch(target, { headers: {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
+      "Accept": "application/json",
+    }});
+  } catch (_) { return proxyJson({ error: "API NHL injoignable" }, 502); }
+  const body = await upstream.text();
+  if (!upstream.ok) return proxyJson({ error: "API NHL a refusé la requête", code: upstream.status }, upstream.status);
+  await caches.default.put(key, new Response(body, {
+    headers: { "Content-Type": "application/json", "Cache-Control": "max-age=20" },
+  }));
+  return new Response(body, {
+    status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "X-Cache": "MISS", ...PROXY_CORS },
+  });
+}
+
+async function proxyOdds(env) {
+  const key = env.SGO_API_KEY;
+  if (!key) return proxyJson({ configured: false, success: false, error: "SGO_API_KEY absent sur le Worker" }, 503);
+  const cacheKey = new Request("https://nhl-odds-cache.internal/v1/events", { method: "GET" });
+  const cached = await caches.default.match(cacheKey);
+  if (cached) return proxyJson({ ...(await cached.json()), cached: true });
+  const target = "https://api.sportsgameodds.com/v2/events?leagueID=NHL&oddsAvailable=true&includeAltLines=false&limit=50";
+  let upstream;
+  try {
+    upstream = await fetch(target, { headers: { "X-Api-Key": key, "Accept": "application/json" }, signal: AbortSignal.timeout(15000) });
+  } catch (_) { return proxyJson({ configured: true, success: false, error: "SportsGameOdds injoignable" }, 502); }
+  let data;
+  try { data = await upstream.json(); }
+  catch (_) { return proxyJson({ configured: true, success: false, error: "Réponse SportsGameOdds illisible" }, 502); }
+  if (!upstream.ok || data.success === false) {
+    const status = upstream.status || 502;
+    const error = status === 401 || status === 403 ? "Clé SportsGameOdds refusée ou inactive"
+      : status === 429 ? "Quota SportsGameOdds atteint" : "SportsGameOdds a refusé la requête";
+    return proxyJson({ configured: true, success: false, error, upstreamStatus: status }, status);
+  }
+  const payload = { configured: true, success: true, events: Array.isArray(data.data) ? data.data : [],
+    fetchedAt: new Date().toISOString(), nextCursor: data.nextCursor || null };
+  await caches.default.put(cacheKey, new Response(JSON.stringify(payload), {
+    headers: { "Content-Type": "application/json", "Cache-Control": "max-age=300" },
+  }));
+  return proxyJson(payload);
+}
+
 export default {
   async fetch(request, env, ctx) {
     ENV = env || {};
+    const routeUrl = new URL(request.url);
+    const route = routeUrl.pathname.replace(/\/+$/, "") || "/";
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: PROXY_CORS });
+    if (route === "/healthz") return proxyJson({ ok: true, service: "nhl-telegram-bot", bot: !!TOKEN(), ts: new Date().toISOString() });
+    if (route === "/live" && request.method === "GET") {
+      const date = routeUrl.searchParams.get("date") || new Date().toISOString().slice(0, 10);
+      return proxyLive(date);
+    }
+    if (route === "/odds" && request.method === "GET") return proxyOdds(ENV);
+    if (route === "/refresh" && request.method === "GET") {
+      const caller = routeUrl.searchParams.get("token") || "";
+      if (ENV.REFRESH_TOKEN && caller !== ENV.REFRESH_TOKEN) return proxyJson({ error: "jeton absent ou incorrect" }, 403);
+      const ghToken = ENV.GITHUB_TOKEN || ENV.GITHUB_PAT;
+      if (!ghToken) return proxyJson({ error: "GITHUB_TOKEN/GITHUB_PAT absent sur le Worker" }, 501);
+      let gh;
+      try {
+        gh = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
+          method: "POST", headers: { Authorization: "Bearer " + ghToken, Accept: "application/vnd.github+json",
+            "User-Agent": "nhl-pronos", "X-GitHub-Api-Version": "2022-11-28" },
+          body: JSON.stringify({ ref: "main" }),
+        });
+      } catch (_) { return proxyJson({ error: "GitHub injoignable" }, 502); }
+      if (gh.status === 204) return proxyJson({ etat: "lance", detail: "Régénération GitHub Actions lancée." }, 202);
+      return proxyJson({ error: "GitHub a refusé", code: gh.status, detail: (await gh.text()).slice(0, 300) }, gh.status);
+    }
     if (request.method === "GET") {
       const u = new URL(request.url);
       if (u.pathname === "/verifs" && ENV.GARDIENS) {
