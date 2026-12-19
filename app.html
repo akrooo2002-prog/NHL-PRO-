@@ -551,17 +551,23 @@ function effG(game){
       const ng=p.lambdaSansGardien.g*nouveau;
       const na=(p.lambdaSansGardien.a-2*0.30*p.lambda.g)*nouveau+2*0.30*ng;
       p.buteur.lam=ng; p.passeur.lam=na; p.pointeur.lam=ng+na;
-      const CAL=(S.d&&S.d.calib)||{};
-      p.buteur.prob=Math.round((1-Math.exp(-ng))*(CAL.buteur||1)*10000)/10000;
-      p.passeur.prob=Math.round((1-Math.exp(-na))*(CAL.passeur||1)*10000)/10000;
-      p.pointeur.prob=Math.round((1-Math.exp(-(ng+na)))*(CAL.pointeur||1)*10000)/10000;
+      const CAL=(S.d&&S.d.calib)||{}, PL=(S.d&&S.d.platt)||{};
+      const calibrer=(raw,mk)=>{
+        const base=clamp(raw*(CAL[mk]||1),0.0001,0.9999), q=PL[mk]||{};
+        if((q.n||0)<60) return base;
+        const z=(q.a||1)*Math.log(base/(1-base))+(q.b||0);
+        return clamp(1/(1+Math.exp(-clamp(z,-30,30))),0,0.995);
+      };
+      p.buteur.prob=Math.round(calibrer(1-Math.exp(-ng),"buteur")*10000)/10000;
+      p.passeur.prob=Math.round(calibrer(1-Math.exp(-na),"passeur")*10000)/10000;
+      p.pointeur.prob=Math.round(calibrer(1-Math.exp(-(ng+na)),"pointeur")*10000)/10000;
       if(p.doubleButeur){
         const lp=ng+na;
         const pq=(lam,k)=>{let q=0,t=Math.exp(-lam);for(let i=0;i<k;i++){q+=t;t*=lam/(i+1);}return Math.max(0,1-q);};
         p.doubleButeur.lam=ng; p.tripleButeur.lam=ng;
         p.doublePointeur.lam=lp; p.triplePointeur.lam=lp;
         const BS={doubleButeur:0.030,tripleButeur:0.005,doublePointeur:0.120,triplePointeur:0.025};
-        const seuil=(lam,k,mk)=>Math.round((0.5*pq(lam,k)+0.5*BS[mk])*(CAL[mk]||1)*10000)/10000;
+        const seuil=(lam,k,mk)=>Math.round(calibrer(0.5*pq(lam,k)+0.5*BS[mk],mk)*10000)/10000;
         p.doubleButeur.prob=seuil(ng,2,"doubleButeur");
         p.tripleButeur.prob=seuil(ng,3,"tripleButeur");
         p.doublePointeur.prob=seuil(lp,2,"doublePointeur");
