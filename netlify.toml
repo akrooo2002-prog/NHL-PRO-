@@ -31,3 +31,8 @@
   from = "/telegram"
   to = "/.netlify/functions/telegram"
   status = 200
+
+[[redirects]]
+  from = "/odds"
+  to = "/.netlify/functions/odds"
+  status = 200
