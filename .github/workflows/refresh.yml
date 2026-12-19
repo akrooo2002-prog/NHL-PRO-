@@ -14,6 +14,7 @@ name: Rafraîchir les analyses
 on:
   push:
     branches:
+      - main
       - refonte/apple-model-audit
   schedule:
     # toutes les 2 h : les clubs confirment leurs gardiens au fil de la journée
