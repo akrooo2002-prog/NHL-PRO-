@@ -125,9 +125,11 @@ def fetch_skaters(season):
     rows, start, page = [], 0, 100
     while True:
         d = get(f"{REST}/skater/summary", {
+            "isAggregate": "false", "isGame": "false",
             "cayenneExp": f"seasonId={season} and gameTypeId=2",
             "limit": str(page), "start": str(start),
-            "sort": "points", "dir": "desc",
+            "sort": json.dumps([{"property": "points", "direction": "DESC"},
+                                {"property": "playerId", "direction": "ASC"}]),
         })
         batch = (d or {}).get("data", [])
         if not batch:
@@ -143,9 +145,11 @@ def fetch_goalies(season):
     rows, start, page = [], 0, 100
     while True:
         d = get(f"{REST}/goalie/summary", {
+            "isAggregate": "false", "isGame": "false",
             "cayenneExp": f"seasonId={season} and gameTypeId=2",
             "limit": str(page), "start": str(start),
-            "sort": "gamesPlayed", "dir": "desc",
+            "sort": json.dumps([{"property": "gamesPlayed", "direction": "DESC"},
+                                {"property": "playerId", "direction": "ASC"}]),
         })
         batch = (d or {}).get("data", [])
         if not batch:
@@ -159,6 +163,7 @@ def fetch_goalies(season):
 
 def fetch_teams(season):
     d = get(f"{REST}/team/summary", {
+        "isAggregate": "false", "isGame": "false",
         "cayenneExp": f"seasonId={season} and gameTypeId=2",
         "limit": "50", "start": "0",
     })
