@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import time
+import threading
 import unicodedata
 import urllib.parse
 import urllib.request
@@ -152,14 +153,17 @@ def _fetch_all_stats(endpoint, page=1000):
 
 
 _STATS_CACHE = {}
+_STATS_LOCK = threading.Lock()
 
 
 def _fetch_stats_pages(endpoint, season, page=1000):
     # Évite le filtre seasonId côté serveur : il est rejeté en HTTP 400.
     # Le filtre de saison est appliqué localement sur le champ seasonId retourné.
     if endpoint not in _STATS_CACHE:
-        _STATS_CACHE[endpoint] = _fetch_all_stats(endpoint, page)
-        print(f"     NHL Stats {endpoint}: {len(_STATS_CACHE[endpoint])} lignes brutes")
+        with _STATS_LOCK:
+            if endpoint not in _STATS_CACHE:
+                _STATS_CACHE[endpoint] = _fetch_all_stats(endpoint, page)
+                print(f"     NHL Stats {endpoint}: {len(_STATS_CACHE[endpoint])} lignes brutes")
     target = int(season)
     return [r for r in _STATS_CACHE[endpoint]
             if str(r.get("seasonId", "")) == str(target)]
