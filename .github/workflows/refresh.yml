@@ -62,6 +62,8 @@ jobs:
       - name: Tests
         run: |
           python3 server.py --selftest --skip-refresh
+          python3 audit_calibration.py --selftest
+          python3 audit_calibration.py --min-train 60 --min-test 30
           sed -n '/^<script>$/,/^<\/script>$/p' app.html | sed '1d;$d' > /tmp/app-inline.js
           node --check /tmp/app-inline.js
           node worker/test_odds.js
