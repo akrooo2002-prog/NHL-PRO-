@@ -137,7 +137,8 @@ def fetch_skaters(season):
             "isAggregate": "false", "isGame": "false",
             "cayenneExp": f"seasonId={season} and gameTypeId=2",
             "limit": str(page), "start": str(start),
-            "sort": "points", "dir": "desc",
+            "sort": json.dumps([{"property": "points", "direction": "DESC"},
+                                {"property": "playerId", "direction": "ASC"}]),
         })
         batch = (d or {}).get("data", [])
         if not batch:
@@ -156,7 +157,8 @@ def fetch_goalies(season):
             "isAggregate": "false", "isGame": "false",
             "cayenneExp": f"seasonId={season} and gameTypeId=2",
             "limit": str(page), "start": str(start),
-            "sort": "gamesPlayed", "dir": "desc",
+            "sort": json.dumps([{"property": "gamesPlayed", "direction": "DESC"},
+                                {"property": "playerId", "direction": "ASC"}]),
         })
         batch = (d or {}).get("data", [])
         if not batch:
