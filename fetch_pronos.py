@@ -45,6 +45,15 @@ def get(url, params=None, tries=4):
             code = getattr(exc, "code", None)
             if code == 404:
                 return None
+            # Conserver le corps renvoyé par l'API NHL : il explique souvent
+            # précisément le paramètre invalide derrière un HTTP 400.
+            if code:
+                try:
+                    body = exc.read().decode("utf-8", "replace").strip()
+                    if body:
+                        print(f"  !! réponse HTTP {code} : {body[:1200]}")
+                except Exception:
+                    pass
             time.sleep(0.6 * (i + 1))
     print(f"  !! échec {url} : {last}")
     return None
@@ -128,8 +137,7 @@ def fetch_skaters(season):
             "isAggregate": "false", "isGame": "false",
             "cayenneExp": f"seasonId={season} and gameTypeId=2",
             "limit": str(page), "start": str(start),
-            "sort": json.dumps([{"property": "points", "direction": "DESC"},
-                                {"property": "playerId", "direction": "ASC"}]),
+            "sort": "points", "dir": "desc",
         })
         batch = (d or {}).get("data", [])
         if not batch:
@@ -148,8 +156,7 @@ def fetch_goalies(season):
             "isAggregate": "false", "isGame": "false",
             "cayenneExp": f"seasonId={season} and gameTypeId=2",
             "limit": str(page), "start": str(start),
-            "sort": json.dumps([{"property": "gamesPlayed", "direction": "DESC"},
-                                {"property": "playerId", "direction": "ASC"}]),
+            "sort": "gamesPlayed", "dir": "desc",
         })
         batch = (d or {}).get("data", [])
         if not batch:
