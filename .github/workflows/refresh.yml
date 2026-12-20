@@ -16,6 +16,7 @@ on:
     branches:
       - main
       - refonte/apple-model-audit
+      - audit/probability-validation-2026
   schedule:
     # toutes les 2 h : les clubs confirment leurs gardiens au fil de la journée
     # (Daily Faceoff) — chaque passage capte les nouvelles confirmations.
@@ -67,7 +68,7 @@ jobs:
         run: |
           python3 server.py --selftest --skip-refresh
           python3 audit_calibration.py --selftest
-          python3 audit_calibration.py --min-train 60 --min-test 30
+          python3 audit_calibration.py --min-train 100 --min-test 30
           sed -n '/^<script>$/,/^<\/script>$/p' app.html | sed '1d;$d' > /tmp/app-inline.js
           node --check /tmp/app-inline.js
           node worker/test_odds.js
