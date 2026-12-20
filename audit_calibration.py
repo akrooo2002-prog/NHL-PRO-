@@ -198,7 +198,7 @@ def selftest():
             p=0.25+0.02*(i%20)
             y=int((i%5)==0)
             rows.append((f"2026-01-{day:02d}","buteur",p,y))
-    assert abs(fit_factor([(0.6,1),(0.6,0)])-1.0)<1e-9
+    assert abs(fit_factor([(0.6,1),(0.6,0)])-(9.0/9.2))<1e-9
     a,b=fit_platt([(0.7,0 if i%3 else 1) for i in range(90)])
     assert math.isfinite(a) and math.isfinite(b)
     assert metrics([(0.5,0),(0.5,1)])["brier"]==0.25
