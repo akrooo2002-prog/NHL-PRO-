@@ -16,6 +16,7 @@ on:
     branches:
       - main
       - refonte/apple-model-audit
+      - fix/selective-platt-validation
   schedule:
     # toutes les 2 h : les clubs confirment leurs gardiens au fil de la journée
     # (Daily Faceoff) — chaque passage capte les nouvelles confirmations.
