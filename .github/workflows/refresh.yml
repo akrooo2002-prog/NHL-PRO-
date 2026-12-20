@@ -17,6 +17,9 @@ on:
       - main
       - refonte/apple-model-audit
       - audit/probability-validation-2026
+  pull_request:
+    branches:
+      - main
   schedule:
     # toutes les 2 h : les clubs confirment leurs gardiens au fil de la journée
     # (Daily Faceoff) — chaque passage capte les nouvelles confirmations.
