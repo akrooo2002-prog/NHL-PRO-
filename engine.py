@@ -214,41 +214,100 @@ def calib(mk):
 # et les probabilités faibles bougent à peine.
 _PLATT = None
 
+def _platt_fit(rows):
+    """Ajuste Platt régularisé sur une liste de (logit(prob), résultat)."""
+    n = len(rows)
+    a, b, lr = 1.0, 0.0, 0.03
+    for _ in range(2500):
+        ga = gb = 0.0
+        for x, y in rows:
+            z = max(-30.0, min(30.0, a * x + b))
+            d = 1.0 / (1.0 + math.exp(-z)) - y
+            ga += d * x
+            gb += d
+        a -= lr * (ga / n + 0.01 * (a - 1.0))
+        b -= lr * (gb / n + 0.01 * b)
+        a = max(0.4, min(1.6, a))
+        b = max(-2.0, min(2.0, b))
+    return a, b
+
+
+def _platt_metrics(rows, a=1.0, b=0.0):
+    """Brier et log-loss sur des (logit(prob), résultat)."""
+    n = len(rows)
+    if not n:
+        return (float("inf"), float("inf"))
+    brier = loss = 0.0
+    for x, y in rows:
+        z = max(-30.0, min(30.0, a * x + b))
+        p = 1.0 / (1.0 + math.exp(-z))
+        brier += (p - y) ** 2
+        p = max(1e-12, min(1 - 1e-12, p))
+        loss -= y * math.log(p) + (1 - y) * math.log(1 - p)
+    return brier / n, loss / n
+
+
 def platt_params(mk=None):
-    """Calibration Platt isolée par marché, sans mélanger les événements."""
+    """Active Platt uniquement si un test chronologique indépendant le valide.
+
+    70 % des dates les plus anciennes servent à ajuster le candidat ; 30 %
+    des dates les plus récentes servent à le comparer au modèle brut. Il faut
+    au moins 60 picks train, 30 test et 5 succès/échecs dans le test. Les deux
+    métriques (Brier et log-loss) doivent gagner d'au moins 0,1 %. Une fois
+    validé, le modèle est réajusté sur tout l'historique disponible.
+    """
     global _PLATT
     if _PLATT is None:
         grouped = {}
         try:
             with open(CALIB_FILE, encoding="utf-8") as fh:
-                for v in json.load(fh):
-                    market = v.get("mk")
-                    if not market or v.get("prob") is None or v.get("hit") is None:
-                        continue
-                    q = max(1e-4, min(1 - 1e-4, float(v["prob"])))
-                    grouped.setdefault(market, []).append(
-                        (math.log(q / (1 - q)), 1.0 if v["hit"] else 0.0))
+                raw = json.load(fh)
         except Exception:
-            grouped = {}
-        _PLATT = {}
-        for market, rows in grouped.items():
-            n = len(rows)
-            if n < 60:
-                _PLATT[market] = (1.0, 0.0, n)
+            raw = []
+        for v in raw:
+            market = v.get("mk")
+            day = str(v.get("jour") or v.get("date") or "")
+            try:
+                p = float(v["prob"])
+                hit = 1.0 if v.get("hit") is True else 0.0 if v.get("hit") is False else None
+                if (not market or len(day) != 10 or hit is None
+                        or not math.isfinite(p)):
+                    continue
+                q = max(1e-4, min(1 - 1e-4, p))
+                x = math.log(q / (1 - q))
+                grouped.setdefault(market, []).append((day, x, hit))
+            except (KeyError, TypeError, ValueError):
                 continue
-            a, b, lr = 1.0, 0.0, 0.03
-            for _ in range(2500):
-                ga = gb = 0.0
-                for x, y in rows:
-                    z = max(-30.0, min(30.0, a * x + b))
-                    d = 1.0 / (1.0 + math.exp(-z)) - y
-                    ga += d * x
-                    gb += d
-                a -= lr * (ga / n + 0.01 * (a - 1.0))
-                b -= lr * (gb / n + 0.01 * b)
-                a = max(0.4, min(1.6, a))
-                b = max(-2.0, min(2.0, b))
-            _PLATT[market] = (a, b, n)
+
+        _PLATT = {}
+        for market, dated in grouped.items():
+            dates = sorted({row[0] for row in dated})
+            if len(dates) < 3:
+                _PLATT[market] = (1.0, 0.0, 0)
+                continue
+            cut = max(1, min(len(dates) - 1, int(len(dates) * 0.70)))
+            train_dates, test_dates = set(dates[:cut]), set(dates[cut:])
+            train = [(x, y) for day, x, y in dated if day in train_dates]
+            test = [(x, y) for day, x, y in dated if day in test_dates]
+            positives = sum(y for _, y in test)
+            negatives = len(test) - positives
+            if len(train) < 60 or len(test) < 30 or positives < 5 or negatives < 5:
+                _PLATT[market] = (1.0, 0.0, 0)
+                continue
+
+            candidate_a, candidate_b = _platt_fit(train)
+            raw_brier, raw_loss = _platt_metrics(test)
+            fit_brier, fit_loss = _platt_metrics(test, candidate_a, candidate_b)
+            if not (fit_brier <= raw_brier * 0.999
+                    and fit_loss <= raw_loss * 0.999):
+                _PLATT[market] = (1.0, 0.0, 0)
+                continue
+
+            # Le candidat a gagné sur les dates futures : on le réajuste
+            # ensuite sur tout l'historique pour la production.
+            all_rows = [(x, y) for _, x, y in dated]
+            a, b = _platt_fit(all_rows)
+            _PLATT[market] = (a, b, len(all_rows))
     if mk is None:
         return _PLATT
     return _PLATT.get(mk, (1.0, 0.0, 0))
