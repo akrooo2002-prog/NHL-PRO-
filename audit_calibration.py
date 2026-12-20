@@ -202,7 +202,6 @@ def selftest():
     a,b=fit_platt([(0.7,0 if i%3 else 1) for i in range(90)])
     assert math.isfinite(a) and math.isfinite(b)
     assert metrics([(0.5,0),(0.5,1)])["brier"]==0.25
-    assert len(load_rows_from_memory(rows)) if False else True
     assert audit(rows, min_train=60, min_test=30)==0
     print("audit_calibration selftest: OK")
 
