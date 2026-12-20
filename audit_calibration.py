@@ -35,10 +35,10 @@ def fit_platt(rows):
             d = sigmoid(a * x + b) - hit
             ga += d * x
             gb += d
-        a -= 0.03 * ga / n
-        b -= 0.03 * gb / n
-        a = max(0.25, min(2.5, a))
-        b = max(-3.0, min(3.0, b))
+        a -= 0.03 * (ga / n + 0.01 * (a - 1.0))
+        b -= 0.03 * (gb / n + 0.01 * b)
+        a = max(0.4, min(1.6, a))
+        b = max(-2.0, min(2.0, b))
     return a, b
 
 
@@ -86,26 +86,32 @@ def audit(rows, min_train, min_test):
         grouped[market][zone].append((p, hit))
 
     print(f"Walk-forward : {len(train_dates)} dates train / {len(test_dates)} dates test")
-    print("Marché | train | test | Brier brut → calibré | LogLoss brut → calibré | taux prévu / observé")
-    eligible = 0
+    print("Marché | train | test | Brier brut → calibré | LogLoss brut → calibré | décision")
+    eligible = approved = 0
     for market in sorted(grouped):
         tr, te = grouped[market]["train"], grouped[market]["test"]
-        if len(tr) < min_train or len(te) < min_test:
-            print(f"{market} | {len(tr)} | {len(te)} | NON ÉVALUABLE (échantillon insuffisant)")
+        positives = sum(y for _, y in te)
+        negatives = len(te) - positives
+        if len(tr) < min_train or len(te) < min_test or positives < 5 or negatives < 5:
+            print(f"{market} | {len(tr)} | {len(te)} | NON ÉVALUABLE (échantillon/événements insuffisants)")
             continue
         a, b = fit_platt(tr)
         raw = metrics(te)
         calibrated = metrics([(sigmoid(a * logit(p) + b), y) for p, y in te])
         eligible += 1
+        ok = (calibrated["brier"] <= raw["brier"] * 0.999
+              and calibrated["logloss"] <= raw["logloss"] * 0.999)
+        if ok:
+            approved += 1
+        decision = "ACTIVER" if ok else "DÉSACTIVER"
         print(f"{market} | {len(tr)} | {len(te)} | "
               f"{raw['brier']:.5f} → {calibrated['brier']:.5f} | "
-              f"{raw['logloss']:.5f} → {calibrated['logloss']:.5f} | "
-              f"{raw['predicted_rate']:.1%}/{raw['observed_rate']:.1%}")
+              f"{raw['logloss']:.5f} → {calibrated['logloss']:.5f} | {decision}")
     if not eligible:
-        print("Aucun marché ne possède encore assez de données pour conclure.")
+        print("Aucun marché ne possède assez de données pour valider une calibration.")
     else:
-        print(f"Marchés évalués indépendamment : {eligible}. "
-              "Une calibration n'est utile que si elle améliore les métriques sur le test.")
+        print(f"Calibration Platt validée sur {approved}/{eligible} marchés évaluables. "
+              "Seuls ces marchés sont recalibrés en production.")
     return 0
 
 
