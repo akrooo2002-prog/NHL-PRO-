@@ -527,6 +527,28 @@ td,th{border-color:rgba(255,255,255,.08)!important}
 .sports-detail-hero+.ctl{margin-top:8px}
 @media(max-width:480px){.sports-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sports-quick-pick:first-child{grid-column:span 2}.sports-overview-head h3{font-size:16px}}
 
+/* NHL PRO · cartes de paris repensées dans le détail d'un match */
+.bet-card{margin:10px 0;padding:14px;border:1px solid rgba(133,170,210,.17);border-radius:19px;background:linear-gradient(150deg,#17263a 0%,#101a28 58%,#0d1622 100%);box-shadow:0 8px 22px rgba(0,0,0,.14);min-width:0}
+.bet-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.bet-rank{font-size:9px;font-weight:900;letter-spacing:.11em;color:#91a9c4}
+.bet-team{font-size:10px;font-weight:850;color:#c5d8ed;background:#22364d;border:1px solid #34516e;border-radius:8px;padding:4px 8px}
+.bet-card-main{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bet-player{display:flex;align-items:center;gap:10px;min-width:0}
+.bet-player-id{display:flex;flex-direction:column;gap:3px;min-width:0}
+.bet-player-id strong{font-size:15px;line-height:1.2;overflow-wrap:anywhere}
+.bet-player-id span{font-size:10px;color:#91a4ba}
+.bet-prob{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.bet-prob strong{font-size:26px;line-height:1;font-weight:900;letter-spacing:-.8px;color:#a8d2ff;font-variant-numeric:tabular-nums}
+.bet-prob span{font-size:9px;color:#91a4ba;margin-top:4px}
+.bet-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:13px 0 10px}
+.bet-metrics>div{display:flex;flex-direction:column;gap:3px;padding:8px 9px;border-radius:11px;background:rgba(255,255,255,.045);min-width:0}
+.bet-metrics span{font-size:9px;color:#8fa2b8}
+.bet-metrics b{font-size:12px;color:#e5edf7;overflow-wrap:anywhere}
+.bet-summary{font-size:11px;line-height:1.5;color:#bac8d8;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}
+.bet-why{font-size:11px;line-height:1.6;color:#d0dbea;background:rgba(4,10,18,.34);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:11px;margin:2px 0 9px}
+.bet-toggle{width:100%;border:1px solid rgba(137,183,230,.22);border-radius:11px;background:rgba(79,145,211,.10);color:#b9d9fb;padding:10px 12px;font:700 11px -apple-system,BlinkMacSystemFont,sans-serif;text-align:center;min-height:40px}
+.bet-away{border-left:3px solid #579be6}.bet-home{border-left:3px solid #b68bdf}
+@media(max-width:480px){.bet-card{padding:13px;border-radius:17px}.bet-player-id strong{font-size:14px}.bet-prob strong{font-size:25px}.bet-metrics>div{padding:8px 7px}}
 /* Cotes · cartes mobile lisibles */
 .sports-odds-section{margin:14px 0}
 .sports-odds-heading{display:flex;align-items:flex-end;justify-content:space-between;margin:0 2px 12px}
@@ -1544,6 +1566,32 @@ function ligne(p,g,mk,detail){
   d.appendChild(b);
   return d;
 }
+function ligneParis(p,g,mk,index){
+  const away=p.abbr===g.away, data=p[mk];
+  const card=el("article","bet-card "+(away?"bet-away":"bet-home"));
+  const head=el("div","bet-card-head");
+  head.innerHTML='<span class="bet-rank">#'+String(index+1).padStart(2,"0")+' · '+(index===0?"MEILLEUR CLASSEMENT":"SÉLECTION DU MODÈLE")+'</span><span class="bet-team">'+esc(p.abbr)+'</span>';
+  card.appendChild(head);
+  const main=el("div","bet-card-main"), who=el("div","bet-player");
+  who.appendChild(photo(p.name,p.headshot,""));
+  const identity=el("div","bet-player-id");
+  identity.innerHTML='<strong>'+esc(p.name)+'</strong><span>'+esc(p.pos||"Joueur")+' · '+esc(p.abbr)+'</span>';
+  who.appendChild(identity);
+  const probability=el("div","bet-prob");
+  probability.innerHTML='<strong>'+pcent(data.prob)+'</strong><span>Probabilité estimée</span>';
+  main.appendChild(who);main.appendChild(probability);card.appendChild(main);
+  const metrics=el("div","bet-metrics");
+  metrics.innerHTML='<div><span>Indice</span><b>'+f1(data.confidence)+'</b></div><div><span>Palier</span><b>'+esc(data.palier||"—")+'</b></div><div><span>Équipe</span><b>'+esc(p.abbr)+'</b></div>';
+  card.appendChild(metrics);
+  card.appendChild(el("div","bet-summary",esc(court(p,mk))));
+  const why=el("div","bet-why",esc(data.why||"Aucune justification disponible."));
+  why.hidden=true;card.appendChild(why);
+  const toggle=el("button","bet-toggle","Comprendre cette sélection  +");
+  toggle.type="button";toggle.setAttribute("aria-expanded","false");
+  toggle.onclick=()=>{const open=why.hidden;why.hidden=!open;toggle.textContent=open?"Masquer l'analyse  −":"Comprendre cette sélection  +";toggle.setAttribute("aria-expanded",String(open));};
+  card.appendChild(toggle);
+  return card;
+}
 function court(p,mk){
   const r=p.raw, bits=[];
   if(p.recrue) bits.push("recrue "+p.recrue.ligue);
@@ -1945,7 +1993,7 @@ async function rDetail(m){
     const list=pf.filter(p=>p[mk]&&p[mk].rank).sort((a,b)=>a[mk].rank-b[mk].rank);
     if(!list.length){ box.appendChild(el("p","note","Aucun joueur classé avec ces filtres.")); m.appendChild(box); return; }
     list.slice(0,S.filt.top10?10:list.length).forEach((p,i)=>{
-      box.appendChild(ligne(p,g,mk,i===0||!!MK_SEUIL[mk]));
+      box.appendChild(ligneParis(p,g,mk,i));
     });
     const top=list[0];
     const bar=el("div","bar"); const i2=el("i");
