@@ -150,7 +150,7 @@ jobs:
           /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
           /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
           EOF
-          npx -y wrangler@latest pages deploy dist --project-name=nhl-pro --branch=${GITHUB_REF_NAME}
+          npx -y wrangler@latest pages deploy dist --project-name=nhl-pro-site --branch=${GITHUB_REF_NAME}
 
       - name: Résumé
         if: always()
