@@ -79,6 +79,7 @@ jobs:
       - name: Construction du dossier statique
         run: |
           python3 build_static.py dist
+          node test_static.js dist
           # injection du déclencheur GitHub dans la fonction refresh (jamais en clair au dépôt)
           sed -i "s|__GH_REPO__|${{ github.repository }}|; s|__GH_PAT__|${{ secrets.GH_PAT }}|" \
             dist/netlify/functions/refresh.js
