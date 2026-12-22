@@ -642,6 +642,17 @@ input,select,textarea{font-size:16px!important}
 .legend-dot{width:26px;height:26px;display:grid;place-items:center;border-radius:8px;color:#101010;font-weight:900;flex:0 0 auto}
 @media(max-width:420px){.legend-open{padding:7px 9px;font-size:11px}.auto-update-note{font-size:10px;max-width:145px;line-height:1.25}.legend-grid{grid-template-columns:1fr}.legend-panel{padding:16px}}
 
+
+#nav{grid-template-columns:repeat(8,minmax(0,1fr))}
+.ticket-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ticket-form .wide{grid-column:1/-1}.ticket-field label{display:block;color:#9ba5b4;font-size:11px;margin:0 0 5px}
+.ticket-field input,.ticket-field textarea{width:100%;background:#171d26;color:#f5f7fb;border:1px solid #303845;border-radius:10px;padding:11px;font:inherit;font-size:13px}
+.ticket-field textarea{min-height:110px;resize:vertical}.ticket-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.ticket-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ticket-kpi{background:#171d26;border:1px solid #2a313c;border-radius:13px;padding:11px}.ticket-kpi b{display:block;font-size:20px}.ticket-kpi span{font-size:10px;color:#9ba5b4;text-transform:uppercase}
+.ticket-row{padding:10px 0;border-top:1px solid #272e39}.ticket-row-top{display:flex;gap:8px;align-items:center}.ticket-row-top b{flex:1;font-size:13px}.ticket-row small,.ticket-muted{color:#9ba5b4;font-size:11px}
+.ticket-status{border:1px solid #303845;background:#171d26;color:#f5f7fb;border-radius:8px;padding:5px 7px;font-size:11px}
+.ticket-image-preview{max-width:100%;max-height:230px;object-fit:contain;border-radius:10px;border:1px solid #303845;margin-top:8px}
+@media(max-width:420px){#nav button{font-size:9px}.ticket-kpi b{font-size:17px}.ticket-form{gap:8px}}
 </style>
 </head>
 <body>
@@ -1070,7 +1081,7 @@ const ICO={
   methode:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/></svg>',
   stats:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h17"/><path d="M8 16v-4M13 16V8M18 16V3"/></svg>',
   select:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M17 15l2 2 4-4"/></svg>'};
-const TABS=[["dashboard","Accueil"],["matchs","Matchs"],["custom","Mes filtres"],["podium","Analyses"],["results","Résultats"],["stats","Stats"],["odds","Cotes"]];
+const TABS=[["dashboard","Accueil"],["matchs","Matchs"],["custom","Mes filtres"],["podium","Analyses"],["results","Résultats"],["stats","Stats"],["odds","Cotes"],["tickets","Mes tickets"]];
 function nav(){
   const n=$("#nav"); n.innerHTML="";
   TABS.forEach(([id,l])=>{
@@ -1088,6 +1099,7 @@ async function render(){
   if(S.tab==="dashboard") await rDashboard(m);
   else if(S.tab==="stats") await rStats(m);
   else if(S.tab==="odds") await rOdds(m);
+  else if(S.tab==="tickets") await rTickets(m);
   else if(S.tab==="results") await rResults(m);
   else if(S.tab==="podium") await rPodium(m);
   else if(S.tab==="top") await rTop(m);
@@ -2329,6 +2341,37 @@ const SECTIONS=[
    "Aucune cote : une probabilité de 70 % ne dit pas si le pari est rentable chez votre bookmaker.",
    "Un pari sur un joueur qui ne joue pas est annulé — déclarez les absents."]]
 ];
+
+const TICKET_STORE="nhlpro.personalTickets.v1";
+function ticketLoad(){try{const x=JSON.parse(localStorage.getItem(TICKET_STORE)||"[]");return Array.isArray(x)?x:[];}catch(e){return [];}}
+function ticketSaveAll(rows){try{localStorage.setItem(TICKET_STORE,JSON.stringify(rows));return true;}catch(e){toast("Stockage saturé : ticket non enregistré");return false;}}
+function ticketParseLines(raw){return String(raw||"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean).map(line=>{const q=line.match(/(?:@|cote\\s*[:=]?\\s*)(\\d+(?:[.,]\\d+)?)/i);const odds=q?Number(q[1].replace(",",".")):null;return {selection:line.replace(/(?:@|cote\\s*[:=]?\\s*)\\d+(?:[.,]\\d+)?/i,"").replace(/^[•*\\-]\\s*/,"").trim(),odds:Number.isFinite(odds)&&odds>1?odds:null,status:"pending"};});}
+function ticketFmt(n){return Number(n||0).toLocaleString("fr-FR",{maximumFractionDigits:2});}
+async function rTickets(m){
+ m.innerHTML="";
+ const tickets=ticketLoad(),sels=tickets.flatMap(t=>t.selections||[]),won=sels.filter(x=>x.status==="won").length,lost=sels.filter(x=>x.status==="lost").length;
+ const head=el("div","card");head.innerHTML='<div class="dash-eyebrow">SUIVI PERSONNEL</div><h2 style="font-size:24px;margin:5px 0 12px">Mes tickets</h2><p class="note">Tes combinés réels, indépendants des pronostics NHL PRO. Chaque ticket possède sa propre mise.</p>';
+ const k=el("div","ticket-kpis");[[tickets.length,"Tickets"],[won,"Sélections gagnées"],[lost,"Sélections perdues"]].forEach(([v,l])=>{const x=el("div","ticket-kpi");x.innerHTML="<b>"+v+"</b><span>"+l+"</span>";k.appendChild(x);});head.appendChild(k);m.appendChild(head);
+ const form=el("div","card");form.innerHTML="<h2>Ajouter un combiné</h2><p class='ticket-muted'>Colle les sélections (une par ligne) ou ajoute une capture pour la consulter pendant la saisie.</p>";
+ const fields=el("div","ticket-form");
+ function field(label,id,type,wide){const w=el("div","ticket-field"+(wide?" wide":""));w.innerHTML='<label for="'+id+'">'+label+'</label>';const q=el(type==="textarea"?"textarea":"input");q.id=id;if(type!=="textarea")q.type=type;w.appendChild(q);fields.appendChild(w);return q;}
+ const book=field("Bookmaker (facultatif)","tBook","text"),date=field("Date du ticket","tDate","date"),stake=field("Mise (€)","tStake","number"),odds=field("Cote totale (facultatif)","tOdds","number"),lines=field("Sélections — une par ligne","tLines","textarea",true);
+ date.value=new Date().toISOString().slice(0,10);stake.min="0";stake.step="0.01";odds.min="1";odds.step="0.01";
+ lines.placeholder=["Auston Matthews — pointeur @1,55","Nathan MacKinnon — pointeur @1,60","Connor McDavid — buteur @2,10"].join(String.fromCharCode(10));
+ const iw=el("div","ticket-field wide");iw.innerHTML='<label for="tImage">Capture du ticket (facultatif)</label><input id="tImage" type="file" accept="image/*" capture="environment"><p class="ticket-muted">La capture est affichée comme référence. La reconnaissance automatique du texte n’est pas encore intégrée : vérifie les sélections avant de sauvegarder.</p><div id="tPreview"></div>';fields.appendChild(iw);
+ const fi=iw.querySelector("#tImage");fi.addEventListener("change",()=>{const f=fi.files&&fi.files[0],p=iw.querySelector("#tPreview");p.innerHTML="";if(!f)return;const img=el("img","ticket-image-preview");img.src=URL.createObjectURL(f);img.alt="Aperçu du ticket";p.appendChild(img);});
+ form.appendChild(fields);
+ const actions=el("div","ticket-actions"),save=el("button","btn pri","Enregistrer le ticket"),clear=el("button","btn","Effacer");
+ save.onclick=()=>{const picks=ticketParseLines(lines.value),mise=Number(stake.value),cote=Number(odds.value);if(!picks.length){toast("Ajoute au moins une sélection");return;}if(!Number.isFinite(mise)||mise<=0){toast("Indique la mise réelle");return;}if(picks.some(x=>!x.selection)){toast("Une sélection est vide");return;}const t={id:"T"+Date.now().toString(36).toUpperCase(),createdAt:new Date().toISOString(),date:date.value||new Date().toISOString().slice(0,10),bookmaker:book.value.trim(),stake:mise,totalOdds:Number.isFinite(cote)&&cote>1?cote:null,selections:picks};const all=ticketLoad();all.unshift(t);if(ticketSaveAll(all)){toast("Ticket enregistré");render();}};
+ clear.onclick=()=>{[book,stake,odds,lines].forEach(x=>x.value="");fi.value="";iw.querySelector("#tPreview").innerHTML="";};actions.append(save,clear);form.appendChild(actions);m.appendChild(form);
+ const hist=el("div","card");hist.innerHTML="<h2>Historique des tickets</h2>";
+ if(!tickets.length)hist.appendChild(el("div","dash-empty","Aucun ticket enregistré."));
+ tickets.forEach(t=>{const box=el("div","ticket-row"),top=el("div","ticket-row-top"),title=el("b",null,esc(t.bookmaker||"Combiné")+" · "+esc(t.date||"")),del=el("button","ticket-status","Supprimer");del.onclick=()=>{if(confirm("Supprimer ce ticket ?")){ticketSaveAll(ticketLoad().filter(z=>z.id!==t.id));render();}};top.append(title,del);box.appendChild(top);box.appendChild(el("p","ticket-muted",(t.selections||[]).length+" sélections · Mise "+ticketFmt(t.stake)+" € · Cote "+(t.totalOdds||"—")));
+ (t.selections||[]).forEach((x,i)=>{const row=el("div","ticket-row"),r=el("div","ticket-row-top");r.appendChild(el("b",null,esc(x.selection)));if(x.odds)r.appendChild(el("small",null,"@"+ticketFmt(x.odds)));const q=el("select","ticket-status");q.innerHTML='<option value="pending">En attente</option><option value="won">Gagnée</option><option value="lost">Perdue</option><option value="void">Remboursée</option>';q.value=x.status||"pending";q.onchange=()=>{const a=ticketLoad(),z=a.find(y=>y.id===t.id);if(z){z.selections[i].status=q.value;ticketSaveAll(a);render();}};r.appendChild(q);row.appendChild(r);box.appendChild(row);});hist.appendChild(box);});
+ m.appendChild(hist);
+ const note=el("div","card");note.innerHTML="<h2>Stockage</h2><p class='ticket-muted'>Les tickets sont enregistrés uniquement dans ce navigateur sur cet appareil. Ils ne sont pas synchronisés avec d’autres appareils. Les résultats sont à confirmer manuellement dans cette première version. Garde une sauvegarde de tes données si tu changes de téléphone ou de navigateur.</p>";m.appendChild(note);
+}
+
 function rMethode(m){
   const L=S.d.league;
   SECTIONS.forEach(([titre,paras])=>{
