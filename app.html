@@ -1119,7 +1119,7 @@ const MK7=[["buteur","Buteur (1+ but)"],["passeur","Passeur (1+ passe)"],["point
   ["doublePointeur","Double pointeur (2+ points)"],["triplePointeur","Triple pointeur (3+ points)"]];
 const MK_SEUIL={doubleButeur:1,tripleButeur:1,doublePointeur:1,triplePointeur:1};
 S.filt=Object.assign({buteur:1,passeur:1,pointeur:1,doubleButeur:1,tripleButeur:0,
-  doublePointeur:1,triplePointeur:0,away:1,home:1,cacherRayes:1,recruesSeules:0,top10:1},S.filt||{});
+  doublePointeur:1,triplePointeur:0,away:1,home:1,cacherRayes:0,recruesSeules:0,top10:1},S.filt||{});
 function evTags(p){
   const e=p.events||{};
   return (e.anniv?' <span class="ev">🎂 anniversaire</span>':"")
@@ -1936,7 +1936,18 @@ async function rDetail(m){
       cards.appendChild(q);
     });
     overview.appendChild(cards);
-  }else overview.appendChild(el("p","note","Aucun joueur classé avec les filtres actuels."));
+  }else {
+    const totalPlayers=g.players.length;
+    const filteredPlayers=quickPlayers.length;
+    const rankedPlayers=quickPlayers.filter(p=>MK7.some(([mk])=>p[mk]&&p[mk].rank)).length;
+    const hiddenRayes=g.players.filter(p=>(p.flags||[]).includes("raye_compo")).length;
+    let diagnostic="Aucune sélection classée pour ce match.";
+    if(!totalPlayers) diagnostic+=" La fiche ne contient aucun joueur : les données détaillées sont incomplètes.";
+    else if(!filteredPlayers) diagnostic+=" Tous les joueurs sont masqués par les filtres actifs.";
+    else diagnostic+=" "+rankedPlayers+" joueur(s) disposent d'au moins un classement sur "+filteredPlayers+" analysés.";
+    if(hiddenRayes) diagnostic+=" "+hiddenRayes+" joueur(s) sont marqués absents/rayés.";
+    overview.appendChild(el("p","note",diagnostic));
+  }
   m.appendChild(overview);
 
   const marketNav=el("div","sports-market-nav");
