@@ -607,6 +607,21 @@ input,select,textarea{font-size:16px!important}
   #main{padding-bottom:105px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* NHL PRO · hiérarchie des sélections et lisibilité mobile */
+.sports-market-nav{position:sticky;top:calc(env(safe-area-inset-top) + 56px);z-index:12;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);background:rgba(10,12,16,.92);padding:10px 0;margin:8px 0 14px}
+.sports-market-nav-title{font-size:10px;font-weight:850;letter-spacing:.1em;color:#9aa9bb;margin:0 0 8px 3px}
+.sports-market-nav-items{display:flex;gap:7px;overflow-x:auto;padding:0 2px 5px;scrollbar-width:none}
+.sports-market-nav-items::-webkit-scrollbar{display:none}
+.sports-market-tab{white-space:nowrap;flex:0 0 auto}
+.sports-quick-pick{text-align:left;min-height:112px}
+.sports-quick-pick strong{display:block;font-size:15px;line-height:1.25;color:#f5f8fc;overflow-wrap:anywhere;margin:7px 0}
+.bet-player-photo{width:48px;height:48px;flex:0 0 48px;object-fit:cover;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:#0b111a}
+.bet-player-id{display:flex!important;flex-direction:column;gap:4px;min-width:0;flex:1}
+.bet-player-id strong{display:block!important;visibility:visible!important;opacity:1!important;color:#f5f8fc!important;font-size:16px!important;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.bet-player-id span{display:block!important;color:#a8b8cb!important;font-size:11px!important}
+.mk-sec{scroll-margin-top:145px}
+@media(max-width:520px){.sports-market-nav{top:calc(env(safe-area-inset-top) + 48px)}.bet-card{padding:13px}.bet-player{gap:8px}.bet-player-photo{width:44px;height:44px;flex-basis:44px}.bet-player-id strong{font-size:15px!important}}
 </style>
 </head>
 <body>
@@ -1566,16 +1581,20 @@ function ligne(p,g,mk,detail){
   d.appendChild(b);
   return d;
 }
+function nomJoueur(p){
+  const n=String((p&&(p.name||p.fullName||p.playerName))||"").trim();
+  return n || (p&&p.id ? "Joueur NHL #"+p.id : "Nom indisponible");
+}
 function ligneParis(p,g,mk,index){
-  const away=p.abbr===g.away, data=p[mk];
+  const away=p.abbr===g.away, data=p[mk], nom=nomJoueur(p);
   const card=el("article","bet-card "+(away?"bet-away":"bet-home"));
   const head=el("div","bet-card-head");
   head.innerHTML='<span class="bet-rank">#'+String(index+1).padStart(2,"0")+' · '+(index===0?"MEILLEUR CLASSEMENT":"SÉLECTION DU MODÈLE")+'</span><span class="bet-team">'+esc(p.abbr)+'</span>';
   card.appendChild(head);
   const main=el("div","bet-card-main"), who=el("div","bet-player");
-  who.appendChild(photo(p.name,p.headshot,""));
+  who.appendChild(photo(nom,p.headshot,"bet-player-photo"));
   const identity=el("div","bet-player-id");
-  identity.innerHTML='<strong>'+esc(p.name)+'</strong><span>'+esc(p.pos||"Joueur")+' · '+esc(p.abbr)+'</span>';
+  identity.innerHTML='<strong>'+esc(nom)+'</strong><span>'+esc(p.pos||"Joueur")+' · '+esc(p.abbr)+'</span>';
   who.appendChild(identity);
   const probability=el("div","bet-prob");
   probability.innerHTML='<strong>'+pcent(data.prob)+'</strong><span>Probabilité estimée</span>';
@@ -1902,8 +1921,8 @@ async function rDetail(m){
     const cards=el("div","sports-quick-grid");
     quick.slice(0,3).forEach(({mk,lab,p},idx)=>{
       const q=el("button","sports-quick-pick");
-      q.innerHTML='<span class="sports-quick-rank">0'+(idx+1)+' · '+esc(lab)+'</span><strong>'+esc(p.name)+'</strong><span class="sports-quick-team">'+esc(p.abbr)+' · '+esc(p.pos||"Joueur")+'</span><span class="sports-quick-bottom"><b>'+pcent(p[mk].prob)+'</b><i>Indice '+f1(p[mk].confidence)+'</i></span>';
-      q.onclick=()=>{S.detailMarket=mk;render();if(window.scrollTo)window.scrollTo(0,0);};
+      q.innerHTML='<span class="sports-quick-rank">0'+(idx+1)+' · '+esc(lab)+'</span><strong>'+esc(nomJoueur(p))+'</strong><span class="sports-quick-team">'+esc(p.abbr)+' · '+esc(p.pos||"Joueur")+'</span><span class="sports-quick-bottom"><b>'+pcent(p[mk].prob)+'</b><i>Indice '+f1(p[mk].confidence)+'</i></span>';
+      q.onclick=()=>{S.detailMarket=mk;render();setTimeout(()=>document.getElementById("market-"+mk)?.scrollIntoView({behavior:"smooth",block:"start"}),120);};
       cards.appendChild(q);
     });
     overview.appendChild(cards);
@@ -1916,10 +1935,34 @@ async function rDetail(m){
   [["all","Tous les marchés"],...MK7].forEach(([mk,lab])=>{
     const b=el("button","sports-market-tab"+((S.detailMarket||"all")===mk?" active":""));
     b.textContent=lab;
-    b.onclick=()=>{S.detailMarket=mk;render();if(window.scrollTo)window.scrollTo(0,0);};
+    b.onclick=()=>{S.detailMarket=mk;render();setTimeout(()=>document.getElementById(mk==="all"?"market-buteur":"market-"+mk)?.scrollIntoView({behavior:"smooth",block:"start"}),120);};
     marketItems.appendChild(b);
   });
   m.appendChild(marketNav);
+
+  /* --- le choix par marché (7 marchés, filtres appliqués) --- */
+  m.appendChild(el("h2","sec","Tes sélections"));
+  const pf=joueursFiltres(g);
+  MK7.forEach(([mk,lab])=>{
+    if((S.detailMarket||"all")==="all"&&!S.filt[mk]) return;
+    if((S.detailMarket||"all")!=="all"&&S.detailMarket!==mk) return;
+    const box=el("div","card mk-sec");
+    box.id="market-"+mk;
+    box.innerHTML="<h3><span>"+esc(lab)+"</span><span class='sp'></span>"
+      +"<span class='more'>indice · probabilité · justification</span></h3>";
+    const list=pf.filter(p=>p[mk]&&p[mk].rank).sort((a,b)=>a[mk].rank-b[mk].rank);
+    if(!list.length){ box.appendChild(el("p","note","Aucun joueur classé avec ces filtres.")); m.appendChild(box); return; }
+    list.slice(0,S.filt.top10?10:list.length).forEach((p,i)=>{
+      box.appendChild(ligneParis(p,g,mk,i));
+    });
+    const top=list[0];
+    const bar=el("div","bar"); const i2=el("i");
+    i2.style.width=Math.min(100,top[mk].confidence||top[mk].score)+"%"; bar.appendChild(i2);
+    box.appendChild(bar);
+    box.appendChild(el("div","kv2","<span>N°1 : indice "+f1(top[mk].confidence)+" — palier "
+      +top[mk].palier+" ("+LABEL[top[mk].palier]+") · "+pcent(top[mk].prob)+"</span>"));
+    m.appendChild(box);
+  });
 
   /* --- contexte + gardien --- */
   const cg=el("div","ctxgrid");
@@ -1979,30 +2022,6 @@ async function rDetail(m){
   }
   listAb();
   m.appendChild(ab);
-
-  /* --- le choix par marché (7 marchés, filtres appliqués) --- */
-  m.appendChild(el("h2","sec","Le choix par marché"));
-  const pf=joueursFiltres(g);
-  MK7.forEach(([mk,lab])=>{
-    if((S.detailMarket||"all")==="all"&&!S.filt[mk]) return;
-    if((S.detailMarket||"all")!=="all"&&S.detailMarket!==mk) return;
-    const box=el("div","card mk-sec");
-    box.id="market-"+mk;
-    box.innerHTML="<h3><span>"+esc(lab)+"</span><span class='sp'></span>"
-      +"<span class='more'>indice · probabilité · justification</span></h3>";
-    const list=pf.filter(p=>p[mk]&&p[mk].rank).sort((a,b)=>a[mk].rank-b[mk].rank);
-    if(!list.length){ box.appendChild(el("p","note","Aucun joueur classé avec ces filtres.")); m.appendChild(box); return; }
-    list.slice(0,S.filt.top10?10:list.length).forEach((p,i)=>{
-      box.appendChild(ligneParis(p,g,mk,i));
-    });
-    const top=list[0];
-    const bar=el("div","bar"); const i2=el("i");
-    i2.style.width=Math.min(100,top[mk].confidence||top[mk].score)+"%"; bar.appendChild(i2);
-    box.appendChild(bar);
-    box.appendChild(el("div","kv2","<span>N°1 : indice "+f1(top[mk].confidence)+" — palier "
-      +top[mk].palier+" ("+LABEL[top[mk].palier]+") · "+pcent(top[mk].prob)+"</span>"));
-    m.appendChild(box);
-  });
 
   /* --- outsiders : uniquement s'il y en a, toujours justifiés --- */
   if((g.outsiders||[]).length){
