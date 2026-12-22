@@ -493,6 +493,16 @@ td,th{border-color:rgba(255,255,255,.08)!important}
 @media(max-width:640px){.sports-score-list{grid-template-columns:1fr;gap:9px}.sports-game{padding:14px 15px 11px}.sports-franchise img{width:53px;height:53px}.sports-matchup{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr)}}
 @media(min-width:900px){.sports-score-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+
+/* Micro-interactions — fluidité tactile et retour visuel */
+.sports-game,.sports-date,.sports-filters button,.sports-refresh,.sports-analysis{transition:transform .18s ease,background .18s ease,border-color .18s ease,opacity .18s ease}
+.sports-game{animation:sportsCardIn .28s ease both}
+.sports-game:focus-visible,.sports-date:focus-visible,.sports-filters button:focus-visible{outline:2px solid #8fc4ff;outline-offset:3px}
+.sports-game:hover{border-color:rgba(143,196,255,.25)}
+.sports-game:active,.sports-date:active,.sports-analysis:active{transform:scale(.985)}
+@keyframes sportsCardIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.sports-game,.sports-date,.sports-filters button,.sports-refresh,.sports-analysis{transition:none;animation:none}}
+
 /* NHL PRO · parcours de pari lisible */
 .sports-detail-filters{margin:12px 0 16px}
 .sports-picks-overview{margin:15px 0 19px;padding:16px;border:1px solid rgba(255,255,255,.1);border-radius:21px;background:radial-gradient(ellipse at 100% 0,rgba(55,125,205,.14),transparent 55%),#121923}
@@ -995,6 +1005,7 @@ function nav(){
 }
 let REND=0;
 async function render(){
+  if(S.tab!=="dashboard"&&S.countdownTimer){clearInterval(S.countdownTimer);S.countdownTimer=null;}
   const tok=++REND;
   const m=$("#main"); m.innerHTML='<div class="card"><p class="note spin-note">Chargement…</p></div>';
   if(S.tab==="dashboard") await rDashboard(m);
@@ -1150,7 +1161,7 @@ function countdownText(utc){
   const t=Date.parse(utc||""); if(!Number.isFinite(t)) return "Horaire à confirmer";
   const ms=t-Date.now(); if(ms<=0) return "Début imminent";
   const total=Math.floor(ms/1000),days=Math.floor(total/86400),hours=Math.floor((total%86400)/3600),mins=Math.floor((total%3600)/60),secs=total%60;
-  if(days>0) return "J-"+days+" · "+String(hours).padStart(2,"0")+" h";
+  if(days>0) return "J-"+days+" · "+String(hours).padStart(2,"0")+" h "+String(mins).padStart(2,"0")+" min";
   if(hours>0) return String(hours).padStart(2,"0")+" h "+String(mins).padStart(2,"0")+" min";
   if(mins>0) return String(mins).padStart(2,"0")+" min "+String(secs).padStart(2,"0")+" s";
   return String(secs)+" s";
@@ -1210,6 +1221,9 @@ async function rDashboard(m){
         +'<div class="sports-matchup">'+franchise(a,winner==="a",as)+'<div class="sports-match-centre">'+(state==="upcoming"?'<b>'+esc(time)+'</b><span>PUCK DROP</span><span class="sports-countdown" data-kickoff="'+esc(g.startTimeUTC||"")+'">'+esc(countdown)+'</span>':state==="live"?'<b>'+as+' – '+hs+'</b><span>EN COURS</span>':'<b>'+as+' – '+hs+'</b><span>FINAL</span>')+'</div>'+franchise(h,winner==="h",hs)+'</div>'
         +'<div class="sports-game-bottom"><span>'+(state==="live"?"Suivi en direct":state==="final"?"Statistiques et résultat":"Ouvrir le centre de match")+'</span><span>›</span></div>';
       card.onclick=()=>{const found=(S.d.games||[]).find(x=>String(x.id)===String(g.id));if(found)goDetail(found.id);else{S.tab="results";S.resultsDate=chosen;nav();render();}};
+      card.setAttribute("role","button");card.tabIndex=0;
+      card.setAttribute("aria-label","Ouvrir "+resultName(a)+" contre "+resultName(h));
+      card.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();card.click();}};
       gamesBox.appendChild(card);
     });
   };
