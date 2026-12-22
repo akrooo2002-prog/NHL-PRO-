@@ -17,6 +17,7 @@ on:
       - main
       - refonte/apple-model-audit
       - audit/probability-validation-2026
+      - refonte/apple-sports-pages
   pull_request:
     branches:
       - main
@@ -142,6 +143,13 @@ jobs:
             echo "::notice::Cloudflare Pages non configuré : secrets manquants. Netlify reste la production active."
             exit 0
           fi
+          cat > dist/_redirects <<'EOF'
+          /telegram https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/telegram 200
+          /collecter https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/collecter 200
+          /live https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/live 200
+          /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
+          /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
+          EOF
           npx -y wrangler@latest pages deploy dist --project-name=nhl-pro --branch=${GITHUB_REF_NAME}
 
       - name: Résumé
