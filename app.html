@@ -542,6 +542,49 @@ td,th{border-color:rgba(255,255,255,.08)!important}
 .sports-odds-main span{font-size:10px;color:#8f9cad}
 .sports-odds-price{font-size:22px;font-weight:900;color:#9bcaff;font-variant-numeric:tabular-nums}
 .sports-odds-foot{display:flex;justify-content:space-between;gap:8px;border-top:1px solid rgba(255,255,255,.07);padding-top:9px;margin-top:10px;font-size:9px;color:#8391a2}
+
+/* NHL PRO · finition mobile native-first (iOS / Android) */
+:root{color-scheme:dark;--nav-h:64px}
+html{min-height:100%;scroll-padding-top:84px;scrollbar-gutter:stable}
+body{min-height:100dvh;padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;touch-action:pan-y}
+button,a,select{touch-action:manipulation}
+button{ -webkit-user-select:none;user-select:none}
+#hdr{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));background:rgba(10,12,16,.88);backdrop-filter:saturate(160%) blur(22px);-webkit-backdrop-filter:saturate(160%) blur(22px)}
+#hdr .brand h1{font-size:17px;letter-spacing:-.45px}
+#hdr .logo{width:29px;height:29px;border-radius:9px;box-shadow:0 3px 12px rgba(48,126,220,.25)}
+#hdr .btn{min-height:40px;border-radius:12px}
+#hdrSub{max-width:760px}
+#nav{min-height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding:6px max(5px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));background:rgba(12,15,20,.88);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);border-top:1px solid rgba(255,255,255,.085);box-shadow:0 -8px 28px rgba(0,0,0,.2)}
+#nav button{min-width:0;min-height:48px;padding:5px 1px 3px;gap:4px;font-size:10px;font-weight:650;letter-spacing:-.12px;border-radius:12px}
+#nav button svg{width:21px;height:21px;stroke-width:1.8}
+#nav button.on{color:#a6d2ff}
+#nav button.on span{font-weight:800}
+#nav button:active{background:rgba(255,255,255,.06);transform:scale(.96)}
+#main{padding-top:16px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));padding-bottom:28px}
+#foot{padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+.card,.match,.sports-game,.sports-odds-card,.mk-sec{box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.btn,button.sports-market-tab,.sports-quick-pick,select,input{min-height:42px}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #8fc4ff;outline-offset:3px}
+input,select,textarea{font-size:16px!important}
+.sports-market-nav-items,.sports-detail-filters,.filters{overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+.sports-market-tab,.filters>*{scroll-snap-align:start}
+@media(max-width:640px){
+  #main{padding-top:13px}
+  .card{border-radius:18px;padding:13px}
+  .ctl{gap:7px}
+  .ctl .btn{flex:0 0 auto}
+  .sports-score-list{gap:10px}
+  .sports-game{border-radius:19px}
+  .sports-quick-pick{min-height:116px}
+  .sports-market-tab{min-height:40px;padding:10px 14px}
+  .tw{overscroll-behavior-x:contain}
+}
+@media(min-width:760px){
+  body{padding-bottom:calc(var(--nav-h) + 10px)}
+  #nav{left:50%;right:auto;bottom:16px;transform:translateX(-50%);width:min(720px,calc(100% - 32px));border:1px solid rgba(255,255,255,.1);border-radius:19px;padding:6px 10px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+  #main{padding-bottom:105px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
