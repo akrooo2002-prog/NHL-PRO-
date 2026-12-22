@@ -1,0 +1,32 @@
+name: NHL PRO engine historical replay
+on:
+  push:
+    branches: [refonte/apple-sports-pages]
+    paths:
+      - "backtest_engine.py"
+      - ".github/workflows/backtest-engine.yml"
+  workflow_dispatch:
+    inputs:
+      games:
+        description: "Nombre de matchs historiques"
+        required: false
+        default: "100"
+jobs:
+  replay-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Vérifier la syntaxe du moteur et du replay
+        run: python -m py_compile engine.py backtest_engine.py
+      - name: Rejouer le moteur NHL PRO sans calibration future
+        run: python backtest_engine.py --season 20262027 --games "${{ inputs.games || '100' }}"
+      - name: Publier le rapport
+        uses: actions/upload-artifact@v4
+        with:
+          name: nhl-pro-engine-replay
+          path: data/backtest_engine.json
+          retention-days: 14
