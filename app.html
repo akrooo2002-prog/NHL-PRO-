@@ -629,7 +629,7 @@ input,select,textarea{font-size:16px!important}
 </head>
 <body>
 
-<header id="hdr"><div class="brand"><div class="logo">N</div><h1>NHL PRO</h1><div class="sp"></div><button class="btn sm" id="bReload" aria-label="Recharger">↻</button><button class="btn sm pri" id="bRefresh"><span id="bRefreshTx">Actualiser</span></button></div><div class="badges"><span id="bSeason"></span><span id="bMode"></span><span id="bAge"></span></div><p id="hdrSub"></p></header>
+<header id="hdr"><div class="brand"><div class="logo">N</div><h1>NHL PRO</h1><div class="sp"></div><span class="auto-update-note">Actualisation automatique · toutes les heures</span></div><div class="badges"><span id="bSeason"></span><span id="bMode"></span><span id="bAge"></span></div><p id="hdrSub"></p></header>
 <main id="main"></main>
 <div class="foot" id="foot"></div>
 <nav id="nav"></nav>
@@ -1254,7 +1254,7 @@ async function rDashboard(m){
     b.onclick=()=>{S.dashDate=d;render();};dateWrap.appendChild(b);
   });
   const title=el("div","sports-heading");
-  title.innerHTML='<div><div class="sports-kicker">CENTRE DE MATCHS</div><h2>'+esc(new Date(chosen+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}))+'</h2></div><button class="sports-refresh" id="sportsRefresh" aria-label="Actualiser les scores">↻</button>';
+  title.innerHTML='<div><div class="sports-kicker">CENTRE DE MATCHS</div><h2>'+esc(new Date(chosen+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}))+'</h2></div>';
   m.appendChild(title);
   const filters=el("div","sports-filters");
   filters.innerHTML='<button class="active" data-filter="all">Tous</button><button data-filter="live">En direct</button><button data-filter="upcoming">À venir</button><button data-filter="final">Terminés</button>';
