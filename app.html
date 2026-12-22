@@ -1258,7 +1258,7 @@ async function rDashboard(m){
       const status=state==="live"?"EN DIRECT":state==="final"?"FINAL":"À VENIR";
       const time=state==="upcoming"?heureFr(g.startTimeUTC):state==="live"?(g.periodDescriptor?.periodType||"En cours"):"Match terminé";
       const logo=t=>'https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(t.abbrev||"NHL")+'_light.svg';
-      const franchise=(t,win,score)=>'<div class="sports-franchise '+(win?'winner':'')+'"><img loading="lazy" src="'+logo(t)+'" onerror="this.style.opacity=\\'0.18\\'" alt="'+esc(resultName(t))+'"><strong>'+esc(resultName(t))+'</strong><small>'+esc(t.abbrev||"NHL")+'</small>'+(state!=="upcoming"?'<b class="sports-score">'+score+'</b>':'')+'</div>';
+      const franchise=(t,win,score)=>'<div class="sports-franchise '+(win?'winner':'')+'"><img loading="lazy" src="'+logo(t)+'" onerror="this.style.opacity=0.18" alt="'+esc(resultName(t))+'"><strong>'+esc(resultName(t))+'</strong><small>'+esc(t.abbrev||"NHL")+'</small>'+(state!=="upcoming"?'<b class="sports-score">'+score+'</b>':'')+'</div>';
       const countdown=state==="upcoming"?countdownText(g.startTimeUTC):"";
       card.innerHTML='<div class="sports-game-top"><span class="sports-status '+state+'">'+(state==="live"?'<i></i>':'')+status+'</span><span class="sports-game-time">'+esc(time)+'</span></div>'
         +'<div class="sports-matchup">'+franchise(a,winner==="a",as)+'<div class="sports-match-centre">'+(state==="upcoming"?'<b>'+esc(time)+'</b><span>PUCK DROP</span><span class="sports-countdown" data-kickoff="'+esc(g.startTimeUTC||"")+'">'+esc(countdown)+'</span>':state==="live"?'<b>'+as+' – '+hs+'</b><span>EN COURS</span>':'<b>'+as+' – '+hs+'</b><span>FINAL</span>')+'</div>'+franchise(h,winner==="h",hs)+'</div>'
@@ -1802,9 +1802,9 @@ async function rDetail(m){
   const head=el("div","card sports-detail-hero");
   head.innerHTML='<div class="sports-detail-meta"><span>FICHE MATCH · NHL</span><span>'+esc(dateFr(g.date))+' · '+heureFr(g.startUtc)+'</span></div>'
     +'<div class="sports-detail-teams">'
-    +'<div class="sports-detail-team"><img src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(g.away)+'_light.svg" onerror="this.style.visibility=\'hidden\'" alt=""><strong>'+esc(g.away)+'</strong><span>'+esc(g.awayNameFr||g.away)+'</span></div>'
+    +'<div class="sports-detail-team"><img src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(g.away)+'_light.svg" onerror="this.style.opacity=0.18" alt=""><strong>'+esc(g.away)+'</strong><span>'+esc(g.awayNameFr||g.away)+'</span></div>'
     +'<div class="sports-detail-vs"><b>VS</b><span>APERÇU</span></div>'
-    +'<div class="sports-detail-team"><img src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(g.home)+'_light.svg" onerror="this.style.visibility=\'hidden\'" alt=""><strong>'+esc(g.home)+'</strong><span>'+esc(g.homeNameFr||g.home)+'</span></div>'
+    +'<div class="sports-detail-team"><img src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(g.home)+'_light.svg" onerror="this.style.opacity=0.18" alt=""><strong>'+esc(g.home)+'</strong><span>'+esc(g.homeNameFr||g.home)+'</span></div>'
     +'</div>'
     +'<p class="note">'+(g.venue?esc(g.venue):"")
     +(g.preseason?' · <span class="pill pre">présaison — lecture fragile</span>':"")
