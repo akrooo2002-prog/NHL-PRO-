@@ -2345,7 +2345,7 @@ const SECTIONS=[
 const TICKET_STORE="nhlpro.personalTickets.v1";
 function ticketLoad(){try{const x=JSON.parse(localStorage.getItem(TICKET_STORE)||"[]");return Array.isArray(x)?x:[];}catch(e){return [];}}
 function ticketSaveAll(rows){try{localStorage.setItem(TICKET_STORE,JSON.stringify(rows));return true;}catch(e){toast("Stockage saturé : ticket non enregistré");return false;}}
-function ticketParseLines(raw){return String(raw||"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean).map(line=>{const q=line.match(/(?:@|cote\\s*[:=]?\\s*)(\\d+(?:[.,]\\d+)?)/i);const odds=q?Number(q[1].replace(",",".")):null;return {selection:line.replace(/(?:@|cote\\s*[:=]?\\s*)\\d+(?:[.,]\\d+)?/i,"").replace(/^[•*\\-]\\s*/,"").trim(),odds:Number.isFinite(odds)&&odds>1?odds:null,status:"pending"};});}
+function ticketParseLines(raw){return String(raw||"").split(String.fromCharCode(10)).map(x=>x.replace(/\r/g,"").trim()).filter(Boolean).map(line=>{const q=line.match(/@([0-9]+(?:[.,][0-9]+)?)/);const odds=q?Number(q[1].replace(",",".")):null;return {selection:line.replace(/@[0-9]+(?:[.,][0-9]+)?/,"").replace(/^[•*-]+/,"").trim(),odds:Number.isFinite(odds)&&odds>1?odds:null,status:"pending"};});}
 function ticketFmt(n){return Number(n||0).toLocaleString("fr-FR",{maximumFractionDigits:2});}
 async function rTickets(m){
  m.innerHTML="";
