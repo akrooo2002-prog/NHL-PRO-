@@ -1999,6 +1999,37 @@ async function rDetail(m){
     m.appendChild(box);
   });
 
+  /* --- outsiders : trois classements séparés, visibles dans chaque fiche --- */
+  const outsiderGroups=[
+    ["outsidersButeur","🎯 Outsiders buteurs","1+ but"],
+    ["outsidersPointeur","🎯 Outsiders pointeurs","1+ point"],
+    ["outsidersPasseur","🎯 Outsiders passeurs","1+ passe"]
+  ];
+  const outsiderBox=el("section","card mk-sec outsiders-panel");
+  outsiderBox.id="market-outsiders";
+  outsiderBox.appendChild(el("h3",null,"Les outsiders — trois marchés indépendants"));
+  outsiderBox.appendChild(el("p","note","Joueurs hors des favoris, retenus uniquement lorsqu’un signal statistique concret justifie la sélection."));
+  outsiderGroups.forEach(([key,title,market])=>{
+    const group=el("div","outsider-market-group");
+    group.appendChild(el("h4",null,title+" · "+market));
+    const list=(g[key]||[]);
+    if(!list.length){group.appendChild(el("p","note","Aucun outsider qualifié pour ce marché sur ce match."));}
+    list.forEach(o=>{
+      const row=el("div","pick");
+      row.style.padding="8px";
+      row.innerHTML='<div class="b"><div class="t">'
+        +'<span class="n">'+esc(o.name)+'</span> '
+        +'<span class="pill">'+esc(o.abbr)+'</span> '
+        +'<span class="pill">'+esc(o.mk||market)+' · rang '+esc(o.rank)+'</span> '
+        +confBadge(o)+'<span class="pr">'+pcent(o.prob)+'</span></div>'
+        +'<div class="why">'+esc(o.why||"Signal statistique identifié.")+'</div></div>';
+      row.onclick=()=>{S.detailMarket=key;};
+      group.appendChild(row);
+    });
+    outsiderBox.appendChild(group);
+  });
+  m.appendChild(outsiderBox);
+
   /* --- contexte + gardien --- */
   const cg=el("div","ctxgrid");
   ["away","home"].forEach(side=>{
