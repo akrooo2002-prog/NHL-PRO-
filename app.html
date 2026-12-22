@@ -473,6 +473,26 @@ td,th{border-color:rgba(255,255,255,.08)!important}
 #main>.card:has(>.chips){border-radius:18px}
 @media(max-width:640px){.sports-detail-team img{width:50px;height:50px}.sports-detail-team strong{font-size:19px}.sports-detail-teams{padding:19px 0 14px}.mk-sec{padding:13px!important}.mk-sec .pick .pr{font-size:17px}}
 
+
+/* NHL PRO — vrais match cards : identité des franchises + compte à rebours */
+.sports-score-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.sports-game{padding:15px 14px 12px;border-radius:20px;background:linear-gradient(155deg,#171e29,#10151d);border-color:rgba(255,255,255,.095);box-shadow:0 9px 24px rgba(0,0,0,.16)}
+.sports-game-top{margin-bottom:13px}.sports-status{font-size:9px;letter-spacing:.13em}
+.sports-game-time{font-size:10px;font-weight:700;color:#c1cad6;font-variant-numeric:tabular-nums}
+.sports-matchup{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);align-items:center;gap:4px;padding:3px 0 12px}
+.sports-franchise{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;text-align:center}
+.sports-franchise img{width:clamp(43px,8vw,60px);height:clamp(43px,8vw,60px);object-fit:contain;filter:drop-shadow(0 5px 10px rgba(0,0,0,.3))}
+.sports-franchise strong{font-size:11px;line-height:1.25;font-weight:750;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sports-franchise small{font-size:9px;color:#8995a5;font-weight:800;letter-spacing:.1em}
+.sports-match-centre{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center}
+.sports-match-centre b{font-size:12px;letter-spacing:.08em;color:#9da9b8;font-variant-numeric:tabular-nums}
+.sports-match-centre span{font-size:8px;color:#7f8b9b;font-weight:800;letter-spacing:.12em}
+.sports-countdown{display:block;color:#9bcaff!important;font-size:10px!important;font-weight:800!important;letter-spacing:0!important;white-space:nowrap}
+.sports-countdown.urgent{color:#ffca73!important}.sports-countdown.started{color:#ff8290!important}
+.sports-game-bottom{align-items:center;padding-top:10px}.sports-game-bottom span:last-child{font-size:18px}
+@media(max-width:640px){.sports-score-list{grid-template-columns:1fr;gap:9px}.sports-game{padding:14px 15px 11px}.sports-franchise img{width:53px;height:53px}.sports-matchup{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr)}}
+@media(min-width:900px){.sports-score-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 /* NHL PRO · parcours de pari lisible */
 .sports-detail-filters{margin:12px 0 16px}
 .sports-picks-overview{margin:15px 0 19px;padding:16px;border:1px solid rgba(255,255,255,.1);border-radius:21px;background:radial-gradient(ellipse at 100% 0,rgba(55,125,205,.14),transparent 55%),#121923}
@@ -1126,6 +1146,25 @@ function dayPicker(m){
 
 
 
+function countdownText(utc){
+  const t=Date.parse(utc||""); if(!Number.isFinite(t)) return "Horaire à confirmer";
+  const ms=t-Date.now(); if(ms<=0) return "Début imminent";
+  const total=Math.floor(ms/1000),days=Math.floor(total/86400),hours=Math.floor((total%86400)/3600),mins=Math.floor((total%3600)/60),secs=total%60;
+  if(days>0) return "J-"+days+" · "+String(hours).padStart(2,"0")+" h";
+  if(hours>0) return String(hours).padStart(2,"0")+" h "+String(mins).padStart(2,"0")+" min";
+  if(mins>0) return String(mins).padStart(2,"0")+" min "+String(secs).padStart(2,"0")+" s";
+  return String(secs)+" s";
+}
+function startCountdowns(){
+  if(S.countdownTimer) clearInterval(S.countdownTimer);
+  const tick=()=>document.querySelectorAll(".sports-countdown[data-kickoff]").forEach(n=>{
+    const t=Date.parse(n.dataset.kickoff||""); n.textContent=countdownText(n.dataset.kickoff);
+    n.classList.toggle("urgent",Number.isFinite(t)&&t-Date.now()<3600000&&t>Date.now());
+    n.classList.toggle("started",Number.isFinite(t)&&t<=Date.now());
+  });
+  tick(); S.countdownTimer=setInterval(tick,1000);
+}
+
 /* ============================ accueil premium ============================ */
 async function rDashboard(m){
   m.innerHTML="";
@@ -1164,10 +1203,12 @@ async function rDashboard(m){
       const card=el("article","sports-game");
       const status=state==="live"?"EN DIRECT":state==="final"?"FINAL":"À VENIR";
       const time=state==="upcoming"?heureFr(g.startTimeUTC):state==="live"?(g.periodDescriptor?.periodType||"En cours"):"Match terminé";
-      const team=(t,side,win,score)=>'<div class="sports-team '+(win?'winner':'')+'"><img loading="lazy" src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(t.abbrev||"NHL")+'_light.svg" onerror="this.style.visibility=\'hidden\'" alt=""><span class="sports-abbr">'+esc(t.abbrev||"—")+'</span><span class="sports-team-name">'+esc(resultName(t))+'</span><b class="sports-score">'+(state==="upcoming"?"—":score)+'</b></div>';
+      const logo=t=>'https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(t.abbrev||"NHL")+'_light.svg';
+      const franchise=(t,win,score)=>'<div class="sports-franchise '+(win?'winner':'')+'"><img loading="lazy" src="'+logo(t)+'" onerror="this.style.opacity=\\'0.18\\'" alt="'+esc(resultName(t))+'"><strong>'+esc(resultName(t))+'</strong><small>'+esc(t.abbrev||"NHL")+'</small>'+(state!=="upcoming"?'<b class="sports-score">'+score+'</b>':'')+'</div>';
+      const countdown=state==="upcoming"?countdownText(g.startTimeUTC):"";
       card.innerHTML='<div class="sports-game-top"><span class="sports-status '+state+'">'+(state==="live"?'<i></i>':'')+status+'</span><span class="sports-game-time">'+esc(time)+'</span></div>'
-        +team(a,"a",winner==="a",as)+team(h,"h",winner==="h",hs)
-        +'<div class="sports-game-bottom"><span>'+(state==="live"?"Suivi en direct":state==="final"?"Statistiques et résultat":"Aperçu du match")+'</span><span>›</span></div>';
+        +'<div class="sports-matchup">'+franchise(a,winner==="a",as)+'<div class="sports-match-centre">'+(state==="upcoming"?'<b>'+esc(time)+'</b><span>PUCK DROP</span><span class="sports-countdown" data-kickoff="'+esc(g.startTimeUTC||"")+'">'+esc(countdown)+'</span>':state==="live"?'<b>'+as+' – '+hs+'</b><span>EN COURS</span>':'<b>'+as+' – '+hs+'</b><span>FINAL</span>')+'</div>'+franchise(h,winner==="h",hs)+'</div>'
+        +'<div class="sports-game-bottom"><span>'+(state==="live"?"Suivi en direct":state==="final"?"Statistiques et résultat":"Ouvrir le centre de match")+'</span><span>›</span></div>';
       card.onclick=()=>{const found=(S.d.games||[]).find(x=>String(x.id)===String(g.id));if(found)goDetail(found.id);else{S.tab="results";S.resultsDate=chosen;nav();render();}};
       gamesBox.appendChild(card);
     });
@@ -1176,6 +1217,7 @@ async function rDashboard(m){
   $("#sportsRefresh").onclick=async()=>{const b=$("#sportsRefresh");b.classList.add("spinning");try{S.resultsCache={};allGames=(await fetchResults(chosen,true)).games||[];paint();}catch(e){toast("Impossible d’actualiser les scores.");}finally{b.classList.remove("spinning");}};
   try{allGames=(await fetchResults(chosen,false)).games||[];paint();}
   catch(e){gamesBox.innerHTML='<div class="sports-empty"><strong>Scores indisponibles</strong><span>Vérifie ta connexion puis actualise.</span></div>';summary.textContent="Connexion aux résultats impossible";}
+  startCountdowns();
   const section=el("div","sports-section-title");section.innerHTML='<h3>Analyses NHL</h3><span>PRONOSTICS</span>';m.appendChild(section);
   const upcoming=(S.d.games||[]).filter(g=>g.date>=today&&!g.preseason).slice(0,4);
   if(upcoming.length){
