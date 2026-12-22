@@ -142,7 +142,7 @@ jobs:
             echo "::notice::Cloudflare Pages non configuré : secrets manquants. Netlify reste la production active."
             exit 0
           fi
-          npx -y wrangler@latest pages deploy dist --project-name=nhl-pro --branch=main
+          npx -y wrangler@latest pages deploy dist --project-name=nhl-pro --branch=${GITHUB_REF_NAME}
 
       - name: Résumé
         if: always()
