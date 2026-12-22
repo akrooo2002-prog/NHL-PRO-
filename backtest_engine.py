@@ -97,7 +97,7 @@ def main():
             land=lands.get(pid) or {}
             bio={"gamesPlayed":(land.get("careerTotals") or {}).get("regularSeason",{}).get("gamesPlayed",0),
                  "birthDate":land.get("birthDate")}
-            career={"g":goals,"sh":shots,"gp":gp,"shPct":goals/sh if shots else None}
+            career={"g":goals,"sh":shots,"gp":gp,"shPct":goals/shots if shots else None}
             ctx={"abbr":abbr,"opp":(g.get("homeTeam",{}).get("abbrev") if abbr==g.get("awayTeam",{}).get("abbrev") else g.get("awayTeam",{}).get("abbrev")),
                  "date":day,"nameFr":abbr,"oppNameFr":"","oppGa":None,"oppSa":None,
                  "defF":1.0,"shotsAggF":1.0,"offF":1.0,"pkF":1.0,"pkPct":80.0,"ppPct":20.0,
