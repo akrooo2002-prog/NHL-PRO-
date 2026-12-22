@@ -43,7 +43,7 @@ def metric(rows,probkey,hitkey):
             "top3_picks":len(picks)}
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument("--season",default="20262027");ap.add_argument("--games",type=int,default=100)
+    ap.add_argument("--season",default="20262027");ap.add_argument("--games",type=int,default=500)
     ap.add_argument("--workers",type=int,default=12);ap.add_argument("--out",default="data/backtest_engine.json")
     a=ap.parse_args(); year=int(a.season[:4]); prev=f"{year-1}{year}"
     # Interdire explicitement l'auto-calibration sur l'ensemble des résultats futurs.
