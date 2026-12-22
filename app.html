@@ -1646,7 +1646,7 @@ async function rTop(m){
   MK7.forEach(([k,lab])=>bar.appendChild(chkSel(k,lab)));
   [["doubleChance","Double chance buteur"],["tripleChance","Triple chance buteur"],
    ["duo15","Duo 1,5 buts"],["trio15","Trio 1,5 buts"],
-   ["outsiderButeur","Outsider buteur"],["outsiderPointeur","Outsider pointeur"],
+   ["outsiderButeur","Outsider buteur"],["outsiderPointeur","Outsider pointeur"],["outsiderPasseur","Outsider passeur"],
    ["outsiderDoubleButeur","Outsider 2+ buts"],["outsiderTripleButeur","Outsider 3+ buts"],
    ["outsiderDoublePointeur","Outsider 2+ points"],["outsiderTriplePointeur","Outsider 3+ points"]]
     .forEach(([k,lab])=>bar.appendChild(chkSel(k,lab)));
@@ -1658,17 +1658,17 @@ async function rTop(m){
     +"🔥 <b>valeur</b> = 3 derniers matchs très au-dessus de sa saison. "
     +"Le top s'adapte aux cases cochées ci-dessus.</p></div>"));
   const actifs=MK7.filter(([k])=>S.sel[k]).map(([k])=>k).concat(
-    ["doubleChance","tripleChance","duo15","trio15","outsiderButeur","outsiderPointeur",
+    ["doubleChance","tripleChance","duo15","trio15","outsiderButeur","outsiderPointeur","outsiderPasseur",
      "outsiderDoubleButeur","outsiderTripleButeur","outsiderDoublePointeur","outsiderTriplePointeur"]
       .filter(k=>S.sel[k]));
   if(!actifs.length){ m.appendChild(el("div","card",'<p class="note">Coche au moins un filtre ci-dessus.</p>')); return; }
   const NK={doubleChance:"double",tripleChance:"triple",duo15:"duo15",trio15:"trio15"};
-  const OC={outsiderButeur:"outsidersButeur",outsiderPointeur:"outsidersPointeur",
+  const OC={outsiderButeur:"outsidersButeur",outsiderPointeur:"outsidersPointeur",outsiderPasseur:"outsidersPasseur",
     outsiderDoubleButeur:"outsidersDoubleButeur",outsiderTripleButeur:"outsidersTripleButeur",
     outsiderDoublePointeur:"outsidersDoublePointeur",outsiderTriplePointeur:"outsidersTriplePointeur"};
   const LAB={doubleChance:"Double chance buteur",tripleChance:"Triple chance buteur",
     duo15:"Duo 1,5 buts",trio15:"Trio 1,5 buts",outsiderButeur:"Outsider buteur",
-    outsiderPointeur:"Outsider pointeur",outsiderDoubleButeur:"Outsider 2+ buts",
+    outsiderPointeur:"Outsider pointeur",outsiderPasseur:"Outsider passeur",outsiderDoubleButeur:"Outsider 2+ buts",
     outsiderTripleButeur:"Outsider 3+ buts",outsiderDoublePointeur:"Outsider 2+ points",
     outsiderTriplePointeur:"Outsider 3+ points"};
   const med=["🥇","🥈","🥉"];
@@ -1742,6 +1742,7 @@ async function rSelect(m){
   bar.appendChild(chkSel("trio15","Trio 1,5 buts (2+ à trois)"));
   bar.appendChild(chkSel("outsiderButeur","Outsider buteur"));
   bar.appendChild(chkSel("outsiderPointeur","Outsider pointeur"));
+  bar.appendChild(chkSel("outsiderPasseur","Outsider passeur"));
   bar.appendChild(chkSel("outsiderDoubleButeur","Outsider 2+ buts"));
   bar.appendChild(chkSel("outsiderTripleButeur","Outsider 3+ buts"));
   bar.appendChild(chkSel("outsiderDoublePointeur","Outsider 2+ points"));
@@ -1750,7 +1751,7 @@ async function rSelect(m){
   const mks=MK7.filter(([k])=>S.sel[k]);
   const games=dayPicker(m);
   if(!games.length){ m.appendChild(el("div","card",'<p class="note">Aucun match ce jour-là.</p>')); return; }
-  if(!mks.length&&!["doubleChance","tripleChance","duo15","trio15","outsiderButeur","outsiderPointeur","outsiderDoubleButeur","outsiderTripleButeur","outsiderDoublePointeur","outsiderTriplePointeur"].some(k=>S.sel[k])){ m.appendChild(el("div","card",'<p class="note">Coche au moins un marché ci-dessus.</p>')); return; }
+  if(!mks.length&&!["doubleChance","tripleChance","duo15","trio15","outsiderButeur","outsiderPointeur","outsiderPasseur","outsiderDoubleButeur","outsiderTripleButeur","outsiderDoublePointeur","outsiderTriplePointeur"].some(k=>S.sel[k])){ m.appendChild(el("div","card",'<p class="note">Coche au moins un marché ci-dessus.</p>')); return; }
   games.forEach(g=>{
     const c=el("div","card"+(g.preseason?" fallback":""));
     c.innerHTML='<div class="ghead">'
@@ -1808,7 +1809,8 @@ async function rSelect(m){
       });
     });
     [["outsiderButeur","outsidersButeur","🎯 Outsider buteur — de la valeur hors du top 3, justifiée"],
-     ["outsiderPointeur","outsidersPointeur","🎯 Outsider pointeur — de la valeur hors du top 3, justifiée"],
+     ["outsiderPointeur","outsidersPointeur","🎯 Outsider pointeur — 1+ point, valeur hors du top 3, justifiée"],
+     ["outsiderPasseur","outsidersPasseur","🎯 Outsider passeur — 1+ passe, valeur hors du top 3, justifiée"],
      ["outsiderDoubleButeur","outsidersDoubleButeur","🎯 Outsider 2+ buts — rare mais déjà vu, justifié"],
      ["outsiderTripleButeur","outsidersTripleButeur","🎯 Outsider 3+ buts — très rare, justifié"],
      ["outsiderDoublePointeur","outsidersDoublePointeur","🎯 Outsider 2+ points — de la valeur hors du top 3"],
