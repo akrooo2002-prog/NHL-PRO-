@@ -1,10 +1,5 @@
-name: Historical player replay
+name: AUDIT MANUEL — Replay joueurs historique
 on:
-  push:
-    branches: [refonte/apple-sports-pages]
-    paths:
-      - "backtest_replay.py"
-      - ".github/workflows/backtest-replay.yml"
   workflow_dispatch:
     inputs:
       games:
