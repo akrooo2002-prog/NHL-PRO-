@@ -429,6 +429,49 @@ td,th{border-color:rgba(255,255,255,.08)!important}
 .sports-analysis strong{font-size:14px}.sports-analysis strong i{font-style:normal;color:#8d9aaa}
 .sports-analysis>span:last-child{font-size:10px;color:#83baff}.sports-analysis>span:last-child b{float:right;font-size:16px}
 @media(max-width:640px){#main{padding:14px 13px 110px}.sports-heading h2{font-size:23px}.sports-game{padding:12px 13px}.sports-team-name{font-size:13px}}
+
+/* NHL PRO · match centre premium */
+.sports-detail-hero{padding:18px 16px 15px!important;border-radius:23px!important;background:radial-gradient(ellipse at 50% 0,rgba(56,112,183,.2),transparent 65%),linear-gradient(145deg,#171e29,#0e131b)!important;border-color:rgba(255,255,255,.12)!important}
+.sports-detail-meta{display:flex;justify-content:space-between;gap:8px;color:#8f9cad;font-size:9px;font-weight:850;letter-spacing:.13em;text-transform:uppercase}
+.sports-detail-teams{display:grid;grid-template-columns:1fr 54px 1fr;align-items:center;gap:7px;padding:22px 0 16px}
+.sports-detail-team{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center;gap:5px}
+.sports-detail-team img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35))}
+.sports-detail-team strong{font-size:21px;font-weight:900;letter-spacing:-.7px}
+.sports-detail-team span{font-size:11px;color:#9aa6b5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sports-detail-vs{display:flex;flex-direction:column;align-items:center;gap:4px;color:#778496}
+.sports-detail-vs b{font-size:13px;color:#e8edf5;letter-spacing:.08em}
+.sports-detail-vs span{font-size:7px;letter-spacing:.13em}
+.sports-detail-hero .ctl{display:flex;flex-wrap:wrap;gap:7px}
+.sports-detail-hero .btn{flex:1 1 135px;min-height:42px;border-radius:13px;font-weight:750}
+.sports-detail-hero .btn.pri{background:#f4f6fa;color:#111722;border-color:#f4f6fa}
+.sports-detail-hero .kv2{margin-top:11px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);font-size:10px;line-height:1.55}
+.filters{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:7px;padding:3px 1px 9px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters label{white-space:nowrap;flex:0 0 auto;background:#171e28;border:1px solid rgba(255,255,255,.09);padding:8px 12px;font-size:11px;font-weight:650}
+.mk-sec{padding:15px!important;border-radius:20px!important;background:linear-gradient(150deg,#151c26,#0e131a)!important;border-color:rgba(255,255,255,.1)!important}
+.mk-sec h3{align-items:center!important;margin-bottom:12px!important;font-size:15px!important;letter-spacing:-.25px}
+.mk-sec h3>span:first-child{font-size:15px;font-weight:850}
+.mk-sec .more{font-size:9px;color:#8996a6;letter-spacing:.02em}
+.mk-sec .pick{position:relative;align-items:center;gap:10px;padding:12px 9px;margin:0 -5px;border-top:1px solid rgba(255,255,255,.065);border-radius:0}
+.mk-sec .pick:first-of-type{background:linear-gradient(90deg,rgba(68,139,220,.13),rgba(68,139,220,.025));border-radius:13px;border-top:0;padding:13px 10px;margin-bottom:4px}
+.mk-sec .pick img{width:39px;height:39px;border:1px solid rgba(255,255,255,.12);background:#202a38}
+.mk-sec .pick .t{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.mk-sec .pick .n{font-size:13px;font-weight:800}
+.mk-sec .pick .pr{font-size:18px;font-weight:900;color:#8fc4ff;margin-left:auto}
+.mk-sec .pick .kv{font-size:10px;color:#9ba8b8;margin-top:5px;line-height:1.45}
+.mk-sec .pick .why{font-size:10px;color:#7f8d9f;line-height:1.5;margin-top:5px}
+.mk-sec .pick .conf{font-size:9px;padding:3px 6px;border-radius:999px}
+.mk-sec .bar{height:5px;border-radius:99px;background:#252e3b;overflow:hidden;margin:13px 2px 8px}
+.mk-sec .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3988e7,#82c2ff)}
+.mk-sec .kv2{font-size:10px;color:#9ba8b8}
+#main>.sec{font-size:17px;font-weight:850;letter-spacing:-.4px;margin:22px 2px 10px}
+.ctxgrid{gap:9px}
+.tside{border-radius:17px!important;padding:14px!important;background:#121923!important;border-color:rgba(255,255,255,.09)!important}
+.tside h4{font-size:14px;font-weight:850;margin-bottom:10px}
+.tside .row{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.045);font-size:11px}
+.tside label.lb{margin-top:12px}
+#main>.card:has(>.chips){border-radius:18px}
+@media(max-width:640px){.sports-detail-team img{width:50px;height:50px}.sports-detail-team strong{font-size:19px}.sports-detail-teams{padding:19px 0 14px}.mk-sec{padding:13px!important}.mk-sec .pick .pr{font-size:17px}}
 </style>
 </head>
 <body>
@@ -1610,14 +1653,12 @@ async function rDetail(m){
   sel.onchange=()=>{S.game=Number(sel.value)||sel.value;render();};
   const c0=el("div","ctl"); c0.appendChild(sel); m.appendChild(c0);
 
-  const head=el("div","card");
-  head.innerHTML='<div class="ghead">'
-    +'<div class="gteam"><span class="dot" style="background:var(--tmA)"></span>'
-      +esc(g.awayNameFr||g.away)+'</div>'
-    +'<div class="mut" style="font-size:18px">@</div>'
-    +'<div class="gteam"><span class="dot" style="background:var(--tmH)"></span>'
-      +esc(g.homeNameFr||g.home)+'</div>'
-    +'<div class="sp"></div><div class="mut">'+esc(dateFr(g.date))+" · "+heureFr(g.startUtc)+'</div>'
+  const head=el("div","card sports-detail-hero");
+  head.innerHTML='<div class="sports-detail-meta"><span>FICHE MATCH · NHL</span><span>'+esc(dateFr(g.date))+' · '+heureFr(g.startUtc)+'</span></div>'
+    +'<div class="sports-detail-teams">'
+    +'<div class="sports-detail-team"><img src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(g.away)+'_light.svg" onerror="this.style.visibility=\'hidden\'" alt=""><strong>'+esc(g.away)+'</strong><span>'+esc(g.awayNameFr||g.away)+'</span></div>'
+    +'<div class="sports-detail-vs"><b>VS</b><span>APERÇU</span></div>'
+    +'<div class="sports-detail-team"><img src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(g.home)+'_light.svg" onerror="this.style.visibility=\'hidden\'" alt=""><strong>'+esc(g.home)+'</strong><span>'+esc(g.homeNameFr||g.home)+'</span></div>'
     +'</div>'
     +'<p class="note">'+(g.venue?esc(g.venue):"")
     +(g.preseason?' · <span class="pill pre">présaison — lecture fragile</span>':"")
