@@ -46,7 +46,7 @@ def fit_platt(rows):
         return 1.0, 0.0
     a, b = 1.0, 0.0
     n = len(rows)
-    for _ in range(2500):
+    for _ in range(300):
         ga = gb = 0.0
         for p, hit in rows:
             x = logit(p)
