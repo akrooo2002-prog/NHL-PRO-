@@ -1838,7 +1838,7 @@ async function rDetail(m){
   m.appendChild(el("h2","sec","Le choix par marché"));
   const pf=joueursFiltres(g);
   MK7.forEach(([mk,lab])=>{
-    if(!S.filt[mk]) return;
+    if((S.detailMarket||"all")==="all"&&!S.filt[mk]) return;
     if((S.detailMarket||"all")!=="all"&&S.detailMarket!==mk) return;
     const box=el("div","card mk-sec");
     box.id="market-"+mk;
