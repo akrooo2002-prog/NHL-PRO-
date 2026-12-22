@@ -17,6 +17,7 @@ on:
       - main
       - refonte/apple-model-audit
       - audit/probability-validation-2026
+      - refonte/apple-sports-pages
   pull_request:
     branches:
       - main
@@ -129,6 +130,29 @@ jobs:
           npx -y netlify-cli@latest deploy --prod \
             --auth="$NETLIFY_AUTH_TOKEN" --site="$NETLIFY_SITE_ID" \
             --dir=dist --functions=dist/netlify/functions
+
+      # Déploiement miroir Cloudflare Pages ; Netlify reste actif comme secours.
+      - name: Publication Cloudflare Pages
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Cloudflare Pages non configuré : secrets manquants. Netlify reste la production active."
+            exit 0
+          fi
+          cat > dist/_redirects <<'EOF'
+          /telegram https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/telegram 200
+          /collecter https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/collecter 200
+          /live https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/live 200
+          /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
+          /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
+          EOF
+          # Crée le projet Pages au premier déploiement ; s'il existe déjà, poursuit.
+          npx -y wrangler@latest pages project create nhl-pro-site --production-branch=main || echo "Projet Pages déjà créé ou création à vérifier."
+          npx -y wrangler@latest pages deploy dist --project-name=nhl-pro-site --branch=${GITHUB_REF_NAME}
 
       - name: Résumé
         if: always()

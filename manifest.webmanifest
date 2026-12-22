@@ -8,8 +8,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a0c10",
-  "theme_color": "#0a0c10",
+  "background_color": "#05070a",
+  "theme_color": "#05070a",
   "categories": [
     "sports",
     "utilities"
