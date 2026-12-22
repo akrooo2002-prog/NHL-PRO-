@@ -10,7 +10,7 @@ on:
       games:
         description: "Nombre de matchs historiques"
         required: false
-        default: "100"
+        default: "500"
 jobs:
   replay-engine:
     runs-on: ubuntu-latest
@@ -23,7 +23,7 @@ jobs:
       - name: Vérifier la syntaxe du moteur et du replay
         run: python -m py_compile engine.py backtest_engine.py
       - name: Rejouer le moteur NHL PRO sans calibration future
-        run: python backtest_engine.py --season 20262027 --games "${{ inputs.games || '100' }}"
+        run: python backtest_engine.py --season 20262027 --games "${{ inputs.games || '500' }}"
       - name: Publier le rapport
         uses: actions/upload-artifact@v4
         with:
