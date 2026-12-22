@@ -178,6 +178,11 @@ CALIB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                           "data", "verifs.json")
 _CALIB = None
 
+# Marchés autorisés après validation walk-forward hors échantillon.
+# Les autres restent volontairement sur leurs probabilités brutes :
+# l'audit du 20/12/2026 ne démontre pas de gain robuste pour eux.
+CALIBRATION_APPROUVEE = {"duo", "duo15", "trio"}
+
 
 def facteurs_calibrage():
     global _CALIB
@@ -194,6 +199,8 @@ def facteurs_calibrage():
             if mk and v.get("prob") is not None and v.get("hit") is not None:
                 par.setdefault(mk, []).append(v)
         for mk, ps in par.items():
+            if mk not in CALIBRATION_APPROUVEE:
+                continue
             touches = sum(1 for v in ps if v["hit"])
             attendues = sum(float(v["prob"]) for v in ps)
             _CALIB[mk] = max(0.55, min(1.35, (touches + 8.0) / (attendues + 8.0)))
@@ -223,7 +230,8 @@ def platt_params(mk=None):
             with open(CALIB_FILE, encoding="utf-8") as fh:
                 for v in json.load(fh):
                     market = v.get("mk")
-                    if not market or v.get("prob") is None or v.get("hit") is None:
+                    if (market not in CALIBRATION_APPROUVEE
+                            or v.get("prob") is None or v.get("hit") is None):
                         continue
                     q = max(1e-4, min(1 - 1e-4, float(v["prob"])))
                     grouped.setdefault(market, []).append(
@@ -255,7 +263,9 @@ def platt_params(mk=None):
 
 
 def recal(p, mk=None):
-    """Applique uniquement la calibration du marché correspondant."""
+    """Calibre uniquement les marchés validés hors échantillon."""
+    if mk not in CALIBRATION_APPROUVEE:
+        return p
     a, b, n = platt_params(mk)
     if n < 60:
         return p
