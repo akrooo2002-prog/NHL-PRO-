@@ -9,14 +9,12 @@
 # Cette exécution prend ~3 minutes. Netlify reçoit le dossier par son API : le
 # dépôt Git ne grossit donc jamais.
 
-name: Rafraîchir les analyses
+name: 🚀 PRIORITÉ — NHL PRO | Données & déploiement
 
 on:
   push:
     branches:
       - main
-      - refonte/apple-model-audit
-      - audit/probability-validation-2026
       - refonte/apple-sports-pages
   pull_request:
     branches:
@@ -35,7 +33,7 @@ permissions:
 
 concurrency:
   group: rafraichissement
-  cancel-in-progress: false     # on termine la collecte en cours, on ne la coupe pas
+  cancel-in-progress: true      # priorité à la dernière version demandée
 
 jobs:
   rafraichir:
