@@ -625,11 +625,28 @@ input,select,textarea{font-size:16px!important}
 
 .auto-update-note{font-size:10px;color:var(--mut);padding:7px 10px;border:1px solid var(--line);border-radius:999px}
 .custom-picks-intro h2{margin:5px 0 7px;font-size:23px}.custom-kicker{font-size:10px;font-weight:850;letter-spacing:.13em;color:#8fbfff}.custom-picks-controls h3{font-size:14px;margin:12px 0}.custom-market-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.custom-market-option{display:flex;align-items:center;gap:8px;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--card2);font-size:12px;min-width:0}.custom-market-option input{accent-color:#69aefb;width:17px;height:17px;flex:none}.custom-prob-row{display:flex;align-items:center;gap:14px}.custom-prob-row input{flex:1;min-width:0;accent-color:#69aefb}.custom-prob-value{font-size:23px;color:#a8d2ff;min-width:58px;text-align:right}.custom-limit,.custom-date-area{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;color:var(--mut);font-size:12px}.custom-limit select,.custom-date-area select{width:auto;min-width:100px}.custom-run{width:100%;margin-top:8px;min-height:46px}.custom-results-summary{font-size:12px;color:var(--mut);padding:10px 3px}.custom-game-card{margin:12px 0}.custom-game-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.custom-game-head h3{font-size:15px;margin:5px 0}.custom-game-head h3 span{color:var(--mut);font-weight:400}.custom-game-count{font-size:10px;color:#9fcaff;white-space:nowrap}.custom-market-results{margin-top:13px}.custom-market-title{font-size:11px;font-weight:850;color:#9eb8d4;letter-spacing:.05em;padding:8px 0;border-bottom:1px solid var(--line)}.custom-pick-row{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:10px 2px;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.06);color:var(--txt);text-align:left}.custom-pick-person{display:flex;align-items:center;gap:10px;min-width:0}.custom-pick-person img,.custom-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;object-fit:cover;background:#202b39;display:flex;align-items:center;justify-content:center}.custom-pick-person strong,.custom-pick-person small{display:block}.custom-pick-person strong{font-size:13px;overflow-wrap:anywhere}.custom-pick-person small{font-size:10px;color:var(--mut);margin-top:3px}.custom-pick-prob{font-size:19px;font-weight:850;color:#a8d2ff;font-variant-numeric:tabular-nums}.custom-empty{padding:18px;color:var(--mut);font-size:13px}@media(max-width:420px){.custom-market-grid{grid-template-columns:1fr}.custom-game-head{align-items:flex-start}}
+
+/* Légende intégrée */
+.legend-open{flex:0 0 auto;border:1px solid #394454;background:#171e29;color:#f5f7fb;border-radius:999px;padding:8px 11px;font:700 12px -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer;white-space:nowrap}
+.legend-backdrop{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.76);display:none;align-items:flex-end;justify-content:center;padding:12px}
+.legend-backdrop.open{display:flex}
+.legend-panel{width:min(720px,100%);max-height:88dvh;overflow:auto;background:#111720;border:1px solid #303b4a;border-radius:22px;padding:20px;color:#f5f7fb;box-shadow:0 20px 70px #000}
+.legend-head{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-20px;background:#111720;padding:2px 0 12px;z-index:2}
+.legend-head h2{margin:0;font-size:20px}.legend-close{border:0;background:#263142;color:#fff;border-radius:50%;width:36px;height:36px;font-size:22px}
+.legend-panel h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#aab8ca;margin:20px 0 9px}
+.legend-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.legend-item{background:#1a2330;border:1px solid #2a3544;border-radius:12px;padding:10px;font-size:13px;line-height:1.4}
+.legend-item b{display:block;color:#fff;margin-bottom:3px}.legend-item span{color:#b4bfce}
+.legend-note{font-size:12px;color:#aeb9c8;line-height:1.5;margin:12px 0}
+.legend-level{display:flex;align-items:center;gap:10px;background:#1a2330;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
+.legend-dot{width:26px;height:26px;display:grid;place-items:center;border-radius:8px;color:#101010;font-weight:900;flex:0 0 auto}
+@media(max-width:420px){.legend-open{padding:7px 9px;font-size:11px}.auto-update-note{font-size:10px;max-width:145px;line-height:1.25}.legend-grid{grid-template-columns:1fr}.legend-panel{padding:16px}}
+
 </style>
 </head>
 <body>
 
-<header id="hdr"><div class="brand"><div class="logo">N</div><h1>NHL PRO</h1><div class="sp"></div><span class="auto-update-note">Actualisation automatique · toutes les 2 heures</span></div><div class="badges"><span id="bSeason"></span><span id="bMode"></span><span id="bAge"></span></div><p id="hdrSub"></p></header>
+<header id="hdr"><div class="brand"><div class="logo">N</div><h1>NHL PRO</h1><div class="sp"></div><span class="auto-update-note">Actualisation automatique · toutes les 2 heures</span><button class="legend-open" id="legendOpen" type="button" aria-haspopup="dialog" aria-controls="legendDialog">ⓘ Légende</button></div><div class="badges"><span id="bSeason"></span><span id="bMode"></span><span id="bAge"></span></div><p id="hdrSub"></p></header>
 <main id="main"></main>
 <div class="foot" id="foot"></div>
 <nav id="nav"></nav>
@@ -2332,6 +2349,75 @@ function rMethode(m){
      r.innerHTML="<span>"+esc(k)+"</span><span>"+esc(v)+"</span>";lg.appendChild(r);});
   m.appendChild(lg);
 }
+
+
+/* Légende et glossaire NHL PRO */
+(function(){
+  const data=[
+    ["Fiche joueur",[
+      ["Probabilité estimée","Chance estimée que le joueur réalise le marché sélectionné."],
+      ["Indice","Score de confiance sur 100 : 80 % lié à la probabilité et 20 % à la fiabilité des données."],
+      ["Palier","Classement de l'indice de 1 à 5. Ce n'est pas une garantie de résultat."],
+      ["Meilleur classement","Joueur classé premier par le modèle pour ce marché."],
+      ["Sélection du modèle","Joueur retenu par le moteur parmi les autres candidats."],
+      ["Équipe","Abréviation officielle de l'équipe NHL du joueur."],
+      ["C / L / R / D","Centre / ailier gauche / ailier droit / défenseur."]
+    ]],
+    ["Paliers de confiance",[
+      ["5 — Forte conviction","Indice de 88 à 100."],
+      ["4 — Solide","Indice de 75 à 87,9."],
+      ["3 — Correct","Indice de 62 à 74,9."],
+      ["2 — Risqué","Indice de 50 à 61,9."],
+      ["1 — Très spéculatif","Indice inférieur à 50."]
+    ]],
+    ["Statistiques",[
+      ["TGL","Temps de glace moyen par match, en minutes."],
+      ["Tir/match","Nombre moyen de tirs tentés par match."],
+      ["But/match","Moyenne de buts marqués par match."],
+      ["Passe/match","Moyenne de passes décisives par match."],
+      ["Pt/match","Moyenne de points par match (buts + passes)."],
+      ["Pt sur 5","Moyenne de points sur les cinq derniers matchs."],
+      ["Duels vs / H2H","Historique des confrontations directes contre l'adversaire."],
+      ["MJ","Nombre de matchs joués."]
+    ]],
+    ["Marchés",[
+      ["Buteur (1+ but)","Marquer au moins un but."],
+      ["Passeur (1+ passe)","Délivrer au moins une passe décisive."],
+      ["Pointeur (1+ point)","Marquer un but ou délivrer une passe."],
+      ["Double buteur (2+)","Marquer au moins deux buts."],
+      ["Triple buteur (3+)","Marquer au moins trois buts."],
+      ["Double pointeur (2+)","Obtenir au moins deux points."],
+      ["Triple pointeur (3+)","Obtenir au moins trois points."]
+    ]],
+    ["Hockey et gardiens",[
+      ["ARR %","Pourcentage d'arrêts du gardien."],
+      ["MOY / GAA","Moyenne de buts encaissés par match par le gardien."],
+      ["AN / PP","Avantage numérique : jouer avec un joueur de plus."],
+      ["DN / PK","Désavantage numérique : défendre avec un joueur de moins."],
+      ["B2B","Back-to-back : deux matchs sur deux jours consécutifs."],
+      ["Recrue","Joueur débutant ou nouvel arrivant dans les données suivies."],
+      ["TBL / STL","Abréviations de Tampa Bay Lightning / St. Louis Blues."]
+    ]]
+  ];
+  const backdrop=document.createElement("div");backdrop.className="legend-backdrop";backdrop.id="legendDialog";backdrop.setAttribute("role","dialog");backdrop.setAttribute("aria-modal","true");backdrop.setAttribute("aria-labelledby","legendTitle");
+  const panel=document.createElement("section");panel.className="legend-panel";
+  const head=document.createElement("div");head.className="legend-head";
+  const title=document.createElement("h2");title.id="legendTitle";title.textContent="Légende NHL PRO";
+  const close=document.createElement("button");close.className="legend-close";close.type="button";close.setAttribute("aria-label","Fermer");close.textContent="×";
+  head.append(title,close);panel.append(head);
+  const note=document.createElement("p");note.className="legend-note";note.textContent="Les probabilités sont des estimations statistiques, pas des garanties. L'indice mesure aussi la fiabilité des données disponibles.";panel.append(note);
+  data.forEach(([group,items])=>{const h=document.createElement("h3");h.textContent=group;panel.append(h);
+    if(group==="Paliers de confiance"){
+      const colors=["#ff6677","#ffbf5b","#f2c14e","#a3d957","#37d996"];
+      items.forEach((it,i)=>{const row=document.createElement("div");row.className="legend-level";const dot=document.createElement("span");dot.className="legend-dot";dot.style.background=colors[i];dot.textContent=String(5-i);const txt=document.createElement("span");txt.textContent=it[0]+" — "+it[1];row.append(dot,txt);panel.append(row);});
+    }else{const grid=document.createElement("div");grid.className="legend-grid";items.forEach(it=>{const card=document.createElement("div");card.className="legend-item";const b=document.createElement("b");b.textContent=it[0];const span=document.createElement("span");span.textContent=it[1];card.append(b,span);grid.append(card);});panel.append(grid);}
+  });
+  backdrop.append(panel);document.body.append(backdrop);
+  function shut(){backdrop.classList.remove("open");}
+  document.getElementById("legendOpen").addEventListener("click",()=>backdrop.classList.add("open"));
+  close.addEventListener("click",shut);backdrop.addEventListener("click",e=>{if(e.target===backdrop)shut();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")shut();});
+})();
 
 boot();
 /* Installable comme app web sur Chrome et Safari. Enregistré seulement en
