@@ -138,6 +138,7 @@ class FakeEl {
     console: { log() {}, warn() {}, error() {} },
     document: { body: new FakeEl("body"), createElement: t => new FakeEl(t),
                 querySelector(s) { return reg[s] = reg[s] || new FakeEl(); },
+                querySelectorAll() { return []; },
                 getElementById(id) { return reg["#"+id] = reg["#"+id] || new FakeEl(); },
                 addEventListener() {} },
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
