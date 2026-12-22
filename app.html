@@ -1019,10 +1019,9 @@ function evTags(p){
 function confBadge(mkv){
   return '<span class="conf c'+(mkv.palier||1)+'">'+f1(mkv.confidence)+'</span>';
 }
-// ✅ sûr = tête du marché + indice solide · 🔥 valeur = 3 derniers matchs très au-dessus
+// Les labels « sûr » et « value » restent masqués jusqu'à validation par simulations
+// hors échantillon et calibration. On ne confond pas confiance et probabilité de gain.
 function vBadge(v){
-  if(v==="SUR") return '<span class="pill g">✅ sûr</span>';
-  if(v==="VALUE") return '<span class="pill v">🔥 valeur</span>';
   return "";
 }
 function chkFilt(key,label){
