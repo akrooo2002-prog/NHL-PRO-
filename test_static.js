@@ -164,7 +164,7 @@ class FakeEl {
   vm.createContext(sb);
   vm.runInContext(js + "\nglobalThis.__x={S:S,effG:effG,podiumJour:podiumJour,rPodium:rPodium,"
     + "rMatchs:rMatchs,rDetail:rDetail,rLive:rLive,rMethode:rMethode,jeuComplet:jeuComplet,"
-    + "dates:dates,palier:palier,jourDe:jourDe,rTickets:rTickets,ticketLoad:ticketLoad,ticketSaveAll:ticketSaveAll};", sb, { filename: "app-statique.js" });
+    + "dates:dates,palier:palier,jourDe:jourDe,rTickets:rTickets,ticketLoad:ticketLoad,ticketSaveAll:ticketSaveAll,ticketParseLines:ticketParseLines};", sb, { filename: "app-statique.js" });
   await wait(4000);
   const X = sb.__x, S = X.S;
   ok(!!S.d && S.d.games.length === idx.games.length, "index chargé",
@@ -175,6 +175,8 @@ class FakeEl {
   ok(!te && tm.text().includes("Ajouter un combiné") && tm.text().includes("Historique des tickets"),
      "onglet Mes tickets", te || tm.text().slice(0,100));
   const demoTicket = [{id:"TEST",stake:5,totalOdds:3,selections:[{selection:"Joueur test pointeur",status:"pending"}]}];
+  const parsed = X.ticketParseLines("Player One pointeur @1,55"+String.fromCharCode(10)+"Player Two buteur @2.10");
+  ok(parsed.length === 2 && parsed[0].odds === 1.55 && parsed[1].odds === 2.1, "lecture des sélections collées");
   const saved = X.ticketSaveAll(demoTicket);
   ok(saved && X.ticketLoad().length === 1 && X.ticketLoad()[0].id === "TEST",
      "sauvegarde locale des tickets");
