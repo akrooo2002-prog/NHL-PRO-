@@ -1,0 +1,31 @@
+name: Historical player replay
+on:
+  push:
+    branches: [refonte/apple-sports-pages]
+    paths:
+      - "backtest_replay.py"
+      - ".github/workflows/backtest-replay.yml"
+  workflow_dispatch:
+    inputs:
+      games:
+        description: "Nombre de matchs terminés à rejouer"
+        required: false
+        default: "100"
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Vérifier la syntaxe
+        run: python -m py_compile backtest_replay.py
+      - name: Rejouer les matchs historiques
+        run: python backtest_replay.py --season 20262027 --games "${{ inputs.games || '100' }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nhl-historical-replay
+          path: data/backtest_replay.json
+          retention-days: 14
