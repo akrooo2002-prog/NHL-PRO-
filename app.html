@@ -472,6 +472,30 @@ td,th{border-color:rgba(255,255,255,.08)!important}
 .tside label.lb{margin-top:12px}
 #main>.card:has(>.chips){border-radius:18px}
 @media(max-width:640px){.sports-detail-team img{width:50px;height:50px}.sports-detail-team strong{font-size:19px}.sports-detail-teams{padding:19px 0 14px}.mk-sec{padding:13px!important}.mk-sec .pick .pr{font-size:17px}}
+
+/* NHL PRO · parcours de pari lisible */
+.sports-detail-filters{margin:12px 0 16px}
+.sports-picks-overview{margin:15px 0 19px;padding:16px;border:1px solid rgba(255,255,255,.1);border-radius:21px;background:radial-gradient(ellipse at 100% 0,rgba(55,125,205,.14),transparent 55%),#121923}
+.sports-overview-head{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-bottom:12px}
+.sports-overview-head span,.sports-market-nav-title{font-size:9px;font-weight:900;letter-spacing:.14em;color:#8d9aaa}
+.sports-overview-head h3{margin:4px 0 0;font-size:17px;letter-spacing:-.4px}
+.sports-overview-head small{font-size:10px;color:#8d9aaa;white-space:nowrap}
+.sports-quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sports-quick-pick{min-width:0;text-align:left;display:flex;flex-direction:column;gap:6px;padding:11px 10px;border:1px solid rgba(255,255,255,.08);border-radius:15px;background:rgba(255,255,255,.035);color:#f5f7fb}
+.sports-quick-rank{font-size:8px;line-height:1.35;color:#92a0b1;font-weight:800;letter-spacing:.04em}
+.sports-quick-pick strong{font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+.sports-quick-team{font-size:9px;color:#8997a8}
+.sports-quick-bottom{display:flex;flex-direction:column;gap:2px;margin-top:3px}
+.sports-quick-bottom b{font-size:19px;letter-spacing:-.5px;color:#9bcaff}
+.sports-quick-bottom i{font-style:normal;font-size:9px;color:#a6b1bf}
+.sports-market-nav{margin:17px 0 12px}
+.sports-market-nav-title{margin:0 2px 8px}
+.sports-market-nav-items{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 8px;scrollbar-width:none}
+.sports-market-nav-items::-webkit-scrollbar{display:none}
+.sports-market-tab{flex:0 0 auto;white-space:nowrap;border:1px solid rgba(255,255,255,.1);border-radius:999px;background:#151c26;color:#aab5c3;padding:9px 13px;font:650 11px -apple-system,BlinkMacSystemFont,sans-serif}
+.sports-market-tab.active{background:#f4f6fa;color:#111722;border-color:#f4f6fa}
+.sports-detail-hero+.ctl{margin-top:8px}
+@media(max-width:480px){.sports-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sports-quick-pick:first-child{grid-column:span 2}.sports-overview-head h3{font-size:16px}}
 </style>
 </head>
 <body>
@@ -1686,14 +1710,46 @@ async function rDetail(m){
   m.appendChild(head);
 
   /* --- filtres : ce que je veux voir --- */
-  const fb=el("div","filters");
-  MK7.forEach(([k,lab])=>fb.appendChild(chkFilt(k,lab)));
+  const fb=el("div","filters sports-detail-filters");
   fb.appendChild(chkFilt("away","🔵 "+(g.awayNameFr||g.away)));
   fb.appendChild(chkFilt("home","🔴 "+(g.homeNameFr||g.home)));
-  fb.appendChild(chkFilt("cacherRayes","cacher les rayés"));
-  fb.appendChild(chkFilt("recruesSeules","recrues seulement"));
-  fb.appendChild(chkFilt("top10","top 10 par marché"));
+  fb.appendChild(chkFilt("cacherRayes","Masquer les joueurs rayés"));
+  fb.appendChild(chkFilt("recruesSeules","Recrues"));
+  fb.appendChild(chkFilt("top10","Top 10"));
   m.appendChild(fb);
+
+  /* Vue synthétique : meilleurs indices par marché, sans modifier les probabilités. */
+  const quickPlayers=joueursFiltres(g);
+  const quick=[];
+  MK7.forEach(([mk,lab])=>{
+    const p=quickPlayers.filter(x=>x[mk]&&x[mk].rank).sort((a,b)=>a[mk].rank-b[mk].rank)[0];
+    if(p) quick.push({mk,lab,p});
+  });
+  quick.sort((a,b)=>(b.p[a.mk].confidence||0)-(a.p[b.mk].confidence||0));
+  const overview=el("section","sports-picks-overview");
+  overview.innerHTML='<div class="sports-overview-head"><div><span>APERÇU DU MODÈLE</span><h3>Les meilleurs indices du match</h3></div><small>'+quick.length+' marchés classés</small></div>';
+  if(quick.length){
+    const cards=el("div","sports-quick-grid");
+    quick.slice(0,3).forEach(({mk,lab,p},idx)=>{
+      const q=el("button","sports-quick-pick");
+      q.innerHTML='<span class="sports-quick-rank">0'+(idx+1)+' · '+esc(lab)+'</span><strong>'+esc(p.name)+'</strong><span class="sports-quick-team">'+esc(p.abbr)+' · '+esc(p.pos||"Joueur")+'</span><span class="sports-quick-bottom"><b>'+pcent(p[mk].prob)+'</b><i>Indice '+f1(p[mk].confidence)+'</i></span>';
+      q.onclick=()=>{S.detailMarket=mk;render();if(window.scrollTo)window.scrollTo(0,0);};
+      cards.appendChild(q);
+    });
+    overview.appendChild(cards);
+  }else overview.appendChild(el("p","note","Aucun joueur classé avec les filtres actuels."));
+  m.appendChild(overview);
+
+  const marketNav=el("div","sports-market-nav");
+  marketNav.innerHTML='<div class="sports-market-nav-title">EXPLORER LES MARCHÉS</div><div class="sports-market-nav-items"></div>';
+  const marketItems=marketNav.querySelector(".sports-market-nav-items");
+  [["all","Tous les marchés"],...MK7].forEach(([mk,lab])=>{
+    const b=el("button","sports-market-tab"+((S.detailMarket||"all")===mk?" active":""));
+    b.textContent=lab;
+    b.onclick=()=>{S.detailMarket=mk;render();if(window.scrollTo)window.scrollTo(0,0);};
+    marketItems.appendChild(b);
+  });
+  m.appendChild(marketNav);
 
   /* --- contexte + gardien --- */
   const cg=el("div","ctxgrid");
@@ -1759,7 +1815,9 @@ async function rDetail(m){
   const pf=joueursFiltres(g);
   MK7.forEach(([mk,lab])=>{
     if(!S.filt[mk]) return;
+    if((S.detailMarket||"all")!=="all"&&S.detailMarket!==mk) return;
     const box=el("div","card mk-sec");
+    box.id="market-"+mk;
     box.innerHTML="<h3><span>"+esc(lab)+"</span><span class='sp'></span>"
       +"<span class='more'>indice · probabilité · justification</span></h3>";
     const list=pf.filter(p=>p[mk]&&p[mk].rank).sort((a,b)=>a[mk].rank-b[mk].rank);
