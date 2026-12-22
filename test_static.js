@@ -157,7 +157,7 @@ class FakeEl {
         rq.end();
       });
     },
-    URL, Blob: class {}, AbortController, setTimeout, clearTimeout, Math, Number, String,
+    URL, Blob: class {}, AbortController, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {}, Math, Number, String,
     Object, Array, JSON, Date, Promise, isNaN,
   };
   sb.window = sb; sb.globalThis = sb; sb.scrollTo = () => {};
