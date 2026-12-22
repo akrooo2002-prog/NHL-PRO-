@@ -292,6 +292,96 @@ body{background:var(--bg);background-image:none;color:var(--txt);font-family:-ap
 .odds-table th{color:#9aa4b2;font-size:10px;text-transform:uppercase;letter-spacing:.08em}
 @media(max-width:640px){.dash-games{grid-template-columns:1fr}.dash-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.dash-kpi{padding:10px}.dash-kpi strong{font-size:20px}.dash-title{font-size:26px}}
 
+
+/* ===== NHL PRO · Apple Sports visual system v2 ===== */
+:root{
+ --bg:#05070a;--card:#11151b;--card2:#171d25;--line:rgba(255,255,255,.085);
+ --txt:#f5f7fa;--mut:#929ba8;--acc:#64aaff;--gold:#f5c85b;
+ --ok:#38d996;--warn:#ffbd55;--bad:#ff6677;
+ color-scheme:dark;
+}
+html{background:#05070a;scroll-behavior:smooth}
+body{background:radial-gradient(ellipse at 50% -18%,rgba(38,91,150,.22),transparent 42%),#05070a;
+ color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",sans-serif;
+ letter-spacing:-.012em}
+#hdr{background:rgba(5,7,10,.82);backdrop-filter:saturate(180%) blur(24px);
+ border-bottom:1px solid rgba(255,255,255,.075);padding:13px 17px 12px}
+.brand{gap:10px}
+.logo{width:30px;height:30px;border-radius:10px;background:linear-gradient(145deg,#8bc5ff,#1766d5);
+ box-shadow:0 5px 18px rgba(35,119,224,.24);font-size:14px}
+.brand h1{font-size:18px;font-weight:780;letter-spacing:-.65px}
+.brand:after{content:"HOCKEY  ·  INTELLIGENCE";font-size:8px;letter-spacing:.16em;font-weight:750;color:#788596;
+ position:absolute;left:57px;top:43px;pointer-events:none}
+#hdr .btn{border-radius:999px;min-height:34px;padding:6px 12px}
+#hdr .btn.pri{background:#f4f7fb;color:#101722;border-color:#f4f7fb}
+#hdr .badges{margin-top:13px;gap:6px}
+#hdr .badge{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);
+ border-radius:999px;color:#aab5c3;padding:4px 9px}
+#hdrSub{font-size:12px;color:#8e9aaa;margin-top:8px}
+#main{max-width:1120px;padding:18px 16px 112px}
+#foot{max-width:1120px;color:#667283}
+.card,.match,.dash-game{background:linear-gradient(155deg,rgba(23,29,38,.96),rgba(13,17,23,.98));
+ border:1px solid rgba(255,255,255,.085);border-radius:20px;
+ box-shadow:0 10px 28px rgba(0,0,0,.16)}
+.card{padding:17px;margin-bottom:13px}
+.card h2,.card h3{letter-spacing:-.35px}
+.dash-top{align-items:flex-end;margin:6px 2px 20px}
+.dash-eyebrow{color:#8e9bad;font-size:10px;letter-spacing:.17em}
+.dash-title{font-size:clamp(30px,7vw,42px);line-height:1.04;font-weight:820;letter-spacing:-1.7px}
+.dash-date{color:#a1adbb;font-size:12px}
+.dash-kpis{gap:9px;margin-bottom:18px}
+.dash-kpi{background:linear-gradient(145deg,#171e28,#10151c);border:1px solid rgba(255,255,255,.09);
+ border-radius:18px;padding:14px 12px}
+.dash-kpi strong{font-size:clamp(21px,5vw,27px);font-weight:780;letter-spacing:-1px}
+.dash-kpi span{font-size:9px;letter-spacing:.1em;color:#9aa7b7}
+.dash-section{margin:26px 2px 11px}
+.dash-section h2{font-size:18px;font-weight:760;letter-spacing:-.5px}
+.dash-link{color:#79b8ff}
+.dash-games{gap:11px}
+.dash-game{padding:16px;border-radius:19px}
+.dash-game .state{color:#8f9cac;font-weight:700;font-size:9px;letter-spacing:.13em}
+.dash-game .team{font-size:14px;padding:7px 0}
+.dash-game .team b{font-size:24px;font-weight:800}
+.dash-game .meta{border-color:rgba(255,255,255,.08);color:#9ba8b7}
+#nav{background:rgba(12,15,20,.88);backdrop-filter:saturate(180%) blur(26px);
+ border-top:1px solid rgba(255,255,255,.09);padding:7px 5px calc(7px + env(safe-area-inset-bottom))}
+#nav button{font-size:10px;font-weight:650;gap:4px;color:#798595;padding:7px 1px}
+#nav button svg{width:21px;height:21px;stroke-width:1.8}
+#nav button.on{color:#80bdff}
+#nav button.on svg{filter:drop-shadow(0 0 7px rgba(90,165,255,.28))}
+.btn{background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.1);
+ border-radius:12px;color:#edf3fa;font-weight:650}
+.btn.pri{background:#f3f6fa;color:#101722;border-color:#f3f6fa}
+.btn:active,.pod:active{transform:scale(.975)}
+.pill,.badge{backdrop-filter:blur(8px)}
+.pill{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.1)}
+.day{color:#a8b5c5;letter-spacing:.14em;font-size:10px}
+.podium{gap:10px}
+.pod{background:linear-gradient(155deg,#1b2430,#111720);border:1px solid rgba(255,255,255,.09);
+ border-radius:18px;padding:13px 8px}
+.pod.r1{background:linear-gradient(155deg,#342b18,#171b21);border-color:rgba(245,200,91,.32)}
+.pod .rk{top:-9px}
+.pod .pc{font-size:21px;font-weight:800;letter-spacing:-.7px}
+.match{padding:15px;margin-bottom:12px}
+.mhead{gap:8px}
+.mtitle{font-weight:740;letter-spacing:-.25px}
+.gk{color:#9eabba}
+input,select,textarea{background:#111821!important;color:#f4f7fb!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:12px!important}
+table{border-collapse:separate;border-spacing:0}
+th{color:#9ba9b9!important}
+td,th{border-color:rgba(255,255,255,.08)!important}
+.fallback,.dash-empty{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.1);border-radius:17px}
+@media(max-width:640px){
+ #main{padding:17px 13px 108px}
+ #hdr{padding-left:14px;padding-right:14px}
+ .dash-games{grid-template-columns:1fr}
+ .dash-title{font-size:32px}
+ .card{padding:15px;border-radius:18px}
+ .podium{gap:7px}
+ .pod{padding:12px 5px}
+}
+@media(min-width:760px){#nav{left:50%;right:auto;transform:translateX(-50%);width:min(720px,92vw);border:1px solid rgba(255,255,255,.1);border-radius:22px 22px 0 0}}
+
 </style>
 </head>
 <body>
