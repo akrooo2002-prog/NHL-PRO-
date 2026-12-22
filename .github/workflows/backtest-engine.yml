@@ -1,11 +1,5 @@
-name: NHL PRO engine historical replay
+name: AUDIT MANUEL — Replay moteur & calibration
 on:
-  push:
-    branches: [refonte/apple-sports-pages]
-    paths:
-      - "backtest_engine.py"
-      - "calibration_audit.py"
-      - ".github/workflows/backtest-engine.yml"
   workflow_dispatch:
     inputs:
       games:
