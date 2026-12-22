@@ -150,6 +150,8 @@ jobs:
           /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
           /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
           EOF
+          # Crée le projet Pages au premier déploiement ; s'il existe déjà, poursuit.
+          npx -y wrangler@latest pages project create nhl-pro-site --production-branch=main || echo "Projet Pages déjà créé ou création à vérifier."
           npx -y wrangler@latest pages deploy dist --project-name=nhl-pro-site --branch=${GITHUB_REF_NAME}
 
       - name: Résumé
