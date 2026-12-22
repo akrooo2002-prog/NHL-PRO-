@@ -496,6 +496,22 @@ td,th{border-color:rgba(255,255,255,.08)!important}
 .sports-market-tab.active{background:#f4f6fa;color:#111722;border-color:#f4f6fa}
 .sports-detail-hero+.ctl{margin-top:8px}
 @media(max-width:480px){.sports-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sports-quick-pick:first-child{grid-column:span 2}.sports-overview-head h3{font-size:16px}}
+
+/* Cotes · cartes mobile lisibles */
+.sports-odds-section{margin:14px 0}
+.sports-odds-heading{display:flex;align-items:flex-end;justify-content:space-between;margin:0 2px 12px}
+.sports-odds-heading span{font-size:9px;letter-spacing:.14em;color:#8f9cad;font-weight:850}
+.sports-odds-heading h2{font-size:19px;margin:4px 0 0;letter-spacing:-.4px}
+.sports-odds-heading>b{font-size:11px;color:#aab7c7;background:#171e28;border:1px solid rgba(255,255,255,.1);padding:5px 9px;border-radius:999px}
+.sports-odds-list{display:flex;flex-direction:column;gap:8px}
+.sports-odds-card{padding:14px;border:1px solid rgba(255,255,255,.09);border-radius:17px;background:linear-gradient(145deg,#151c26,#10151d)}
+.sports-odds-match{font-size:10px;color:#93a1b2;font-weight:800;letter-spacing:.05em;margin-bottom:10px}
+.sports-odds-main{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sports-odds-main>div:first-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sports-odds-main strong{font-size:13px}
+.sports-odds-main span{font-size:10px;color:#8f9cad}
+.sports-odds-price{font-size:22px;font-weight:900;color:#9bcaff;font-variant-numeric:tabular-nums}
+.sports-odds-foot{display:flex;justify-content:space-between;gap:8px;border-top:1px solid rgba(255,255,255,.07);padding-top:9px;margin-top:10px;font-size:9px;color:#8391a2}
 </style>
 </head>
 <body>
@@ -1220,7 +1236,15 @@ async function rOdds(m){
     }));
     const root=$("#oddsRows");
     if(!rows.length){root.innerHTML='<div class="dash-empty">Aucun marché joueur disponible pour le moment.</div>';return;}
-    const table=el("div","card");table.innerHTML='<h2>Marchés joueurs disponibles</h2><div class="tw"><table class="odds-table"><thead><tr><th>Match</th><th>Marché</th><th>Ligne</th><th>Bookmaker</th><th>Cote</th></tr></thead><tbody>'+rows.slice(0,120).map(x=>'<tr><td>'+esc((x.event.teams?.away?.names?.short||x.event.teams?.away?.names?.long||"")+" @ "+(x.event.teams?.home?.names?.short||x.event.teams?.home?.names?.long||""))+'</td><td>'+esc(x.market.marketName)+'</td><td>'+esc(x.line)+'</td><td>'+esc(x.book)+'</td><td><b>'+esc(x.price)+'</b></td></tr>').join("")+'</tbody></table></div>';
+    const table=el("section","sports-odds-section");
+    table.innerHTML='<div class="sports-odds-heading"><div><span>MARCHÉ NHL</span><h2>Paris joueurs disponibles</h2></div><b>'+rows.length+'</b></div><div class="sports-odds-list"></div>';
+    const list=table.querySelector(".sports-odds-list");
+    rows.slice(0,120).forEach(x=>{
+      const match=(x.event.teams?.away?.names?.short||x.event.teams?.away?.names?.long||"")+" @ "+(x.event.teams?.home?.names?.short||x.event.teams?.home?.names?.long||"");
+      const card=el("article","sports-odds-card");
+      card.innerHTML='<div class="sports-odds-match">'+esc(match)+'</div><div class="sports-odds-main"><div><strong>'+esc(x.market.marketName)+'</strong><span>Ligne '+esc(x.line)+'</span></div><div class="sports-odds-price">'+esc(x.price)+'</div></div><div class="sports-odds-foot"><span>'+esc(x.book)+'</span><span>'+(x.updated?'MAJ '+esc(x.updated):'Cote disponible')+'</span></div>';
+      list.appendChild(card);
+    });
     root.appendChild(table);
   }catch(e){$("#oddsStatus").textContent="Impossible de joindre le service de cotes pour le moment.";}
 }
