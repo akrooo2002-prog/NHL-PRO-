@@ -588,7 +588,7 @@ def run(raw):
         # Un outsider = hors du top 3, mais classé (rang 4-12), indice solide (>= 45)
         # et AU MOINS un signal chiffré : forme, adversaire qui lui réussit,
         # régression favorable, palier de carrière. Sans signal, pas d'outsider.
-        MK_FR = {"doubleButeur": "2+ buts", "tripleButeur": "3+ buts",
+        MK_FR = {"passeur": "passeur", "doubleButeur": "2+ buts", "tripleButeur": "3+ buts",
                  "doublePointeur": "2+ points", "triplePointeur": "3+ points"}
 
         def _outsiders(mkt=None):
@@ -599,7 +599,7 @@ def run(raw):
             min_conf, need_pal = (40, 1)
             if est_seuil:
                 min_conf, need_pal = (20 if mkt == "tripleButeur" else 28), 2
-            top3 = {p["id"] for m2 in ((mkt,) if mkt else ("buteur", "pointeur"))
+            top3 = {p["id"] for m2 in ((mkt,) if mkt else ("buteur", "pointeur", "passeur"))
                     for p in players if p[m2]["rank"] and p[m2]["rank"] <= 3}
             out = []
             for p in players:
@@ -668,6 +668,7 @@ def run(raw):
         retenus = _outsiders()
         outs_buteur = _outsiders("buteur")
         outs_pointeur = _outsiders("pointeur")
+        outs_passeur = _outsiders("passeur")
         outs_2b = _outsiders("doubleButeur")
         outs_3b = _outsiders("tripleButeur")
         outs_2p = _outsiders("doublePointeur")
@@ -755,6 +756,7 @@ def run(raw):
             "venue": g.get("venue"), "ctx": ctx, "players": players, "piege": piege,
             "compo": g.get("compo"), "outsiders": retenus,
             "outsidersButeur": outs_buteur, "outsidersPointeur": outs_pointeur,
+            "outsidersPasseur": outs_passeur,
             "outsidersDoubleButeur": outs_2b, "outsidersTripleButeur": outs_3b,
             "outsidersDoublePointeur": outs_2p, "outsidersTriplePointeur": outs_3p,
             "combos": combos,
