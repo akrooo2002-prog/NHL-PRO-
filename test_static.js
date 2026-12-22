@@ -70,6 +70,7 @@ class FakeEl {
   replaceChild(n, o) { const i = this.children.indexOf(o); if (i >= 0) this.children[i] = n; return o; }
   insertBefore(c, r) { const i = this.children.indexOf(r); i < 0 ? this.children.push(c) : this.children.splice(i, 0, c); return c; }
   querySelector() { return new FakeEl(); } querySelectorAll() { return []; }
+  addEventListener() {}
   setAttribute() {} click() {}
   text() { let t = this.innerHTML + this.textContent; this.children.forEach(c => t += c.text()); return t; }
   count(tag) { let n = this.tagName === tag ? 1 : 0;
@@ -136,7 +137,8 @@ class FakeEl {
   const sb = {
     console: { log() {}, warn() {}, error() {} },
     document: { body: new FakeEl("body"), createElement: t => new FakeEl(t),
-                querySelector(s) { return reg[s] = reg[s] || new FakeEl(); } },
+                querySelector(s) { return reg[s] = reg[s] || new FakeEl(); },
+                getElementById(id) { return reg["#"+id] = reg["#"+id] || new FakeEl(); } },
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
     location: { protocol: "https:", hostname: "nhl-pronos.netlify.app" },
     fetch(u, o) {
