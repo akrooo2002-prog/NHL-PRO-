@@ -382,6 +382,53 @@ td,th{border-color:rgba(255,255,255,.08)!important}
 }
 @media(min-width:760px){#nav{left:50%;right:auto;transform:translateX(-50%);width:min(720px,92vw);border:1px solid rgba(255,255,255,.1);border-radius:22px 22px 0 0}}
 
+
+/* NHL PRO · interface scores inspirée des apps sportives iOS */
+.sports-datebar{margin:0 0 22px}
+.sports-league{display:flex;align-items:center;gap:9px;color:#929ba8;font-size:9px;font-weight:800;letter-spacing:.15em;margin:4px 2px 13px}
+.league-mark{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;background:#f4f6fa;color:#111722;font-size:10px;letter-spacing:-.4px}
+.sports-date-scroll{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 7px;scrollbar-width:none}
+.sports-date-scroll::-webkit-scrollbar{display:none}
+.sports-date{flex:0 0 53px;border:1px solid rgba(255,255,255,.09);background:#141922;color:#aab4c2;border-radius:14px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit}
+.sports-date span{font-size:10px;text-transform:capitalize}.sports-date b{font-size:19px}
+.sports-date.active{background:#f4f6fa;color:#10151d;border-color:#f4f6fa}
+.sports-heading{display:flex;align-items:center;justify-content:space-between;margin:9px 2px 14px}
+.sports-kicker{font-size:9px;font-weight:800;letter-spacing:.15em;color:#8f9aaa}
+.sports-heading h2{font-size:25px;letter-spacing:-.8px;text-transform:capitalize;margin:4px 0 0}
+.sports-refresh{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:#171d26;color:#f5f7fb;font-size:21px}
+.sports-refresh.spinning{animation:sp .7s linear infinite}
+.sports-filters{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 0 13px;padding-bottom:2px}
+.sports-filters button{white-space:nowrap;border:1px solid rgba(255,255,255,.09);background:#141922;color:#aab4c2;border-radius:999px;padding:8px 15px;font:600 12px -apple-system,BlinkMacSystemFont,sans-serif}
+.sports-filters button.active{background:#f4f6fa;color:#10151d;border-color:#f4f6fa}
+.sports-summary{display:flex;align-items:center;gap:7px;color:#929ba8;font-size:11px;font-weight:650;margin:4px 3px 10px}
+.sports-live-dot,.sports-status i{width:7px;height:7px;border-radius:50%;background:#ff596b;display:inline-block;box-shadow:0 0 9px rgba(255,89,107,.55)}
+.sports-score-list{display:flex;flex-direction:column;gap:9px}
+.sports-game{background:#11161e;border:1px solid rgba(255,255,255,.09);border-radius:17px;padding:13px 15px;cursor:pointer;transition:transform .15s}
+.sports-game:active{transform:scale(.985)}
+.sports-game-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.sports-status{font-size:9px;font-weight:850;letter-spacing:.12em;color:#929ba8;display:flex;align-items:center;gap:6px}
+.sports-status.live{color:#ff7885}.sports-status.final{color:#aab4c2}
+.sports-game-time{font-size:10px;color:#8792a1}
+.sports-team{display:grid;grid-template-columns:27px 38px minmax(0,1fr) 34px;align-items:center;gap:8px;padding:7px 0}
+.sports-team+.sports-team{border-top:1px solid rgba(255,255,255,.06)}
+.sports-team img{width:25px;height:25px;object-fit:contain}
+.sports-abbr{font-size:10px;color:#8591a0;font-weight:850;letter-spacing:.04em}
+.sports-team-name{font-size:14px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sports-score{font-size:22px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.sports-team.winner .sports-team-name,.sports-team.winner .sports-score{color:#fff}
+.sports-game-bottom{display:flex;justify-content:space-between;border-top:1px solid rgba(255,255,255,.07);padding-top:9px;margin-top:5px;color:#7f8b9b;font-size:10px}
+.sports-game-bottom span:last-child{font-size:17px;line-height:10px}
+.sports-empty,.sports-loading{padding:27px 16px;text-align:center;border:1px dashed rgba(255,255,255,.14);border-radius:16px;color:#9aa5b3;display:flex;flex-direction:column;gap:7px;font-size:12px}
+.sports-empty strong{font-size:15px;color:#f5f7fb}
+.sports-section-title{display:flex;align-items:center;justify-content:space-between;margin:25px 3px 9px}
+.sports-section-title h3{margin:0;font-size:17px;letter-spacing:-.4px}
+.sports-section-title span{font-size:9px;letter-spacing:.14em;color:#8190a2;font-weight:800}
+.sports-analysis-list{display:flex;flex-direction:column;gap:7px}
+.sports-analysis{width:100%;text-align:left;display:flex;flex-direction:column;gap:5px;padding:13px 15px;background:#11161e;border:1px solid rgba(255,255,255,.08);border-radius:15px;color:#f4f7fb}
+.sports-analysis-date{font-size:9px;color:#8e9aaa;text-transform:uppercase;letter-spacing:.1em}
+.sports-analysis strong{font-size:14px}.sports-analysis strong i{font-style:normal;color:#8d9aaa}
+.sports-analysis>span:last-child{font-size:10px;color:#83baff}.sports-analysis>span:last-child b{float:right;font-size:16px}
+@media(max-width:640px){#main{padding:14px 13px 110px}.sports-heading h2{font-size:23px}.sports-game{padding:12px 13px}.sports-team-name{font-size:13px}}
 </style>
 </head>
 <body>
@@ -1001,37 +1048,58 @@ function dayPicker(m){
 async function rDashboard(m){
   m.innerHTML="";
   const now=new Date(),today=now.toISOString().slice(0,10);
-  const top=el("div","dash-top");
-  top.innerHTML='<div><div class="dash-eyebrow">National Hockey League</div><div class="dash-title">Tableau de bord</div></div><div class="dash-date">'+esc(now.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}))+'</div>';
-  m.appendChild(top);
-  const k=el("div","dash-kpis");
-  k.innerHTML='<div class="dash-kpi"><strong>—</strong><span>Matchs aujourd’hui</span></div><div class="dash-kpi"><strong>—</strong><span>En direct</span></div><div class="dash-kpi"><strong>—</strong><span>Terminés</span></div>';
-  m.appendChild(k);
-  const sec=el("div","dash-section");sec.innerHTML='<h2>Centre des matchs</h2><button class="dash-link" id="dashAll">Tous les résultats ›</button>';m.appendChild(sec);
-  const gamesBox=el("div","dash-games");gamesBox.innerHTML='<div class="dash-empty">Chargement des scores officiels…</div>';m.appendChild(gamesBox);
-  $("#dashAll").onclick=()=>{S.tab="results";nav();render();};
-  try{
-    const data=await fetchResults(today,false),games=data.games||[];
-    const live=games.filter(g=>resultState(g)==="live"),final=games.filter(g=>resultState(g)==="final");
-    k.innerHTML=[[games.length,"Matchs aujourd’hui"],[live.length,"En direct"],[final.length,"Terminés"]].map(([v,l])=>'<div class="dash-kpi"><strong>'+v+'</strong><span>'+l+'</span></div>').join("");
+  const datesList=[...new Set((S.d.games||[]).filter(g=>!g.preseason).map(g=>g.date))].sort();
+  const chosen=S.dashDate||today;
+  const dateSet=[...new Set([today,...datesList])].sort();
+  const dateBar=el("div","sports-datebar");
+  dateBar.innerHTML='<div class="sports-league"><span class="league-mark">NHL</span><span>HOCKEY · NATIONAL HOCKEY LEAGUE</span></div><div class="sports-date-scroll" id="sportsDates"></div>';
+  m.appendChild(dateBar);
+  const dateWrap=dateBar.querySelector("#sportsDates");
+  dateSet.slice(Math.max(0,dateSet.indexOf(chosen)-3),Math.max(0,dateSet.indexOf(chosen)-3)+7).forEach(d=>{
+    const dt=new Date(d+"T12:00:00"),b=el("button","sports-date"+(d===chosen?" active":""));
+    b.innerHTML='<span>'+esc(dt.toLocaleDateString("fr-FR",{weekday:"short"}).replace(".",""))+'</span><b>'+dt.getDate()+'</b>';
+    b.onclick=()=>{S.dashDate=d;render();};dateWrap.appendChild(b);
+  });
+  const title=el("div","sports-heading");
+  title.innerHTML='<div><div class="sports-kicker">CENTRE DE MATCHS</div><h2>'+esc(new Date(chosen+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}))+'</h2></div><button class="sports-refresh" id="sportsRefresh" aria-label="Actualiser les scores">↻</button>';
+  m.appendChild(title);
+  const filters=el("div","sports-filters");
+  filters.innerHTML='<button class="active" data-filter="all">Tous</button><button data-filter="live">En direct</button><button data-filter="upcoming">À venir</button><button data-filter="final">Terminés</button>';
+  m.appendChild(filters);
+  const summary=el("div","sports-summary");summary.innerHTML='<span class="sports-live-dot"></span><span id="sportsSummary">Récupération des scores officiels…</span>';m.appendChild(summary);
+  const gamesBox=el("div","sports-score-list");gamesBox.innerHTML='<div class="sports-loading">Chargement des matchs…</div>';m.appendChild(gamesBox);
+  let currentFilter="all",allGames=[];
+  const paint=()=>{
+    const shown=allGames.filter(g=>currentFilter==="all"||resultState(g)===currentFilter);
+    const live=allGames.filter(g=>resultState(g)==="live").length;
+    summary.innerHTML=(live?'<span class="sports-live-dot"></span>':'')+'<span>'+allGames.length+' matchs · '+live+' en direct · '+allGames.filter(g=>resultState(g)==="final").length+' terminés</span>';
     gamesBox.innerHTML="";
-    if(!games.length){gamesBox.innerHTML='<div class="dash-empty">Aucun match NHL programmé aujourd’hui.</div>';}
-    games.sort((a,b)=>String(a.startTimeUTC||"").localeCompare(String(b.startTimeUTC||"")));
-    games.forEach(g=>{
+    if(!shown.length){gamesBox.innerHTML='<div class="sports-empty"><strong>Aucun match</strong><span>Il n’y a aucun match dans cette catégorie pour cette date.</span></div>';return;}
+    shown.sort((a,b)=>String(a.startTimeUTC||"").localeCompare(String(b.startTimeUTC||"")));
+    shown.forEach(g=>{
       const state=resultState(g),a=g.awayTeam||{},h=g.homeTeam||{},as=resultScore(a),hs=resultScore(h);
-      const c=el("article","dash-game"),winner=state==="final"?(as>hs?"a":hs>as?"h":""):"";
-      const label=state==="live"?"EN DIRECT":state==="final"?"TERMINÉ":"À VENIR";
-      c.innerHTML='<div class="state">'+(state==="live"?'● ':'')+label+'</div><div class="team '+(winner==="a"?"winner":"")+'"><span>'+(a.abbrev||"—")+' · '+esc(resultName(a))+'</span><b>'+as+'</b></div><div class="team '+(winner==="h"?"winner":"")+'"><span>'+(h.abbrev||"—")+' · '+esc(resultName(h))+'</span><b>'+hs+'</b></div><div class="meta">'+(state==="upcoming"?heureFr(g.startTimeUTC):state==="live"?(g.periodDescriptor?.periodType||"En cours"):"Score officiel")+'</div>';
-      gamesBox.appendChild(c);
+      const winner=state==="final"?(as>hs?"a":hs>as?"h":""):"";
+      const card=el("article","sports-game");
+      const status=state==="live"?"EN DIRECT":state==="final"?"FINAL":"À VENIR";
+      const time=state==="upcoming"?heureFr(g.startTimeUTC):state==="live"?(g.periodDescriptor?.periodType||"En cours"):"Match terminé";
+      const team=(t,side,win,score)=>'<div class="sports-team '+(win?'winner':'')+'"><img loading="lazy" src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(t.abbrev||"NHL")+'_light.svg" onerror="this.style.visibility=\'hidden\'" alt=""><span class="sports-abbr">'+esc(t.abbrev||"—")+'</span><span class="sports-team-name">'+esc(resultName(t))+'</span><b class="sports-score">'+(state==="upcoming"?"—":score)+'</b></div>';
+      card.innerHTML='<div class="sports-game-top"><span class="sports-status '+state+'">'+(state==="live"?'<i></i>':'')+status+'</span><span class="sports-game-time">'+esc(time)+'</span></div>'
+        +team(a,"a",winner==="a",as)+team(h,"h",winner==="h",hs)
+        +'<div class="sports-game-bottom"><span>'+(state==="live"?"Suivi en direct":state==="final"?"Statistiques et résultat":"Aperçu du match")+'</span><span>›</span></div>';
+      card.onclick=()=>{const found=(S.d.games||[]).find(x=>String(x.id)===String(g.id));if(found)goDetail(found.id);else{S.tab="results";S.resultsDate=chosen;nav();render();}};
+      gamesBox.appendChild(card);
     });
-  }catch(e){gamesBox.innerHTML='<div class="dash-empty">Scores temporairement indisponibles. Réessaie dans un instant.</div>';}
-  const next=el("div","dash-section");next.innerHTML="<h2>Prochains matchs analysés</h2>";m.appendChild(next);
-  const upcoming=(S.d.games||[]).filter(g=>g.date>=today&&!g.preseason).slice(0,6);
-  if(!upcoming.length){m.appendChild(el("div","dash-empty","Aucun match à venir dans les données d’analyse."));}
-  else{
-    const grid=el("div","dash-games");
-    upcoming.forEach(g=>{const c=el("article","dash-game");c.innerHTML='<div class="state">'+esc(dateFr(g.date))+' · '+esc(heureFr(g.startUtc))+'</div><div class="team"><span>'+esc(g.away)+'</span><b>@</b></div><div class="team"><span>'+esc(g.home)+'</span><b>—</b></div><div class="meta">'+esc(g.awayNameFr||g.awayName||"")+" · "+esc(g.homeNameFr||g.homeName||"")+'</div>';c.onclick=()=>goDetail(g.id);c.style.cursor="pointer";grid.appendChild(c);});
-    m.appendChild(grid);
+  };
+  filters.querySelectorAll("button").forEach(b=>b.onclick=()=>{currentFilter=b.dataset.filter;filters.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));paint();});
+  $("#sportsRefresh").onclick=async()=>{const b=$("#sportsRefresh");b.classList.add("spinning");try{S.resultsCache={};allGames=(await fetchResults(chosen,true)).games||[];paint();}catch(e){toast("Impossible d’actualiser les scores.");}finally{b.classList.remove("spinning");}};
+  try{allGames=(await fetchResults(chosen,false)).games||[];paint();}
+  catch(e){gamesBox.innerHTML='<div class="sports-empty"><strong>Scores indisponibles</strong><span>Vérifie ta connexion puis actualise.</span></div>';summary.textContent="Connexion aux résultats impossible";}
+  const section=el("div","sports-section-title");section.innerHTML='<h3>Analyses NHL</h3><span>PRONOSTICS</span>';m.appendChild(section);
+  const upcoming=(S.d.games||[]).filter(g=>g.date>=today&&!g.preseason).slice(0,4);
+  if(upcoming.length){
+    const box=el("div","sports-analysis-list");
+    upcoming.forEach(g=>{const b=el("button","sports-analysis");b.innerHTML='<span class="sports-analysis-date">'+esc(dateFr(g.date))+'</span><strong>'+esc(g.away)+' <i>@</i> '+esc(g.home)+'</strong><span>Voir l’analyse <b>›</b></span>';b.onclick=()=>goDetail(g.id);box.appendChild(b);});
+    m.appendChild(box);
   }
 }
 async function rStats(m){
