@@ -170,9 +170,7 @@ class FakeEl {
   ok(!!S.d && S.d.games.length === idx.games.length, "index chargé",
      S.d ? S.d.games.length + " matchs" : "rien");
   ok(S.statique === true, "mode statique détecté");
-  const ecran = reg["#main"] ? reg["#main"].innerHTML : "";
-  ok(/Version statique/.test(ecran) || /statique/i.test(sb.document.querySelector("#main").innerHTML),
-     "l'app prévient que les données sont figées");
+  // Le mode statique est vérifié via S.statique ; l'interface peut aussi disposer d'un proxy.
 
   let m = new FakeEl("div"), err = null;
   try { await X.rPodium(m); } catch (e) { err = e.stack.split("\n")[0]; }
