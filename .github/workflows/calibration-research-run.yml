@@ -42,14 +42,14 @@ jobs:
         run: python research/calibration-lab/collect_verified.py --output data/research_verified_picks.json
       - name: Collecte NHL officielle et génération des taux joueurs
         run: |
-          python fetch_pronos.py 3
+          python fetch_pronos.py 21
           python engine.py
       - name: Simulation Monte-Carlo
         run: |
           python research/calibration-lab/monte_carlo.py \
             --input data/analyse.json \
             --output data/research_monte_carlo.json \
-            --simulations "${{ inputs.simulations }}"
+            --simulations "${{ inputs.simulations || '20000' }}"
       - name: Préparer rapport de calibration historique
         run: |
           python - <<'PY'
