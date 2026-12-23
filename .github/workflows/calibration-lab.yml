@@ -22,5 +22,6 @@ jobs:
           python-version: "3.12"
       - name: Vérifier la syntaxe et l'interface CLI
         run: |
-          python -m py_compile research/calibration-lab/calibration_metrics.py research/calibration-lab/monte_carlo.py research/calibration-lab/test_monte_carlo.py\n          python -m unittest research/calibration-lab/test_monte_carlo.py
+          python -m py_compile research/calibration-lab/calibration_metrics.py research/calibration-lab/monte_carlo.py research/calibration-lab/test_monte_carlo.py
+          python -m unittest research/calibration-lab/test_monte_carlo.py
           python research/calibration-lab/calibration_metrics.py --help
