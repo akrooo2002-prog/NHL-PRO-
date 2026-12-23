@@ -1,6 +1,13 @@
 name: Calibration Lab — collecte et simulation
 
 on:
+  push:
+    branches:
+      - research/calibration-lab
+    paths:
+      - "research/calibration-lab/collect_verified.py"
+      - "research/calibration-lab/monte_carlo.py"
+      - ".github/workflows/calibration-research-run.yml"
   workflow_dispatch:
     inputs:
       simulations:
