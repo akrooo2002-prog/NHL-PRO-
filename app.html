@@ -987,6 +987,15 @@ function effG(game){
     me.goalieF=nouveau;
     me.goalie={...(me.goalie||{}),playerId:gk.playerId,name:gk.name,sv:gk.sv,gaa:gk.gaa,confirmed:true};
     g.players.filter(p=>p.abbr===me.abbr).forEach(p=>{
+      if(p.modele){                       // modèle du labo : seul l'effet gardien change
+        const z=gk.svm?Math.log(clamp(1-gk.svm,0.05,0.16)/0.1):0;
+        for(const mk in p.modele.c){
+          if(!p[mk]) continue;
+          const q=clamp(p[mk].prob,0.000001,0.999999);
+          p[mk].prob=Math.round(1/(1+Math.exp(-(Math.log(q/(1-q))+p.modele.c[mk]*(z-p.modele.gk))))*10000)/10000;
+        }
+        p.goalieF=nouveau; p.oppGoalie=gk.name; return;
+      }
       const ng=p.lambdaSansGardien.g*nouveau;
       const na=(p.lambdaSansGardien.a-2*0.30*p.lambda.g)*nouveau+2*0.30*ng;
       p.buteur.lam=ng; p.passeur.lam=na; p.pointeur.lam=ng+na;
@@ -1579,6 +1588,15 @@ async function analyserInstant(g0,opts){
     if(!fiche) throw new Error("aucune analyse produite");
     const deja=(S.d.games||[]).find(x=>x.id===g0.id);
     if(deja&&deja.match) fiche.match=deja.match;
+    // la collecte en direct n'a pas les saisons passées : on garde les % du modèle complet
+    const avant=(S.complets[g0.id]&&S.complets[g0.id].players)||[];
+    const source=avant.length?avant:await apiFetch("data/jour-"+g0.date+".json",null,30000)
+      .then(r=>r.json()).then(j=>((j.games||[]).find(x=>x.id===g0.id)||{}).players||[]).catch(()=>[]);
+    fiche.players.forEach(p=>{
+      const q=source.find(x=>x.id===p.id);
+      if(q&&q.modele) ["buteur","passeur","pointeur","doubleButeur","tripleButeur","doublePointeur",
+        "triplePointeur","lambda","lambdaSansGardien","modele"].forEach(k=>{if(q[k]) p[k]=q[k];});
+    });
     fiche.instant={generatedUtc:raw.generatedUtc,dureeS:Math.round((Date.now()-t0)/100)/10,compo:compo};
     S.complets[g0.id]=fiche;
     goDetail(g0.id);
@@ -2797,7 +2815,7 @@ if(typeof document!=="undefined"){const b=document.getElementById("bBack");if(b&
       ["Cote juste","1 divisé par la probabilité. Une cote proposée plus basse n'est pas intéressante."],
       ["Base système","Plusieurs sélections de matchs différents, à jouer en système."],
       ["Bilan","Chaque proposition est figée au coup d'envoi puis notée après le match. Annulé : joueur absent ou match reporté."],
-      ["Fiabilité","Vainqueur : calibré sur les saisons passées, meilleur que le hasard sur 2026-27. Paris joueurs : ceux annoncés à 70 % ou plus ont réussi moins souvent que prévu."]
+      ["Fiabilité","Vainqueur et paris joueurs : modèles appris sur les saisons 2024-26 et vérifiés sur 2026-27. Une probabilité reste une probabilité : à 70 %, 3 paris sur 10 perdent."]
     ]],
     ["Hockey et gardiens",[
       ["ARR %","Pourcentage d'arrêts du gardien."],

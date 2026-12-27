@@ -296,6 +296,118 @@ def traits_joueur(cur, prec, dix, lam_eq, domicile, defenseur, sv, b2b, adv_b2b)
             1.0 if b2b else 0.0, 1.0 if adv_b2b else 0.0]
 
 
+# ---------- labo 2 (27/12/2026) : modèle joueurs, vainqueur enrichi, combinés ----------
+# Appris sur 94 456 performances et 2 624 matchs de 2024-26, jugé sur 2026-27.
+MODELE_JOUEUR = {
+    "buteur": [-1.33669, 0.34712, 0.28859, 0.81293, -0.04267, 0.10679, 0.38884, 0.18121, 0.05553, -0.63094, 0.02143, 0.26771, 0.7909, -0.06415, 0.01498],
+    "passeur": [-0.26639, 0.23607, 0.83583, 0.32787, 0.02814, -0.06059, 0.2857, 0.09626, 0.05796, -0.01262, -0.10382, 0.33597, 0.87324, -0.07186, 0.05757],
+    "pointeur": [0.26947, 0.35233, 0.69464, 0.58217, 0.00234, 0.00224, 0.3664, 0.17046, 0.06405, -0.43305, -0.16905, 0.3376, 0.99067, -0.08067, 0.04401],
+    "doubleButeur": [-3.2465, 0.66265, 0.45375, 1.02882, -0.25736, 0.32444, 0.67159, 0.02679, 0.11025, 0.23718, 0.69926, 0.16158, 0.6875, -0.18034, 0.13496],
+    "doublePointeur": [-1.18018, 0.45516, 1.03227, 0.6551, -0.01349, 0.04647, 0.39965, 0.17569, 0.08456, -0.08985, 0.01446, 0.39361, 0.88261, -0.08511, 0.06364],
+    "tripleButeur": [-5.70733, 0.84154, 0.48363, 1.2678, -0.58374, 0.86418, 1.17128, 0.0016, 0.06139, -0.41053, 0.53481, 0.42985, 0.1675, -0.27715, 0.26327],
+    "triplePointeur": [-2.74337, 0.5731, 1.37689, 0.77631, -0.22639, 0.06864, 0.36885, 0.00135, 0.19295, 0.1167, 0.19927, 0.57925, 0.94773, -0.16549, 0.1041]}
+FAMILLE = {"ml": [0.06018, 0.36331, 0.2949, 0.71503, 0.36007, -0.20594],
+           "wmx": [-0.26921, 0.36747, 0.67862, 0.53121, 0.14574, -0.16499]}
+COMBO_CORR = {(2, 1): (0.9526, 0.1093), (3, 1): (1.1378, 0.3222),
+              (2, 2): (0.8367, 0.264), (3, 2): (0.9932, 0.6681)}
+
+
+def _sigmoide(z):
+    return 1 / (1 + math.exp(-max(-30.0, min(30.0, z))))
+
+
+def _logit(p):
+    p = max(1e-6, min(1 - 1e-6, p))
+    return math.log(p / (1 - p))
+
+
+def sv_gardiens(raw, saison):
+    """% d'arrêts lissé (saison en cours + précédente) par gardien."""
+    cumul = {}
+    for s, lignes in (raw.get("goalies") or {}).items():
+        if int(s) not in (saison, saison - 10001):
+            continue
+        for r in lignes:
+            x = cumul.setdefault(r.get("playerId"), [0, 0])
+            x[0] += r.get("saves") or 0
+            x[1] += r.get("shotsAgainst") or 0
+    return {k: (a + 900) / (t + 1000) for k, (a, t) in cumul.items() if t}
+
+
+def appliquer_modele(rec, cur, prec, dix, lam_eq, domicile, sv, b2b, adv_b2b, ctx):
+    """Remplace les probabilités du joueur par celles du modèle appris au labo."""
+    x = traits_joueur(cur, prec, dix, lam_eq, domicile, rec.get("pos") == "D", sv, b2b, adv_b2b)
+    mult = (rec.get("news") or {}).get("mult", 1.0)
+    p = {mk: _sigmoide(sum(a * b for a, b in zip(w, x))) * mult for mk, w in MODELE_JOUEUR.items()}
+    # cohérence : « 2+ » ne peut pas dépasser « 1+ », ni les buts dépasser les points
+    p["pointeur"] = max(p["pointeur"], p["buteur"], p["passeur"])
+    p["doubleButeur"] = min(p["doubleButeur"], p["buteur"])
+    p["tripleButeur"] = min(p["tripleButeur"], p["doubleButeur"])
+    p["doublePointeur"] = max(min(p["doublePointeur"], p["pointeur"]), p["doubleButeur"])
+    p["triplePointeur"] = max(min(p["triplePointeur"], p["doublePointeur"]), p["tripleButeur"])
+    lam = {mk: -math.log(1 - min(.99, p[mk])) for mk in ("buteur", "passeur", "pointeur")}
+    for mk in ("buteur", "passeur", "pointeur"):
+        prob = round(p[mk], 4)
+        rec[mk].update(prob=prob, score=js_round(100 * prob, 1), lam=round(lam[mk], 3))
+    gk = ctx.get("goalieF") or 1.0
+    rec["lambda"] = {"g": round(lam["buteur"], 3), "a": round(lam["passeur"], 3),
+                     "pts": round(lam["pointeur"], 3)}
+    rec["lambdaSansGardien"] = {"g": round(lam["buteur"] / gk, 3), "a": round(lam["passeur"] / gk, 3)}
+    for mk, (k, base) in SEUILS_MK.items():
+        d = rec[mk]
+        prob = round(p[mk], 4)
+        score = js_round(100 * prob, 1)
+        rel = palier_bareme_rel(score, mk)
+        pal = min(rel, palier_abs(score))
+        unite = "but" if base == "g" else "point"
+        fin = (" Réalisé" + d["why"].split(" Réalisé", 1)[1]) if " Réalisé" in d["why"] else ""
+        d.update(prob=prob, score=score, palierRel=rel, palier=pal, etoiles=etoiles(pal),
+                 why=f"{k}+ {unite}s dans le match : {pc(prob, 1)}." + fin)
+    rec["modele"] = {"gk": round(x[12], 5), "c": {mk: w[12] for mk, w in MODELE_JOUEUR.items()}}
+
+
+def famille_match(match, raw, home, away, date, saison, sv_dom, sv_ext, b2b_dom, b2b_ext):
+    """Vainqueur : ajoute la force (Elo), la part des tirs, les gardiens et le repos."""
+    elo, courant = {}, None
+    for g in sorted(raw.get("resultats") or [], key=lambda g: (g["date"], g["id"])):
+        if g["date"] >= date:
+            continue
+        if g["season"] != courant:
+            courant = g["season"]
+            elo = {k: 1500 + (v - 1500) * .65 for k, v in elo.items()}
+        h, a = elo.get(g["home"], 1500), elo.get(g["away"], 1500)
+        attendu = 1 / (1 + 10 ** (-(h + 40 - a) / 400))
+        saut = 8 * math.log(abs(g["hs"] - g["as"]) + 1) * ((g["hs"] > g["as"]) - attendu)
+        elo[g["home"]], elo[g["away"]] = h + saut, a - saut
+    if courant != saison:
+        elo = {k: 1500 + (v - 1500) * .65 for k, v in elo.items()}
+
+    lignes = {FR2ABBR.get(r.get("franchiseName")): r
+              for s, v in (raw.get("teamStats") or {}).items() if int(s) == saison for r in v}
+
+    def part_tirs(t):
+        r = lignes.get(t) or {}
+        n = r.get("gamesPlayed") or 0
+        pour, contre = (r.get("shotsForPerGame") or 0) * n, (r.get("shotsAgainstPerGame") or 0) * n
+        if not pour or not contre:
+            return .5
+        return (pour + 300) / (pour + contre + 600)
+
+    commun = [(elo.get(home, 1500) + 40 - elo.get(away, 1500)) / 400,
+              (part_tirs(home) - part_tirs(away)) * 10,
+              ((sv_dom or .9) - (sv_ext or .9)) * 20, int(b2b_dom) - int(b2b_ext)]
+
+    def note(nom, p, sens):
+        x = [1, _logit(p)] + [sens * v for v in commun]
+        return round(_sigmoide(sum(a * b for a, b in zip(FAMILLE[nom], x))), 4)
+
+    dom = note("ml", match["ml"]["home"], 1)
+    match["ml"] = {"home": dom, "away": round(1 - dom, 4)}
+    match["wmx"] = {"home": note("wmx", match["wmx"]["home"], 1),
+                    "away": note("wmx", match["wmx"]["away"], -1)}
+    return match
+
+
 # Marchés « seuils » : 2+ buts / 3+ buts / 2+ points / 3+ points dans le match.
 # Barème d'étoiles propre : ces événements sont rares, le barème général des
 # marchés simples donnerait ★ à tout le monde.
@@ -635,6 +747,7 @@ def run(raw):
 
     # tous les gardiens de chaque effectif, avec leurs stats de la saison de référence
     goalie_list = {}
+    sv_lisse = sv_gardiens(raw, int(cur_season))
     for abbr, ros in raw["rosters"].items():
         lst = []
         for gg in ros.get("goalies", []):
@@ -645,6 +758,7 @@ def run(raw):
                         f"{(gg.get('lastName') or {}).get('default', '')}".strip(),
                 "sv": st.get("savePct"), "gaa": st.get("goalsAgainstAverage"),
                 "gp": st.get("gamesPlayed", 0),
+                "svm": sv_lisse.get(gg["id"]),
             })
         lst.sort(key=lambda x: -(x["gp"] or 0))
         goalie_list[abbr] = lst
@@ -729,6 +843,17 @@ def run(raw):
                     "estimated": True, "annonce": True}
                 ctx[opp]["goalieF"] = clamp((1 - gg["sv"]) / (1 - sv_avg), 0.5, 1.8)
 
+        saison = int(g.get("season") or cur_season)
+        calibre = buts_attendus_labo(raw.get("resultats") or [], g["home"], g["away"], g["date"],
+                                     saison, ctx["home"]["b2b"], ctx["away"]["b2b"])
+        arrets = sv_gardiens(raw, saison)
+        sv_face = {s: arrets.get((ctx[s]["goalie"] or {}).get("playerId")) for s in ("away", "home")}
+        totaux = {int(s): v for s, v in sk_by_season.items()}
+
+        def volumes(s, pid):
+            r = totaux.get(s, {}).get(pid) or {}
+            return tuple(r.get(k) or 0 for k in ("gamesPlayed", "goals", "assists", "shots"))
+
         players = []
         for side in ("away", "home"):
             ab = ctx[side]["abbr"]
@@ -737,6 +862,15 @@ def run(raw):
                 for p in ros.get(grp, []):
                     rec = player_record(p, ctx[side], sk_by_season, logs.get(str(p["id"]), []),
                                         active, ref, career, lg_sh_pct, bios, rookies, preseason)
+                    if rec and calibre and not preseason and not rec.get("recrue"):
+                        cur, prec = volumes(saison, p["id"]), volumes(saison - 10001, p["id"])
+                        dix = (logs.get(str(p["id"]), [])[:10] if int(ref) == saison else [])
+                        dix = (len(dix),) + tuple(sum(x.get(k) or 0 for x in dix)
+                                                  for k in ("goals", "assists", "shots"))
+                        adv = "home" if side == "away" else "away"
+                        if cur[0] or prec[0]:
+                            appliquer_modele(rec, cur, prec, dix, calibre[side], side == "home",
+                                             sv_face[side], ctx[side]["b2b"], ctx[adv]["b2b"], ctx[side])
                     if rec:
                         if str(p["id"]) in absents_ov and "absent" not in rec["flags"]:
                             rec["flags"].append("absent")
@@ -841,6 +975,8 @@ def run(raw):
                 # facteur empirique « outsider » s'applique en plus du marché.
                 g_out = max(0.6, min(1.3, calib("outsider" + mk[0].upper() + mk[1:])
                                      / max(calib(mk), 1e-9)))
+                if p.get("modele"):
+                    g_out = 1.0
                 prob_o = round((p[mk]["prob"] or 0.0) * g_out, 4)
                 conf_o = js_round(conf * g_out ** 0.55, 1)
                 pal_o = (palier_bareme(prob_o * 100, mk) if mk in SEUILS_MK
@@ -897,9 +1033,13 @@ def run(raw):
                 # λ minoré + décote queue : les soirées sans but existent.
                 lam = sum(p["buteur"]["lam"] or 0.0 for p in sel) * 0.85
                 prob = poisson_geq(lam, k) * 0.75
-            prob = round(recal(prob * calib({"doubleChance": "duo",
-                                             "tripleChance": "trio"}.get(mk_key, mk_key)),
-                          {"doubleChance": "duo", "tripleChance": "trio"}.get(mk_key, mk_key)), 4)
+            if all(p.get("modele") for p in sel):
+                a, b = COMBO_CORR[(n, k)]
+                prob = round(_sigmoide(a * _logit(prob) + b), 4)
+            else:
+                prob = round(recal(prob * calib({"doubleChance": "duo",
+                                                 "tripleChance": "trio"}.get(mk_key, mk_key)),
+                              {"doubleChance": "duo", "tripleChance": "trio"}.get(mk_key, mk_key)), 4)
             pc100 = prob * 100.0
             pal = palier_bareme(pc100, mk_key)
             conf = js_round(0.6 * sum(p["buteur"]["confidence"] or 0 for p in sel) / n
@@ -947,9 +1087,6 @@ def run(raw):
                 piege = g[fav] + " favori mais " + " · ".join(risques)
 
         # ---------- vainqueur et total de buts ----------
-        calibre = buts_attendus_labo(raw.get("resultats") or [], g["home"], g["away"],
-                                     g["date"], int(g.get("season") or cur_season),
-                                     ctx["home"]["b2b"], ctx["away"]["b2b"])
         lam_eq = {}
         for side, autre in (("home", "away"), ("away", "home")):
             if calibre:
@@ -971,7 +1108,10 @@ def run(raw):
             lam_eq[side] = max(1.2, min(5.5, lam))
         match = modele_match(lam_eq["home"], lam_eq["away"])
         if calibre:
-            match = corriger_match(match)
+            # le gardien d'une équipe est celui que les joueurs adverses affrontent
+            match = famille_match(corriger_match(match), raw, g["home"], g["away"], g["date"],
+                                  saison, sv_face["away"], sv_face["home"],
+                                  ctx["home"]["b2b"], ctx["away"]["b2b"])
 
         games_out.append({
             "match": match,

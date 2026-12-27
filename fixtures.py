@@ -56,11 +56,19 @@ for d in range(3):
         games.append({"id": 2026020000 + d * 100 + i, "date": jour, "season": 20262027, "gameType": 2,
                       "startUtc": iso(now + d * 86400 + 3 * 3600 + i * 600), "away": ordre[i],
                       "home": ordre[i + 1], "venue": "Aréna de test"})
+import random as _r
+_h = _r.Random(11)
+resultats = [{"id": s * 10000 + n, "date": f"{s // 10000}-{10 + n % 3:02d}-{1 + n % 27:02d}", "season": s,
+              "home": h, "away": a, "hs": _h.randint(0, 6), "as": _h.randint(0, 6)}
+             for s in (20242025, 20252026, 20262027)
+             for n, (h, a) in enumerate((_h.sample(list(rosters), 2) for _ in range(300)))
+             if s != 20262027 or 10 + n % 3 < 12]
+
 confirme = {str(games[0]["id"]): {"goalies": {"home": rosters[games[0]["home"]]["goalies"][0]["id"]}, "absents": []}}
 os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
 json.dump({"generatedUtc": iso(now), "refSeason": saisons[0], "currentSeason": saisons[1], "games": games,
            "teams": equipes, "teamIndex": {t: {"abbr": t, "nameFr": t, "nameEn": NOMS[t]} for t in equipes},
-           "rosters": rosters, "skaters": skaters, "goalies": goalies, "teamStats": teams, "gameLogs": logs,
+           "resultats": resultats, "rosters": rosters, "skaters": skaters, "goalies": goalies, "teamStats": teams, "gameLogs": logs,
            "recentStarters": starters, "bios": {}, "rookies": {}, "overrides": confirme},
           open(os.path.join(ROOT, "data", "pronos.json"), "w"))
 print(len(games), "matchs fictifs")

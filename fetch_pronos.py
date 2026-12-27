@@ -126,7 +126,7 @@ def resultats_saisons():
         return saison, (get(f"{WEB}/club-schedule-season/{equipe}/{saison}") or {}).get("games", [])
 
     with ThreadPoolExecutor(6) as ex:
-        demandes = [(t, s) for s in (cur - 10001, cur) for t in equipes]
+        demandes = [(t, s) for s in (cur - 20002, cur - 10001, cur) for t in equipes]
         for saison, liste in ex.map(calendrier, demandes):
             for g in liste:
                 if g.get("gameType") != 2 or g.get("gameState") not in ("OFF", "FINAL"):
@@ -233,6 +233,8 @@ def _club_stats_for_season(season):
                 "franchiseName": (index.get(abbr) or {}).get("nameEn") or abbr,
                 "gamesPlayed": team_gp,
                 "goalsForPerGame": team_goals / team_gp if team_gp else 0,
+                "shotsForPerGame": (sum(_num(x, "shots") for x in sk_rows) / team_gp
+                                    if team_gp else 0),
                 "goalsAgainstPerGame": team_ga / team_gp if team_gp else 0,
                 "shotsAgainstPerGame": team_sa / team_gp if team_gp else 0,
                 # club-stats ne publie pas les taux spéciaux d'équipe.

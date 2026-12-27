@@ -31,3 +31,20 @@ m = engine.corriger_match(engine.modele_match(3.2, 2.7))
 assert abs(m["ml"]["home"] + m["ml"]["away"] - 1) < 1e-6
 assert m["total"]["plus65"] < m["total"]["plus55"] and m["total"]["barres"] in (1, 2, 3, 4)
 print("test_match : tout est OK")
+
+# modèle joueurs : appliqué, cohérent entre marchés, et combinés calibrés
+import json
+import subprocess
+racine = os.path.dirname(os.path.abspath(__file__))
+if os.path.exists(os.path.join(racine, "data", "analyse.json")):
+    with open(os.path.join(racine, "data", "analyse.json"), encoding="utf-8") as fh:
+        a = json.load(fh)
+    joueurs = [p for g in a["games"] if not g.get("preseason") for p in g["players"]]
+    appris = [p for p in joueurs if p.get("modele")]
+    if len(appris) <= .8 * len(joueurs):   # signalé sans bloquer la publication
+        print(f"ATTENTION : modèle joueurs appliqué à {len(appris)} fiches sur {len(joueurs)}")
+    for p in appris:
+        v = {k: p[k]["prob"] for k in engine.MODELE_JOUEUR}
+        assert v["tripleButeur"] <= v["doubleButeur"] <= v["buteur"] <= v["pointeur"], v
+        assert v["triplePointeur"] <= v["doublePointeur"] <= v["pointeur"], v
+    print(f"modèle joueurs : {len(appris)} fiches contrôlées, tout est OK")
