@@ -1,0 +1,36 @@
+name: Labo de calibration (recherche, ne publie rien)
+
+on:
+  push:
+    branches: [research/labo]
+    paths: ["research/calibration-lab/**", ".github/workflows/labo.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  labo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests du labo
+        run: cd research/calibration-lab && python -m unittest test_labo
+      - name: Historique des paris
+        run: |
+          mkdir -p data
+          git fetch --depth=1 origin historique
+          git show FETCH_HEAD:historique.json > data/historique.json
+      - name: Simulations
+        run: |
+          python research/calibration-lab/labo.py --essais 4000
+          cat data/labo/rapport.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: labo
+          path: data/labo
+          retention-days: 60
