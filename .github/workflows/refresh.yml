@@ -129,6 +129,8 @@ jobs:
 
       - name: Publication du site et des fonctions sur Netlify
         if: github.ref == 'refs/heads/main'
+        # miroir de secours : un refus Netlify ne doit jamais bloquer Cloudflare
+        continue-on-error: true
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
