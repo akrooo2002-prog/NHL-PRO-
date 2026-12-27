@@ -69,7 +69,7 @@ def lignes_joueurs(jeux, feats):
                     [len(dix)] + [sum(v[i] for v in dix) for i in range(3)],
                     lh if cote == "h" else la, cote == "h", d, sv["a" if cote == "h" else "h"],
                     f[moi]["b2b"], f[lui]["b2b"])
-                lignes.append({"gid": g["id"], "pid": pid, "s": s, "date": g["date"], "x": x,
+                lignes.append({"gid": g["id"], "cote": cote, "pid": pid, "s": s, "date": g["date"], "x": x,
                                "g": but, "a": passe, "p": but + passe})
         for pid, (_, _, but, passe, tirs) in g["joueurs"].items():
             for i, v in enumerate((1, but, passe, tirs)):
@@ -208,6 +208,47 @@ def labo_joueurs(lignes, histo, rapport, params):
                        f"{100 * sum(y for _, y in v) / len(v):.1f} % | {len(v)} |")
 
 
+def labo_combos(lignes, rapport, params):
+    """Duos et trios : la formule du site avec le nouveau modèle buteur, puis sa correction."""
+    w = params["joueurs"]["buteur"]
+    matchs = defaultdict(list)
+    for l in lignes:
+        matchs[l["gid"]].append((proba(w, l["x"]), l))
+    jeux = {"double": (2, 1), "triple": (3, 1), "duo15": (2, 2), "trio15": (3, 2)}
+    donnees = {mk: {"app": [], "epr": []} for mk in jeux}
+    for liste in matchs.values():
+        liste.sort(key=lambda t: -t[0])
+        for cote in ("h", "a", None):
+            sel = [t for t in liste if cote is None or t[1]["cote"] == cote]
+            for mk, (n, k) in jeux.items():
+                top = sel[:n]
+                if len(top) < n:
+                    continue
+                if k == 1:
+                    aucun = 1.0
+                    for p, _ in top:
+                        aucun *= 1 - p
+                    q = (1 - aucun) * (0.95 if n == 2 else 0.88)
+                else:
+                    lam = sum(-math.log(1 - p) for p, _ in top) * 0.85
+                    q = engine.poisson_geq(lam, k) * 0.75
+                y = int(sum(l["g"] for _, l in top) >= k)
+                quand = "epr" if top[0][1]["s"] == labo.EPREUVE else "app"
+                donnees[mk][quand].append((q, y))
+    rapport.append("\n## Duos et trios (2026-27)\n\n| Marché | Formule seule : annoncé | Corrigée : "
+                   "annoncé | Réel | Perte seule | Perte corrigée |\n|---|---|---|---|---|---|")
+    params["combos"] = {}
+    for mk, v in donnees.items():
+        a, b = labo.fit_platt(v["app"], ridge=1e-4)
+        e = v["epr"]
+        cor = [(labo.appliquer_platt(q, a, b), y) for q, y in e]
+        rapport.append(
+            f"| {mk} | {100 * sum(q for q, _ in e) / len(e):.1f} % | {100 * sum(q for q, _ in cor) / len(e):.1f} % | "
+            f"{100 * sum(y for _, y in e) / len(e):.1f} % | {sum(labo.perte(q, y) for q, y in e) / len(e):.4f} | "
+            f"{sum(labo.perte(q, y) for q, y in cor) / len(e):.4f} |")
+        params["combos"][mk] = [round(a, 4), round(b, 4)]
+
+
 def labo_familles(jeux, feats, rapport, params):
     """Le réglage actuel peut-il être battu en ajoutant Elo, tirs et gardiens ?"""
     elo = defaultdict(lambda: 1500.0)
@@ -281,7 +322,9 @@ def main():
     jeux = labo.collecter()
     feats = labo.caracteristiques(jeux)
     rapport, params = ["# Labo 2"], {}
-    labo_joueurs(lignes_joueurs(jeux, feats), histo, rapport, params)
+    lignes = lignes_joueurs(jeux, feats)
+    labo_joueurs(lignes, histo, rapport, params)
+    labo_combos(lignes, rapport, params)
     labo_familles(jeux, feats, rapport, params)
     texte = "\n".join(rapport) + "\n"
     print(texte)
