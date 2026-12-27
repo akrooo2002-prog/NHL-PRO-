@@ -46,8 +46,8 @@ def get(url, essais=6):
     return None
 
 
-def lire_match(g):
-    pbp = get(f"{API}/gamecenter/{g['id']}/play-by-play")
+def lire_match(g, pbp=None):
+    pbp = pbp or get(f"{API}/gamecenter/{g['id']}/play-by-play")
     if not pbp or not pbp.get("plays"):
         return None
     dom = pbp["homeTeam"]["id"]

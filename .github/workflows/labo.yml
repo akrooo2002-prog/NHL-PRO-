@@ -26,7 +26,7 @@ jobs:
           git show FETCH_HEAD:historique.json > data/historique.json
       - name: Simulations
         run: |
-          python research/calibration-lab/labo.py --essais 4000
+          python research/calibration-lab/labo2.py
           cat data/labo/rapport.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

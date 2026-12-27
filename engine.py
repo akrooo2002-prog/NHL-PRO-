@@ -273,6 +273,29 @@ def corriger_match(m):
     return m
 
 
+def traits_joueur(cur, prec, dix, lam_eq, domicile, defenseur, sv, b2b, adv_b2b):
+    """Variables d'avant-match d'un patineur — LA MÊME fonction au labo et sur le site.
+    cur / prec : (matchs, buts, passes, tirs) saison en cours / précédente ;
+    dix : idem sur les 10 derniers matchs de la saison en cours ;
+    lam_eq : buts attendus de son équipe ; sv : % d'arrêts du gardien adverse."""
+    ligue = (0.15, 0.26, 1.55)                     # buts, passes, tirs par match
+    r, f = [], []
+    for i in range(3):
+        base = (prec[i + 1] + 20 * ligue[i]) / (prec[0] + 20)
+        r.append((cur[i + 1] + 15 * base) / (cur[0] + 15))
+        f.append((dix[i + 1] + 8 * r[i]) / (dix[0] + 8))
+    g = math.log(r[0] + .02)
+    return [1.0, g, math.log(r[1] + .02), math.log(r[2] + .2),
+            math.log(f[0] + .02) - g,
+            math.log(f[0] + f[1] + .05) - math.log(r[0] + r[1] + .05),
+            math.log(f[2] + .2) - math.log(r[2] + .2),
+            math.log(lam_eq / 3.05), 1.0 if domicile else 0.0,
+            1.0 if defenseur else 0.0, g if defenseur else 0.0,
+            min(cur[0] + prec[0], 100) / 100,
+            math.log(max(.05, min(.16, 1 - sv)) / .1) if sv else 0.0,
+            1.0 if b2b else 0.0, 1.0 if adv_b2b else 0.0]
+
+
 # Marchés « seuils » : 2+ buts / 3+ buts / 2+ points / 3+ points dans le match.
 # Barème d'étoiles propre : ces événements sont rares, le barème général des
 # marchés simples donnerait ★ à tout le monde.
