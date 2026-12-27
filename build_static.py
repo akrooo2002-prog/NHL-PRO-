@@ -144,6 +144,10 @@ def main(argv):
     if os.path.exists(nft):
         shutil.copy2(nft, os.path.join(out, "netlify.toml"))
 
+    # mémoire des paris : bilan et combinés (voir paris.py)
+    import paris
+    paris.publier(d, os.path.join(out, "data"))
+
     brut = os.path.getsize(os.path.join(out, "data", "index.json"))
     nj = len([f for f in os.listdir(os.path.join(out, "data")) if f.startswith("jour-")])
     fiches = [f for f in os.listdir(os.path.join(out, "data")) if f.startswith("match-")]

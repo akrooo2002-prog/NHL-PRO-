@@ -95,6 +95,24 @@ def fetch_games(days):
     return games
 
 
+def matchs_veille():
+    """Matchs d'hier : sans eux, un back-to-back du jour passe inaperçu."""
+    hier = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 86400))
+    sched = get(f"{WEB}/schedule/{hier}") or {}
+    return [{"date": hier, "away": g["awayTeam"]["abbrev"], "home": g["homeTeam"]["abbrev"]}
+            for w in sched.get("gameWeek", []) if w.get("date") == hier
+            for g in w.get("games", [])]
+
+
+def forme_equipes():
+    """Buts marqués / encaissés sur les 10 derniers matchs de chaque équipe."""
+    d = get(f"{WEB}/standings/now") or {}
+    return {(t.get("teamAbbrev") or {}).get("default"): {
+                "l10GP": t.get("l10GamesPlayed"), "l10GF": t.get("l10GoalsFor"),
+                "l10GA": t.get("l10GoalsAgainst")}
+            for t in d.get("standings") or []}
+
+
 def fetch_game_par_id(date_iso, gid):
     """La fiche calendrier d'UN match à une date donnée (analyse instantanée)."""
     sched = get(f"{WEB}/schedule/{date_iso}")
@@ -557,7 +575,7 @@ def dailyfaceoff_overrides(payload):
                 .get("data") or [])
     except Exception as e:
         print(f"     Daily Faceoff indisponible (estimations conservées) : {e}")
-        return {}
+        return {}, {}
     nom2abbr = {}
     for ab, t in (payload.get("teamIndex") or {}).items():
         if t.get("nameEn"):
@@ -583,7 +601,7 @@ def dailyfaceoff_overrides(payload):
                 return gg["id"]
         return None
 
-    out, n_ok, n_rate = {}, 0, 0
+    out, probables, n_ok, n_rate = {}, {}, 0, 0
     for r in rows:
         jour = par_date.get(r.get("date"))
         if not jour:
@@ -601,14 +619,19 @@ def dailyfaceoff_overrides(payload):
             if pid is None:
                 n_rate += 1
                 continue
-            ent = out.setdefault(str(g["id"]), {"goalies": {}, "absents": []})
-            ent["goalies"][cote] = pid
-            n_ok += 1
-    msg = f"     Daily Faceoff : {n_ok} gardien(s) partant(s) injecté(s)"
+            # seul le statut « Confirmed » vaut confirmation ; « Likely »,
+            # « Unconfirmed » ou vide restent une annonce à vérifier
+            if _norme(r.get(cle_st)) == "confirmed":
+                ent = out.setdefault(str(g["id"]), {"goalies": {}, "absents": []})
+                ent["goalies"][cote] = pid
+                n_ok += 1
+            else:
+                probables.setdefault(str(g["id"]), {})[cote] = pid
+    msg = f"     Daily Faceoff : {n_ok} gardien(s) confirmé(s), {sum(map(len, probables.values()))} probable(s)"
     if n_rate:
         msg += f", {n_rate} non retrouvé(s) dans les effectifs"
     print(msg)
-    return out
+    return out, probables
 
 
 def main(argv=None):
@@ -620,8 +643,11 @@ def main(argv=None):
     games = fetch_games(days)
     print(f"     {len(games)} matchs sur {days} jours")
     payload = collecte(games)
+    print("     matchs de la veille et forme des équipes…")
+    payload["recentGames"] = matchs_veille()
+    payload["standings"] = forme_equipes()
     print("     gardiens confirmés (Daily Faceoff)…")
-    payload["overrides"] = dailyfaceoff_overrides(payload)
+    payload["overrides"], payload["probables"] = dailyfaceoff_overrides(payload)
     print("     blessés (ESPN)…")
     payload["newsBlesses"] = espn_blesses(payload)
     worker_verifs()

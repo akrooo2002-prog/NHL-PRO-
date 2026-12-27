@@ -1,0 +1,6 @@
+data/
+dist/
+fonctions/
+logs/
+__pycache__/
+.refresh.lock

@@ -116,6 +116,90 @@ def poisson_geq(lam, k):
     return max(0.0, 1.0 - s)
 
 
+# ---------- modèle de MATCH : vainqueur, garantie Winamax, total de buts ----------
+def _pois(lam, n):
+    return math.exp(-lam) * lam ** n / math.factorial(n)
+
+
+def _forme_equipe(raw, abbr, ref, cur, champ, defaut):
+    """Moyenne par match : saison en cours régressée vers la saison de référence
+    (poids de 20 matchs), puis 20 % de forme sur les 10 derniers si connue."""
+    def ligne(saison):
+        for r in raw.get("teamStats", {}).get(saison, []):
+            if FR2ABBR.get(r.get("franchiseName")) == abbr:
+                return r
+        return {}
+    base = ligne(ref).get(champ) or defaut
+    now = ligne(cur)
+    gp = now.get("gamesPlayed") or 0
+    val = base if cur == ref else ((now.get(champ) or base) * gp + base * 20) / (gp + 20)
+    l10 = (raw.get("standings") or {}).get(abbr) or {}
+    cle = "l10GF" if champ == "goalsForPerGame" else "l10GA"
+    if l10.get("l10GP"):
+        val = 0.8 * val + 0.2 * l10.get(cle, 0) / l10["l10GP"]
+    return val
+
+
+def modele_match(lam_h, lam_a):
+    """Probabilités d'un match à partir des buts attendus (60 min, Poisson).
+    · reg : résultat du temps réglementaire (domicile / nul / extérieur)
+    · ml  : vainqueur, prolongation et tirs au but compris
+    · wmx : « Résultat » avec la garantie 3 buts d'écart : gagné si l'équipe mène
+            de 3 buts à n'importe quel moment OU gagne en 60 minutes."""
+    NMAX = 14
+    ph = [_pois(lam_h, i) for i in range(NMAX)]
+    pa = [_pois(lam_a, i) for i in range(NMAX)]
+    reg_h = reg_n = reg_a = over55 = over65 = 0.0
+    for i in range(NMAX):
+        for j in range(NMAX):
+            p = ph[i] * pa[j]
+            if i > j:
+                reg_h += p
+            elif i < j:
+                reg_a += p
+            else:
+                reg_n += p
+            total = i + j + (1 if i == j else 0)      # la prolongation ajoute 1 but
+            if total >= 6:
+                over55 += p
+            if total >= 7:
+                over65 += p
+    tot = reg_h + reg_n + reg_a
+    reg_h, reg_n, reg_a, over55, over65 = (x / tot for x in (reg_h, reg_n, reg_a, over55, over65))
+    part_h = 0.25 + 0.5 * lam_h / (lam_h + lam_a)     # prolongation : proche du 50/50
+
+    # ordre des buts : marche aléatoire, pour savoir si une équipe a mené de 3
+    lam = lam_h + lam_a
+    q = lam_h / lam
+    wmx_h = wmx_a = 0.0
+    etats = {(0, False, False): 1.0}                  # (écart, dom a mené de 3, ext a mené de 3)
+    for n in range(2 * NMAX):
+        pn = _pois(lam, n)
+        for (d, h3, a3), p in etats.items():
+            if h3 or d > 0:
+                wmx_h += pn * p
+            if a3 or d < 0:
+                wmx_a += pn * p
+        suivant = {}
+        for (d, h3, a3), p in etats.items():
+            for pas, pp in ((1, q), (-1, 1 - q)):
+                nd = d + pas
+                k = (nd, h3 or nd >= 3, a3 or nd <= -3)
+                suivant[k] = suivant.get(k, 0.0) + p * pp
+        etats = suivant
+
+    barres = 1 if over55 < 0.45 else 2 if over55 < 0.55 else 3 if over55 < 0.65 else 4
+    r = lambda x: round(min(0.999, x), 4)
+    return {
+        "lamHome": round(lam_h, 2), "lamAway": round(lam_a, 2),
+        "reg": {"home": r(reg_h), "draw": r(reg_n), "away": r(reg_a)},
+        "ml": {"home": r(reg_h + reg_n * part_h), "away": r(reg_a + reg_n * (1 - part_h))},
+        "wmx": {"home": r(wmx_h), "away": r(wmx_a)},
+        "total": {"attendu": round(lam + reg_n, 2), "plus55": r(over55), "plus65": r(over65),
+                  "barres": barres},
+    }
+
+
 # Marchés « seuils » : 2+ buts / 3+ buts / 2+ points / 3+ points dans le match.
 # Barème d'étoiles propre : ces événements sont rares, le barème général des
 # marchés simples donnerait ★ à tout le monde.
@@ -471,7 +555,7 @@ def run(raw):
 
     # ---------- back-to-back : qui joue la veille ----------
     play_dates = {}
-    for g in raw["games"]:
+    for g in raw["games"] + (raw.get("recentGames") or []):
         for a in (g["away"], g["home"]):
             play_dates.setdefault(a, set()).add(g["date"])
 
@@ -529,6 +613,24 @@ def run(raw):
                     "gaa": gg.get("gaa"), "gp": gg.get("gp"), "starts": None,
                     "ofLast": None, "lastGame": None, "lastSv": None,
                     "estimated": False}
+                ctx[opp]["goalieF"] = clamp((1 - gg["sv"]) / (1 - sv_avg), 0.5, 1.8)
+
+        # gardien annoncé mais pas encore officiel : meilleure estimation que les
+        # 4 derniers matchs, sans être présenté comme confirmé
+        probables = ((raw.get("probables") or {}).get(str(g["id"])) or {})
+        for side in ("away", "home"):
+            pid = probables.get(side)
+            if not pid or ov_goalies.get(side):
+                continue
+            gg = next((x for x in goalie_list.get(ctx[side]["abbr"], [])
+                       if x["playerId"] == pid and x.get("sv")), None)
+            if gg:
+                opp = "home" if side == "away" else "away"
+                ctx[opp]["goalie"] = {
+                    "name": gg["name"], "playerId": gg["playerId"], "sv": gg["sv"],
+                    "gaa": gg.get("gaa"), "gp": gg.get("gp"), "starts": None,
+                    "ofLast": None, "lastGame": None, "lastSv": None,
+                    "estimated": True, "annonce": True}
                 ctx[opp]["goalieF"] = clamp((1 - gg["sv"]) / (1 - sv_avg), 0.5, 1.8)
 
         players = []
@@ -748,7 +850,27 @@ def run(raw):
             if risques:
                 piege = g[fav] + " favori mais " + " · ".join(risques)
 
+        # ---------- vainqueur et total de buts ----------
+        lam_eq = {}
+        for side, autre in (("home", "away"), ("away", "home")):
+            att = _forme_equipe(raw, g[side], ref, cur_season, "goalsForPerGame", ga_avg)
+            dfs = _forme_equipe(raw, g[autre], ref, cur_season, "goalsAgainstPerGame", ga_avg)
+            lam = att * dfs / ga_avg
+            # gardien adverse : effet amorti (la défense en contient déjà une partie)
+            lam *= clamp(ctx[side]["goalieF"] ** 0.5, 0.85, 1.18)
+            lam *= 1.04 if side == "home" else 0.96
+            if ctx[side]["b2b"]:
+                lam *= 0.94
+            if ctx[autre]["b2b"]:
+                lam *= 1.03
+            cadres = sorted((p for p in players if p["abbr"] == g[side]),
+                            key=lambda p: -(p["perGame"]["pts"] or 0))[:6]
+            lam *= 1 - 0.03 * sum(1 for p in cadres if "absent" in p["flags"])
+            lam_eq[side] = max(1.2, min(5.5, lam))
+        match = modele_match(lam_eq["home"], lam_eq["away"])
+
         games_out.append({
+            "match": match,
             "id": g["id"], "date": g["date"], "startUtc": g["startUtc"],
             "gameType": g["gameType"], "preseason": preseason,
             "away": g["away"], "home": g["home"],

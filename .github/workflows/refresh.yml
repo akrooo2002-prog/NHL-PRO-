@@ -15,7 +15,6 @@ on:
   push:
     branches:
       - main
-      - refonte/apple-sports-pages
   pull_request:
     branches:
       - main
@@ -29,7 +28,7 @@ on:
   #   - cron: "10 19 * * *"    # 19 h 10 UTC
 
 permissions:
-  contents: read
+  contents: write               # branche « historique » : mémoire des paris
 
 concurrency:
   group: rafraichissement
@@ -66,9 +65,32 @@ jobs:
           print(f"{n} matchs, {a} analyses, dont {r} recrues, généré le {d['generatedUtc']}")
           PY
 
+      - name: Mémoire des paris (résultats et nouvelles propositions)
+        run: |
+          set -e
+          # si la mémoire existe, elle DOIT être relue : sinon on arrête tout
+          # plutôt que de l'écraser avec un historique vide
+          parent=""
+          if git ls-remote --exit-code --heads origin historique >/dev/null; then
+            git fetch --depth=1 origin historique
+            git show FETCH_HEAD:historique.json > data/historique.json
+            parent=$(git rev-parse FETCH_HEAD)
+          fi
+          python3 paris.py maj
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            export GIT_INDEX_FILE=/tmp/histo.index
+            git config user.name "nhl-pro-bot"
+            git config user.email "actions@users.noreply.github.com"
+            git read-tree --empty
+            git update-index --add --cacheinfo "100644,$(git hash-object -w data/historique.json),historique.json"
+            commit=$(git commit-tree "$(git write-tree)" ${parent:+-p $parent} -m "Historique des paris")
+            git push origin "$commit:refs/heads/historique"
+          fi
+
       - name: Tests
         run: |
           python3 server.py --selftest --skip-refresh
+          python3 test_paris.py
           python3 audit_calibration.py --selftest
           python3 audit_calibration.py --min-train 100 --min-test 30
           sed -n '/^<script>$/,/^<\/script>$/p' app.html | sed '1d;$d' > /tmp/app-inline.js
@@ -126,9 +148,12 @@ jobs:
           /refresh /.netlify/functions/refresh 200
           /healthz /.netlify/functions/healthz 200
           EOF
+          # les fonctions portent des clés : elles sont déployées depuis un dossier
+          # à part, jamais publiées comme fichiers du site
+          rm -rf fonctions && mv dist/netlify/functions fonctions && rm -rf dist/netlify dist/netlify.toml
           npx -y netlify-cli@latest deploy --prod \
             --auth="$NETLIFY_AUTH_TOKEN" --site="$NETLIFY_SITE_ID" \
-            --dir=dist --functions=dist/netlify/functions
+            --dir=dist --functions=fonctions
 
       # Déploiement miroir Cloudflare Pages ; Netlify reste actif comme secours.
       - name: Publication Cloudflare Pages
@@ -142,6 +167,7 @@ jobs:
             echo "::notice::Cloudflare Pages non configuré : secrets manquants. Netlify reste la production active."
             exit 0
           fi
+          rm -rf dist/netlify dist/netlify.toml
           cat > dist/_redirects <<'EOF'
           /telegram https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/telegram 200
           /collecter https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/collecter 200
@@ -152,6 +178,10 @@ jobs:
           # Crée le projet Pages au premier déploiement ; s'il existe déjà, poursuit.
           npx -y wrangler@latest pages project create nhl-pro-site --production-branch=main || echo "Projet Pages déjà créé ou création à vérifier."
           npx -y wrangler@latest pages deploy dist --project-name=nhl-pro-site --branch=${GITHUB_REF_NAME}
+          # l'adresse utilisée au quotidien suit aussi chaque actualisation de main
+          if [ "${GITHUB_REF_NAME}" = "main" ]; then
+            npx -y wrangler@latest pages deploy dist --project-name=nhl-pro-site --branch=refonte/apple-sports-pages
+          fi
 
       - name: Résumé
         if: always()

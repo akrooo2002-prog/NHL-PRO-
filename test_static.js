@@ -164,23 +164,15 @@ class FakeEl {
   vm.createContext(sb);
   vm.runInContext(js + "\nglobalThis.__x={S:S,effG:effG,podiumJour:podiumJour,rPodium:rPodium,"
     + "rMatchs:rMatchs,rDetail:rDetail,rLive:rLive,rMethode:rMethode,jeuComplet:jeuComplet,"
-    + "dates:dates,palier:palier,jourDe:jourDe,rTickets:rTickets,ticketLoad:ticketLoad,ticketSaveAll:ticketSaveAll,ticketParseLines:ticketParseLines};", sb, { filename: "app-statique.js" });
+    + "dates:dates,palier:palier,jourDe:jourDe,rCombines:rCombines,rBilan:rBilan};", sb, { filename: "app-statique.js" });
   await wait(4000);
   const X = sb.__x, S = X.S;
   ok(!!S.d && S.d.games.length === idx.games.length, "index chargé",
      S.d ? S.d.games.length + " matchs" : "rien");
   ok(S.statique === true, "mode statique détecté");
-  let tm = new FakeEl("div"), te = null;
-  try { await X.rTickets(tm); } catch (e) { te = e.message; }
-  ok(!te && tm.text().includes("Ajouter un combiné") && tm.text().includes("Historique des tickets"),
-     "onglet Mes tickets", te || tm.text().slice(0,100));
-  const demoTicket = [{id:"TEST",stake:5,totalOdds:3,selections:[{selection:"Joueur test pointeur",status:"pending"}]}];
-  const parsed = X.ticketParseLines("Player One pointeur @1,55"+String.fromCharCode(10)+"Player Two buteur @2.10");
-  ok(parsed.length === 2 && parsed[0].odds === 1.55 && parsed[1].odds === 2.1, "lecture des sélections collées");
-  const saved = X.ticketSaveAll(demoTicket);
-  ok(saved && X.ticketLoad().length === 1 && X.ticketLoad()[0].id === "TEST",
-     "sauvegarde locale des tickets");
-  X.ticketSaveAll([]);
+  ok(!/rTickets|rOdds/.test(js), "onglets Cotes et Mes tickets retirés");
+  for (const f of ["data/bilan.json", "data/combines.json"])
+    ok(fs.existsSync(path.join(DIST, f)), "fichier " + f);
 
   // Le mode statique est vérifié via S.statique ; l'interface peut aussi disposer d'un proxy.
 

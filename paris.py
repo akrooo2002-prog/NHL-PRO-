@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""Mémoire des paris proposés par le site, leurs résultats, et les combinés.
+
+  python3 paris.py maj      enregistre les propositions des matchs à venir,
+                            règle les matchs terminés -> data/historique.json
+Appelé aussi par build_static.py pour écrire data/bilan.json et data/combines.json.
+
+Règle d'or : une proposition n'est modifiable que jusqu'au coup d'envoi.
+Après, elle est figée : le bilan ne peut pas être réécrit avec le résultat connu.
+"""
+import json
+import os
+import sys
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(ROOT, "data")
+HISTO = os.path.join(DATA, "historique.json")
+NHL = "https://api-web.nhle.com/v1"
+
+SEUILS = {"buteur": ("g", 1), "passeur": ("a", 1), "pointeur": ("p", 1),
+          "doubleButeur": ("g", 2), "tripleButeur": ("g", 3),
+          "doublePointeur": ("p", 2), "triplePointeur": ("p", 3),
+          "outsiderButeur": ("g", 1), "outsiderPointeur": ("p", 1), "outsiderPasseur": ("a", 1)}
+EQUIPE = {"double": 1, "triple": 1, "duo15": 2, "trio15": 2}
+
+
+def lire(chemin, defaut):
+    try:
+        with open(chemin, encoding="utf-8") as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        return defaut
+
+
+def ecrire(chemin, obj):
+    with open(chemin, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, separators=(",", ":"), ensure_ascii=False)
+
+
+def quand(iso):
+    return datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+
+
+# ---------------------------------------------------------------- propositions
+def propositions(g):
+    """Tout ce que le site propose sur un match."""
+    base = {"gid": g["id"], "date": g["date"], "debut": g["startUtc"],
+            "match": g["away"] + " @ " + g["home"]}
+    out = []
+
+    def ajoute(mk, cle, nom, prob, **plus):
+        out.append(dict(base, k=f"{g['id']}:{mk}:{cle}", mk=mk, nom=nom,
+                        prob=round(prob or 0, 4), **plus))
+
+    for mk in ("buteur", "passeur", "pointeur", "doubleButeur", "tripleButeur",
+               "doublePointeur", "triplePointeur"):
+        n = 3 if mk in ("buteur", "passeur", "pointeur") else 1
+        rows = [p for p in g["players"] if p.get(mk) and p[mk].get("rank")
+                and "absent" not in p["flags"]]
+        for p in sorted(rows, key=lambda p: p[mk]["rank"])[:n]:
+            ajoute(mk, p["id"], p["name"], p[mk]["prob"], pid=p["id"], eq=p["abbr"],
+                   palier=p[mk].get("palier"))
+    for mk, champ in (("outsiderButeur", "outsidersButeur"),
+                      ("outsiderPointeur", "outsidersPointeur"),
+                      ("outsiderPasseur", "outsidersPasseur")):
+        for o in g.get(champ) or []:
+            ajoute(mk, o["id"], o["name"], o["prob"], pid=o["id"], eq=o["abbr"],
+                   palier=o.get("palier"))
+    for cote in ("away", "home"):
+        for mk in EQUIPE:
+            c = ((g.get("combos") or {}).get(cote) or {}).get(mk)
+            if c:
+                sep = " + " if EQUIPE[mk] == 2 else " ou "
+                ajoute(mk, g[cote], sep.join(m["name"] for m in c["members"]), c["prob"],
+                       pids=[m["id"] for m in c["members"]], eq=g[cote], palier=c.get("palier"))
+    m = g.get("match")
+    if m:
+        for mk, lab in (("ml", "fin de match"), ("wmx", "garantie Winamax 3 buts")):
+            cote = "home" if m[mk]["home"] >= m[mk]["away"] else "away"
+            ajoute(mk, "v", f"{g[cote]} vainqueur ({lab})", m[mk][cote], cote=cote, eq=g[cote])
+        plus = m["total"]["plus55"] >= 0.5
+        ajoute("total", "v", ("Plus" if plus else "Moins") + " de 5,5 buts",
+               m["total"]["plus55"] if plus else 1 - m["total"]["plus55"], plus=plus)
+    return out
+
+
+# ------------------------------------------------------------------- combinés
+def _meilleures(g):
+    """Les jambes candidates d'un match pour un combiné (marchés jouables)."""
+    props = propositions(g)
+    vus, out = set(), []
+    for p in sorted(props, key=lambda p: -p["prob"]):
+        if p["mk"] in ("buteur", "passeur", "pointeur", "ml", "wmx", "total", "double"):
+            if p["mk"] not in vus:
+                vus.add(p["mk"])
+                out.append(p)
+    return out
+
+
+def combines(analyse, maintenant=None):
+    """Combinés proposés par soirée. Une seule jambe par match, pour éviter les
+    sélections liées entre elles."""
+    maintenant = maintenant or datetime.now(timezone.utc)
+    jours = {}
+    for g in analyse["games"]:
+        if quand(g["startUtc"]) > maintenant and not g.get("preseason") and g.get("match"):
+            jours.setdefault(g["date"], []).append(g)
+    out = []
+    for date, jeux in sorted(jours.items())[:7]:
+        cand = [p for g in jeux for p in _meilleures(g)]
+
+        def choisir(filtre, n, mini=2):
+            pris, matchs = [], set()
+            for p in sorted(filter(filtre, cand), key=lambda p: -p["prob"]):
+                if p["gid"] not in matchs:
+                    matchs.add(p["gid"])
+                    pris.append(p)
+                if len(pris) == n:
+                    break
+            return pris if len(pris) >= mini else []
+
+        buts = {g["id"]: g["match"]["total"]["barres"] for g in jeux}
+        for code, titre, note, legs in (
+            ("sur", "Le plus sûr", "Les 3 sélections les plus probables, sur 3 matchs différents.",
+             choisir(lambda p: True, 3)),
+            ("vainqueurs", "Vainqueurs", "Résultat avec garantie Winamax 3 buts d'écart.",
+             choisir(lambda p: p["mk"] == "wmx", 3)),
+            ("buts", "Soirée à buts", "Buteurs pris dans les matchs à 3 ou 4 barres.",
+             choisir(lambda p: p["mk"] == "buteur" and buts[p["gid"]] >= 3, 3)),
+            ("systeme", "Base système", "Jusqu'à 6 matchs, une sélection chacun : à jouer en système.",
+             choisir(lambda p: p["mk"] in ("pointeur", "wmx", "buteur", "double"), 6, 4)),
+        ):
+            if not legs:
+                continue
+            # dist[k] = probabilité d'avoir exactement k jambes gagnantes
+            dist = [1.0]
+            for leg in legs:
+                dist = [(dist[k] if k < len(dist) else 0) * (1 - leg["prob"])
+                        + (dist[k - 1] * leg["prob"] if k else 0) for k in range(len(dist) + 1)]
+            out.append({"k": f"{date}:{code}", "date": date, "code": code, "titre": titre,
+                        "note": note, "legs": legs, "prob": round(dist[-1], 4),
+                        "auMoins": [round(sum(dist[k:]), 4) for k in range(len(dist))]})
+    return out
+
+
+# ------------------------------------------------------------- enregistrement
+def enregistrer(histo, analyse, maintenant):
+    picks = histo.setdefault("picks", {})
+    tickets = histo.setdefault("tickets", {})
+    a_venir = [g for g in analyse["games"]
+               if quand(g["startUtc"]) > maintenant and not g.get("preseason")
+               # on ne garde que les 36 h à venir : au-delà, les données bougeront
+               and quand(g["startUtc"]) < maintenant + timedelta(hours=36)]
+    ouverts = {g["id"] for g in a_venir}
+    for k in [k for k, p in picks.items() if p["gid"] in ouverts and quand(p["debut"]) > maintenant]:
+        del picks[k]
+    for g in a_venir:
+        for p in propositions(g):
+            picks[p["k"]] = p
+    dates = {g["date"] for g in a_venir}
+    for t in combines(analyse, maintenant):
+        vieux = tickets.get(t["k"])
+        # un combiné est figé dès que son premier match a commencé
+        if t["date"] in dates and not (vieux and min(quand(x["debut"]) for x in vieux["legs"]) <= maintenant):
+            tickets[t["k"]] = t
+
+
+def reprendre_archive(histo, verifs):
+    """Les résultats déjà vérifiés par l'ancien bot alimentent le bilan."""
+    picks = histo.setdefault("picks", {})
+    connus = {p["date"] for p in picks.values() if not p.get("archive")}
+    equiv = {"duo": "double", "trio": "triple"}
+    for v in verifs or []:
+        mk = equiv.get(v.get("mk"), v.get("mk"))
+        if v.get("jour") in connus or mk not in {*SEUILS, *EQUIPE} or "hit" not in v:
+            continue
+        cle = v.get("id") or v.get("name")
+        k = f"{v.get('gid')}:{mk}:{cle}"
+        picks.setdefault(k, {"k": k, "gid": v.get("gid"), "date": v["jour"], "mk": mk,
+                             "nom": v.get("name"), "prob": v.get("prob") or 0, "match": "",
+                             "palier": v.get("pal"), "res": "g" if v["hit"] else "p",
+                             "archive": True})
+
+
+# ------------------------------------------------------------------ règlement
+def chercher(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (NHL-Pronos)"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        return json.loads(r.read().decode())
+
+
+def feuille(gid, get=chercher):
+    """Résultat d'un match terminé, ou None s'il n'est pas fini."""
+    box = get(f"{NHL}/gamecenter/{gid}/boxscore")
+    if box.get("gameScheduleState") in ("PPD", "CNCL"):
+        return {"annule": True}
+    if box.get("gameState") not in ("OFF", "FINAL"):
+        return None
+    joueurs = {}
+    for cote in ("awayTeam", "homeTeam"):
+        for ligne in ("forwards", "defense"):
+            for j in (box.get("playerByGameStats", {}).get(cote, {}) or {}).get(ligne, []):
+                joueurs[j["playerId"]] = {"g": j.get("goals", 0), "a": j.get("assists", 0),
+                                          "p": j.get("points", 0)}
+    score = {c: box[c + "Team"]["score"] for c in ("away", "home")}
+    prolong = (box.get("gameOutcome") or {}).get("lastPeriodType", "REG") != "REG"
+    mene = {"away": 0, "home": 0}
+    for e in get(f"{NHL}/gamecenter/{gid}/play-by-play").get("plays", []):
+        if e.get("typeDescKey") == "goal" and (e.get("periodDescriptor") or {}).get("periodType") != "SO":
+            d = e["details"]
+            mene["home"] = max(mene["home"], d["homeScore"] - d["awayScore"])
+            mene["away"] = max(mene["away"], d["awayScore"] - d["homeScore"])
+    return {"joueurs": joueurs, "score": score, "prolong": prolong, "mene": mene}
+
+
+def verdict(p, f):
+    """'g' gagné, 'p' perdu, 'a' annulé (match reporté ou joueur absent)."""
+    if f.get("annule"):
+        return "a"
+    mk, s = p["mk"], f["score"]
+    if mk in ("ml", "wmx"):
+        moi, lui = p["cote"], "home" if p["cote"] == "away" else "away"
+        gagne = s[moi] > s[lui]
+        if mk == "wmx":                       # 60 minutes ou 3 buts d'avance
+            gagne = (gagne and not f["prolong"]) or f["mene"][moi] >= 3
+        return "g" if gagne else "p"
+    if mk == "total":
+        return "g" if (s["away"] + s["home"] >= 6) == p["plus"] else "p"
+    if mk in EQUIPE:
+        la = [f["joueurs"][i] for i in p.get("pids", []) if i in f["joueurs"]]
+        if not la:
+            return "a"
+        return "g" if sum(j["g"] for j in la) >= EQUIPE[mk] else "p"
+    j = f["joueurs"].get(p.get("pid"))
+    if j is None:
+        return "a"
+    champ, seuil = SEUILS[mk]
+    return "g" if j[champ] >= seuil else "p"
+
+
+def regler(histo, maintenant, get=chercher):
+    feuilles = {}
+
+    def de(gid):
+        if gid not in feuilles:
+            try:
+                feuilles[gid] = feuille(gid, get)
+            except Exception as exc:            # on retentera au prochain passage
+                print(f"  !! match {gid} non réglé : {exc}")
+                feuilles[gid] = None
+        return feuilles[gid]
+
+    def mur(p):
+        return not p.get("res") and quand(p["debut"]) < maintenant - timedelta(hours=2)
+
+    for p in histo.get("picks", {}).values():
+        if mur(p) and de(p["gid"]):
+            p["res"] = verdict(p, de(p["gid"]))
+    for t in histo.get("tickets", {}).values():
+        if t.get("res"):
+            continue
+        for leg in t["legs"]:
+            if mur(leg) and de(leg["gid"]):
+                leg["res"] = verdict(leg, de(leg["gid"]))
+        res = [leg.get("res") for leg in t["legs"]]
+        if all(res):
+            joues = [r for r in res if r != "a"]
+            t["res"] = "a" if not joues else "g" if all(r == "g" for r in joues) else "p"
+
+
+# ---------------------------------------------------------------------- bilan
+def compte(rows):
+    regles = [p for p in rows if p.get("res") in ("g", "p")]
+    n = len(regles)
+    return {"n": n, "g": sum(p["res"] == "g" for p in regles),
+            "annonce": round(sum(p["prob"] for p in regles) / n, 4) if n else 0,
+            "attente": sum(not p.get("res") for p in rows),
+            "annules": sum(p.get("res") == "a" for p in rows)}
+
+
+def bilan(histo):
+    picks = list(histo.get("picks", {}).values())
+    tickets = list(histo.get("tickets", {}).values())
+
+    def par(cle):
+        groupes = {}
+        for p in picks:
+            groupes.setdefault(cle(p), []).append(p)
+        return {str(k): compte(v) for k, v in groupes.items() if k is not None}
+
+    def tranche(p):
+        return ("70 % et plus" if p["prob"] >= .7 else "50 à 69 %" if p["prob"] >= .5
+                else "30 à 49 %" if p["prob"] >= .3 else "moins de 30 %")
+
+    return {"total": compte(picks), "marches": par(lambda p: p["mk"]), "tranches": par(tranche),
+            "paliers": par(lambda p: p.get("palier")), "combines": compte(tickets),
+            "jours": par(lambda p: p["date"])}
+
+
+def maj():
+    analyse = lire(os.path.join(DATA, "analyse.json"), None)
+    if not analyse:
+        print("data/analyse.json absent : lance d'abord engine.py")
+        return 1
+    histo = lire(HISTO, {})          # JSON illisible -> erreur : on n'écrase rien
+    maintenant = datetime.now(timezone.utc)
+    reprendre_archive(histo, lire(os.path.join(DATA, "verifs.json"), []))
+    regler(histo, maintenant)
+    enregistrer(histo, analyse, maintenant)
+    ecrire(HISTO, histo)
+    t = compte(list(histo["picks"].values()))
+    print(f"historique : {len(histo['picks'])} paris, {t['n']} réglés ({t['g']} gagnés), "
+          f"{t['attente']} en attente, {len(histo['tickets'])} combinés")
+    return 0
+
+
+def publier(analyse, out):
+    """Fichiers lus par le site : bilan global, détail par jour, combinés."""
+    histo = lire(HISTO, {})
+    b = bilan(histo)
+    ecrire(os.path.join(out, "bilan.json"), b)
+    for date in b["jours"]:
+        ecrire(os.path.join(out, f"bilan-{date}.json"), {
+            "picks": [p for p in histo.get("picks", {}).values() if p["date"] == date],
+            "tickets": [t for t in histo.get("tickets", {}).values() if t["date"] == date]})
+    ecrire(os.path.join(out, "combines.json"), {"combines": combines(analyse)})
+
+
+if __name__ == "__main__":
+    sys.exit(maj() if sys.argv[1:] == ["maj"] else print(__doc__))
