@@ -680,6 +680,47 @@ input,select,textarea{font-size:16px!important}
 .match .grid>div{min-width:0}.match .pick{min-width:0}.match .pick .b{flex:1;min-width:0}.match .pick .t{flex-wrap:wrap;min-width:0}.match .pick .kv{overflow-wrap:anywhere}
 .match .grid.g3{grid-template-columns:minmax(0,1fr)}
 @media(min-width:760px){.match .grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* ================= verre liquide ================= */
+:root{--glass:rgba(255,255,255,.055);--glass-2:rgba(255,255,255,.085);--edge:rgba(255,255,255,.11);--shine:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(255,255,255,.03);--ease:cubic-bezier(.2,.8,.2,1)}
+html{background:#05070c!important}body{background:transparent!important;isolation:auto}#main{background:transparent!important}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+  background:radial-gradient(40% 30% at 18% 14%,rgba(56,132,255,.38),transparent 70%),radial-gradient(36% 28% at 88% 34%,rgba(132,92,255,.26),transparent 70%),radial-gradient(46% 32% at 34% 86%,rgba(0,196,170,.2),transparent 70%)}
+#hdr{background:rgba(8,11,18,.45)!important;border-bottom:1px solid rgba(255,255,255,.07)!important;backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%)}
+#main .card,#main .match,#main .sports-game,#main .sports-analysis,#main .bet-card,#main .sports-picks-overview,#main .sports-market-nav{
+  background:linear-gradient(155deg,var(--glass-2),var(--glass) 45%,rgba(255,255,255,.03))!important;border:1px solid var(--edge)!important;border-radius:24px!important;box-shadow:var(--shine),0 14px 36px rgba(0,0,0,.32)!important}
+#main .card .card,#main .match .card{box-shadow:var(--shine)!important}
+#main .leg,#main .custom-pick-row,#main .kpis div,#main .sports-quick-pick,#main .ml-v{background:var(--glass)!important;border-color:var(--edge)!important;box-shadow:var(--shine)}
+#main .leg{border-radius:16px}
+#main .ml-v{border-radius:99px;padding:5px 11px}
+#main .ml-v.fav{background:rgba(77,163,255,.22)!important;border-color:rgba(130,190,255,.55)!important;color:#d6eaff}
+#main select,#main input[type=text]{background:var(--glass-2)!important;border:1px solid var(--edge)!important;border-radius:14px!important;min-height:44px}
+#main select option{background:#121722}
+#main .btn{min-height:40px;border-radius:99px;background:var(--glass-2);border:1px solid var(--edge);box-shadow:var(--shine)}
+#main .btn.pri,.sortie .btn.pri{background:linear-gradient(135deg,#6cb8ff,#3a7bf0);color:#04121f;border-color:transparent}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin:12px 0 4px;border-radius:99px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.07)}
+.seg button{appearance:none;border:0;background:transparent;color:var(--mut);font:inherit;font-size:12.5px;font-weight:700;min-height:36px;border-radius:99px;cursor:pointer;transition:background .25s var(--ease),color .25s}
+.seg button.on{background:var(--glass-2);color:#fff;box-shadow:var(--shine),0 4px 12px rgba(0,0,0,.35)}
+.seg-list .pick{border-radius:14px;cursor:pointer}
+/* barre flottante */
+#nav{left:10px!important;right:10px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;width:auto!important;transform:none!important;min-height:0!important;padding:6px!important;border-radius:32px!important;border:1px solid var(--edge)!important;
+  background:rgba(20,25,36,.55)!important;backdrop-filter:blur(30px) saturate(190%)!important;-webkit-backdrop-filter:blur(30px) saturate(190%)!important;box-shadow:var(--shine),0 16px 40px rgba(0,0,0,.5)!important}
+#nav button{border-radius:26px!important;transition:background .3s var(--ease),transform .15s var(--ease),color .3s}
+#nav button.on{background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.08))!important;color:#fff!important;box-shadow:var(--shine)}
+@media(min-width:760px){#nav{left:50%!important;right:auto!important;width:min(640px,92vw)!important;transform:translateX(-50%)!important}}
+body{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+.toast{bottom:calc(96px + env(safe-area-inset-bottom))!important}
+.back{border-radius:50%;background:var(--glass-2);box-shadow:var(--shine)}
+.sortie{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.sortie-box{background:rgba(30,36,50,.72);border-color:var(--edge);border-radius:30px;box-shadow:var(--shine),0 30px 70px rgba(0,0,0,.6)}
+.sortie-box .btn{min-height:46px;border-radius:99px}
+button:active,.sports-game:active{transform:scale(.975)}
+#main>*{animation:monte .38s var(--ease) both}
+@keyframes monte{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+:focus-visible{outline:2px solid #8bc2ff;outline-offset:2px}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#nav,#hdr{background:#121722!important}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce){#nav,#hdr,.sortie-box{background:#121722!important;backdrop-filter:none!important}}
 </style>
 </head>
 <body>
@@ -1109,7 +1150,11 @@ const ICO={
   stats:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h17"/><path d="M8 16v-4M13 16V8M18 16V3"/></svg>',
   select:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M17 15l2 2 4-4"/></svg>'};
 const TABS=[["dashboard","Accueil"],["matchs","Matchs"],["custom","Filtres"],["podium","Analyses"],["combines","Combinés"],["bilan","Bilan"]];
-ICO.custom=ICO.select; ICO.dashboard=ICO.top; ICO.combines=ICO.podium; ICO.bilan=ICO.stats;
+const svg=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';
+ICO.dashboard=svg('<path d="M3 11l9-7 9 7"/><path d="M5.5 10v10h13V10"/>');
+ICO.custom=svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>');
+ICO.combines=svg('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>');
+ICO.bilan=svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>');
 function nav(){
   const n=$("#nav"); n.innerHTML="";
   TABS.forEach(([id,l])=>{
@@ -1207,7 +1252,7 @@ function blocMatch(g){
     +'<div class="goals-row">'+barres(t.barres)+'<div><b>'+TXT_BUTS[t.barres]+'</b><span>6 buts ou plus : '+pcent(t.plus55)
       +" · total attendu "+f1(t.attendu)+"</span></div></div>"
     +ligne("ML fin de match",m.ml)+ligne("ML garantie Winamax",m.wmx)
-    +'<div class="ml-note">Fin de match : prolongation et tirs au but inclus. Garantie Winamax : pari « Résultat », payé si l\'équipe mène de 3 buts ou gagne en 60 min.</div></div>';
+    +'</div>';
 }
 
 /* ============================ combinés ============================ */
@@ -1741,16 +1786,18 @@ function carte(g0,n){
   h.appendChild(bi);
   c.appendChild(h);
   c.appendChild(el("div",null,ligneGardiens(g)+blocMatch(g)));
-  const gr=el("div","grid g3");
-  MKS.forEach(mk=>{
-    const box=el("div");
-    box.appendChild(el("div","mk",mk.toUpperCase()));
-    const list=g.players.filter(p=>p[mk].rank&&p[mk].rank<=n).sort((a,b)=>a[mk].rank-b[mk].rank);
-    if(!list.length){ box.appendChild(el("div","mut","—")); gr.appendChild(box); return; }
-    list.forEach(p=>box.appendChild(ligne(p,g,mk,false)));
-    gr.appendChild(box);
-  });
-  c.appendChild(gr);
+  const seg=el("div","seg"), liste=el("div","seg-list");
+  const voir=mk=>{
+    S.carteMk=mk; liste.innerHTML="";
+    const rows=g.players.filter(p=>p[mk].rank&&p[mk].rank<=n).sort((a,b)=>a[mk].rank-b[mk].rank);
+    if(!rows.length) liste.appendChild(el("div","mut","—"));
+    rows.forEach(p=>{const l=ligne(p,g,mk,false);l.onclick=()=>goDetail(g0.id);liste.appendChild(l);});
+    boutons.forEach(([k,x])=>x.className=k===mk?"on":"");
+  };
+  const boutons=MKS.map(mk=>{const x=el("button",null,mk.charAt(0).toUpperCase()+mk.slice(1));
+    x.type="button"; x.onclick=()=>voir(mk); seg.appendChild(x); return [mk,x];});
+  c.appendChild(seg); c.appendChild(liste);
+  voir(S.carteMk||"pointeur");
   return c;
 }
 function ligne(p,g,mk,detail){
