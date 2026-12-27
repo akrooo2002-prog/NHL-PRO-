@@ -154,7 +154,7 @@ def enregistrer(histo, analyse, maintenant):
                # on ne garde que les 36 h à venir : au-delà, les données bougeront
                and quand(g["startUtc"]) < maintenant + timedelta(hours=36)]
     ouverts = {g["id"] for g in a_venir}
-    for k in [k for k, p in picks.items() if p["gid"] in ouverts and quand(p["debut"]) > maintenant]:
+    for k in [k for k, p in picks.items() if p["gid"] in ouverts and p.get("debut") and quand(p["debut"]) > maintenant]:
         del picks[k]
     for g in a_venir:
         for p in propositions(g):
@@ -294,7 +294,19 @@ def bilan(histo):
         return ("70 % et plus" if p["prob"] >= .7 else "50 à 69 %" if p["prob"] >= .5
                 else "30 à 49 %" if p["prob"] >= .3 else "moins de 30 %")
 
-    return {"total": compte(picks), "marches": par(lambda p: p["mk"]), "tranches": par(tranche),
+    # par jour et par type : [réglés, gagnés, somme des % annoncés, en attente],
+    # pour que le site recalcule n'importe quelle catégorie sur n'importe quelle période
+    detail = {}
+    for p in picks + [dict(t, mk="combine") for t in tickets]:
+        x = detail.setdefault(p["date"], {}).setdefault(p["mk"], [0, 0, 0, 0])
+        if p.get("res") in ("g", "p"):
+            x[0] += 1
+            x[1] += p["res"] == "g"
+            x[2] = round(x[2] + (p.get("prob") or 0), 4)
+        elif not p.get("res"):
+            x[3] += 1
+
+    return {"detail": detail, "total": compte(picks), "marches": par(lambda p: p["mk"]), "tranches": par(tranche),
             "paliers": par(lambda p: p.get("palier")), "combines": compte(tickets),
             "jours": par(lambda p: p["date"])}
 

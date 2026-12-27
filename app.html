@@ -646,6 +646,39 @@ input,select,textarea{font-size:16px!important}
 #nav{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media(max-width:420px){#nav button{font-size:9.5px}}
 
+/* bilan : filtres collants, jours dépliables, vert / rouge */
+.bbar{position:sticky;top:calc(env(safe-area-inset-top) + 56px);z-index:12;margin:0 -12px 10px;padding:8px 12px;background:rgba(5,7,12,.9);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.bchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.bchips::-webkit-scrollbar{display:none}
+.bchips button{flex:none;border:1px solid var(--line);background:var(--card2);color:var(--mut);border-radius:99px;padding:7px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.bchips button.on{background:#eef4ff;border-color:#eef4ff;color:#0a0d13}
+.bchips.per{margin-top:6px}.bchips.per button{flex:1;font-size:12px;padding:5px}
+.kpis .k0 b{color:var(--ok)}.kpis .k1 b{color:var(--bad)}
+.bjauge{position:relative;height:8px;border-radius:9px;background:rgba(255,95,109,.35);margin:12px 0 4px}
+.bjauge i{display:block;height:100%;border-radius:9px;background:var(--ok)}
+.bjauge u{position:absolute;top:-3px;width:2px;height:14px;background:#fff}
+.btitre{margin:16px 2px 8px;font-size:15px}
+.btype,.bpick,.bdate{display:flex;width:100%;align-items:center;gap:10px;text-align:left;color:var(--txt);font:inherit;cursor:pointer}
+.bmain{flex:1;min-width:0}.bmain b{display:block;font-size:13px}.bmain small{display:block;color:var(--mut);font-size:11px}
+.btype{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.btype.on{border-color:var(--acc)}
+.btaux{font-size:15px;white-space:nowrap}
+.bjour{border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:8px;overflow:hidden}
+.bdate{background:none;border:0;padding:12px}
+.bmini{display:flex;width:52px;height:6px;border-radius:9px;overflow:hidden;background:var(--line);flex:none}
+.bmini .g{background:var(--ok)}.bmini .p{background:var(--bad)}
+.bfleche{color:var(--mut);font-size:20px;transition:transform .2s}
+.bjour.open .bfleche{transform:rotate(90deg)}
+.bcorps{padding:0 10px}.bjour.open .bcorps{padding-bottom:10px}
+.bgroupe{margin:10px 2px 2px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+.bpick{background:var(--card2);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px}
+.bpick:disabled{cursor:default;color:var(--txt);opacity:1}
+.bpick.g{border-left-color:var(--ok);background:rgba(62,207,142,.09)}
+.bpick.p{border-left-color:var(--bad);background:rgba(255,95,109,.09)}
+.bprob{text-align:right}.bprob b{display:block;font-size:13px}.bprob small{display:block;color:var(--mut);font-size:9.5px}
+.bres{width:44px;text-align:center;font-weight:900;font-size:17px}
+.bpick.g .bres{color:var(--ok)}.bpick.p .bres{color:var(--bad)}.bpick.a .bres{font-size:10px;color:var(--mut)}
+.bplus{width:100%;margin:4px 0 12px}
 /* retour, sortie, gardiens, signal buts, combinés, bilan */
 .back{width:34px;height:34px;flex:none;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font-size:19px;align-items:center;justify-content:center;cursor:pointer}
 .sortie{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:24px}
@@ -1300,48 +1333,121 @@ async function rCombines(m){
 }
 
 /* ============================ bilan ============================ */
-const taux=c=>c.n?pcent(c.g/c.n):"—";
-function tableau(titre,obj,nom){
-  const rows=Object.entries(obj).filter(([,c])=>c.n).sort((a,b)=>b[1].n-a[1].n);
-  if(!rows.length) return null;
-  return el("section","card","<h2>"+titre+'</h2><div class="tw"><table><thead><tr><th></th><th>Gagnés</th><th>Réussite</th><th>Annoncé</th></tr></thead><tbody>'
-    +rows.map(([k,c])=>"<tr><td>"+esc(nom(k))+"</td><td class='n'>"+c.g+"/"+c.n+"</td><td class='n'><b>"+taux(c)+"</b></td><td class='n'>"+pcent(c.annonce)+"</td></tr>").join("")
-    +"</tbody></table></div>");
+const BILAN_CATS=[
+  ["tout","Tout",["buteur","passeur","pointeur","outsiderButeur","outsiderPasseur","outsiderPointeur","doubleButeur","tripleButeur","doublePointeur","triplePointeur","double","triple","duo15","trio15","ml","wmx","total"]],
+  ["joueurs","Joueurs",["buteur","passeur","pointeur"]],
+  ["outsiders","Outsiders",["outsiderButeur","outsiderPointeur","outsiderPasseur"]],
+  ["seuils","2+ / 3+",["doubleButeur","doublePointeur","tripleButeur","triplePointeur"]],
+  ["duos","Duos & trios",["double","triple","duo15","trio15"]],
+  ["matchs","Vainqueur & buts",["wmx","ml","total"]],
+  ["combine","Combinés",["combine"]]];
+const nomType=k=>k==="combine"?"Combiné":(MKN[k]||k);
+const somme=(detail,jours,types)=>{const t=[0,0,0,0];
+  jours.forEach(d=>types.forEach(k=>{const x=(detail[d]||{})[k]; if(x) x.forEach((v,i)=>t[i]+=v);}));
+  return t;};
+function puces(liste,actif,choisir,classe){
+  const r=el("div","bchips "+(classe||""));
+  liste.forEach(([id,nom])=>{const b=el("button",id===actif?"on":"",esc(nom));b.type="button";b.onclick=()=>choisir(id);r.appendChild(b);});
+  return r;
 }
+function ligneBilan(p){
+  const etat=p.res==="g"?["g","✔"]:p.res==="p"?["p","✘"]:p.res==="a"?["a","annulé"]:["w","⏳"];
+  const g=(S.d.games||[]).find(x=>x.id===p.gid);
+  const d=el("button","bpick "+etat[0]);
+  d.type="button";
+  d.innerHTML='<span class="bmain"><b>'+esc(p.nom)+'</b><small>'+esc(nomType(p.mk))+(p.match?" · "+esc(p.match):"")+'</small></span>'
+    +'<span class="bprob"><b>'+pcent(p.prob)+'</b><small>annoncé</small></span><span class="bres">'+etat[1]+'</span>';
+  if(g) d.onclick=()=>goDetail(g.id); else d.disabled=true;
+  return d;
+}
+const FICHES_BILAN={};
 async function rBilan(m){
-  m.innerHTML="";
   let b;
   try{ b=await apiFetch("data/bilan.json",null,30000).then(r=>r.json()); }
-  catch(e){ m.appendChild(el("div","card",'<p class="note">Bilan indisponible pour le moment.</p>')); return; }
-  const t=b.total;
-  const tete=el("section","card","<h2>Bilan des paris proposés</h2>");
-  tete.appendChild(el("div","kpis",[[t.g,"Gagnés"],[t.n-t.g,"Perdus"],[taux(t),"Réussite"],[t.attente,"En attente"]]
-    .map(([v,l])=>"<div><b>"+v+"</b><span>"+l+"</span></div>").join("")));
-  tete.appendChild(el("p","note",t.n?"Annoncé en moyenne : "+pcent(t.annonce)+". Combinés gagnés : "+b.combines.g+"/"+b.combines.n+"."
-    :"Aucun match réglé pour l'instant : le bilan se remplit après les prochains matchs."));
+  catch(e){ m.innerHTML=""; m.appendChild(el("div","card",'<p class="note">Bilan indisponible pour le moment.</p>')); return; }
+  m.innerHTML="";
+  const detail=b.detail||{};
+  S.bilanCat=S.bilanCat||"tout"; S.bilanPer=S.bilanPer||"30"; S.bilanN=S.bilanN||10;
+  const cat=BILAN_CATS.find(c=>c[0]===S.bilanCat)||BILAN_CATS[0];
+  if(!cat[2].includes(S.bilanType)) S.bilanType="";
+  const types=S.bilanType?[S.bilanType]:cat[2];
+  const tous=Object.keys(detail).sort().reverse();
+  const limite=S.bilanPer==="tout"?"":new Date(Date.now()-Number(S.bilanPer)*86400000).toISOString().slice(0,10);
+  const periode=tous.filter(d=>d>=limite);
+  const changer=plus=>{Object.assign(S,plus,{bilanN:10,bilanOuverts:null});return rBilan(m);};
+
+  const barre=el("div","bbar");
+  barre.appendChild(puces(BILAN_CATS,cat[0],id=>changer({bilanCat:id,bilanType:""})));
+  barre.appendChild(puces([["7","7 jours"],["30","30 jours"],["tout","Tout"]],S.bilanPer,id=>changer({bilanPer:id}),"per"));
+  m.appendChild(barre);
+
+  const [n,g,sp,att]=somme(detail,periode,types);
+  const tete=el("section","card","<h2>"+esc(S.bilanType?nomType(S.bilanType):cat[1])+"</h2>");
+  tete.appendChild(el("div","kpis",[[g,"Gagnés"],[n-g,"Perdus"],[n?pcent(g/n):"—","Réussite"],[att,"En attente"]]
+    .map(([v,l],k)=>"<div class='k"+k+"'><b>"+v+"</b><span>"+l+"</span></div>").join("")));
+  if(n){
+    tete.appendChild(el("div","bjauge",'<i style="width:'+(100*g/n)+'%"></i><u style="left:'+(100*sp/n)+'%"></u>'));
+    tete.appendChild(el("p","note","Annoncé en moyenne : "+pcent(sp/n)+" (trait blanc) · réel : "+pcent(g/n)+"."));
+  }else tete.appendChild(el("p","note","Aucun résultat sur cette période pour cette catégorie."));
   m.appendChild(tete);
-  [tableau("Par marché",b.marches,k=>MKN[k]||k),tableau("Par probabilité annoncée",b.tranches,k=>k),
-   tableau("Par palier",b.paliers,k=>etoiles(Number(k)))].forEach(x=>x&&m.appendChild(x));
-  const jours=Object.keys(b.jours).sort().reverse();
+
+  if(cat[2].length>1&&cat[0]!=="tout"){
+    const sec=el("section","card","<h2>Par type</h2>");
+    cat[2].forEach(k=>{
+      const [tn,tg,tsp,ta]=somme(detail,periode,[k]); if(!tn&&!ta) return;
+      const r=el("button","btype"+(S.bilanType===k?" on":""),
+        "<span class='bmain'><b>"+esc(nomType(k))+"</b><small>"+(tn?tg+" / "+tn+" gagnés · annoncé "+pcent(tsp/tn):ta+" en attente")+"</small></span><b class='btaux'>"+(tn?pcent(tg/tn):"—")+"</b>");
+      r.type="button"; r.onclick=()=>changer({bilanType:S.bilanType===k?"":k});
+      sec.appendChild(r);
+    });
+    m.appendChild(sec);
+  }
+
+  const jours=periode.filter(d=>types.some(k=>(detail[d]||{})[k]));
   if(!jours.length) return;
-  const choix=el("select"); choix.setAttribute("aria-label","Jour");
-  jours.forEach(d=>{const o=el("option",null,dateFr(d)+" — "+b.jours[d].g+"/"+b.jours[d].n+" gagnés");o.value=d;
-    if(d===S.bilanDate)o.selected=true;choix.appendChild(o);});
-  const sec=el("section","card","<h2>Détail par jour</h2>"), box=el("div");
-  sec.append(choix,box); m.appendChild(sec);
-  const voir=async d=>{
-    S.bilanDate=d; box.innerHTML="";
-    try{
-      const j=await apiFetch("data/bilan-"+d+".json",null,30000).then(r=>r.json());
-      j.tickets.forEach(x=>box.appendChild(carteCombine(x)));
-      j.picks.sort((a,b)=>String(a.match).localeCompare(b.match)||b.prob-a.prob).forEach(p=>{
-        const l=ligneJambe(p);
-        if(!p.res) l.querySelector&&(l.innerHTML=l.innerHTML.replace(/<span class="leg-side">.*<\/span>$/,'<span class="leg-side">⏳</span>'));
-        box.appendChild(l);});
-    }catch(e){ box.appendChild(el("p","note","Détail indisponible.")); }
-  };
-  choix.onchange=()=>voir(choix.value);
-  await voir(jours.includes(S.bilanDate)?S.bilanDate:jours[0]);
+  m.appendChild(el("h2","btitre","Jour par jour"));
+  if(!S.bilanOuverts) S.bilanOuverts=[jours.find(d=>somme(detail,[d],types)[0])||jours[0]];
+  const attentes=[];
+  jours.slice(0,S.bilanN).forEach(d=>{
+    const [jn,jg,,ja]=somme(detail,[d],types);
+    const bloc=el("section","bjour");
+    const tetiere=el("button","bdate",
+      "<span class='bmain'><b>"+esc(dateFr(d))+"</b><small>"+(jn?jg+" gagné"+(jg>1?"s":"")+" · "+(jn-jg)+" perdu"+(jn-jg>1?"s":""):"")+(ja?(jn?" · ":"")+ja+" en attente":"")+"</small></span>"
+      +"<span class='bmini'>"+(jn?'<i class="g" style="flex:'+jg+'"></i><i class="p" style="flex:'+(jn-jg)+'"></i>':"")+"</span>"
+      +"<b class='btaux'>"+(jn?pcent(jg/jn):"⏳")+"</b><span class='bfleche'>›</span>");
+    tetiere.type="button";
+    const corps=el("div","bcorps");
+    bloc.append(tetiere,corps); m.appendChild(bloc);
+    const remplir=async()=>{
+      bloc.classList.add("open"); tetiere.setAttribute("aria-expanded","true");
+      corps.innerHTML='<p class="note">Chargement…</p>';
+      try{
+        const j=FICHES_BILAN[d]&&!ja?FICHES_BILAN[d]:await apiFetch("data/bilan-"+d+".json",null,30000).then(r=>r.json());
+        FICHES_BILAN[d]=j; corps.innerHTML="";
+        if(types.includes("combine")) j.tickets.forEach(x=>corps.appendChild(carteCombine(x)));
+        types.forEach(k=>{
+          const liste=j.picks.filter(p=>p.mk===k).sort((a,c)=>c.prob-a.prob); if(!liste.length) return;
+          corps.appendChild(el("h3","bgroupe",esc(nomType(k))));
+          liste.forEach(p=>corps.appendChild(ligneBilan(p)));
+        });
+      }catch(e){ corps.innerHTML='<p class="note">Détail indisponible.</p>'; }
+    };
+    const ouvert=S.bilanOuverts.includes(d);
+    tetiere.setAttribute("aria-expanded",String(ouvert));
+    tetiere.onclick=()=>{
+      if(bloc.classList.contains("open")){
+        bloc.classList.remove("open"); corps.innerHTML=""; tetiere.setAttribute("aria-expanded","false");
+        S.bilanOuverts=S.bilanOuverts.filter(x=>x!==d);
+      }else{ S.bilanOuverts=S.bilanOuverts.concat(d); remplir(); }
+    };
+    if(ouvert) attentes.push(remplir());
+  });
+  if(jours.length>S.bilanN){
+    const plus=el("button","btn bplus","Voir les jours précédents");
+    plus.type="button"; plus.onclick=()=>{S.bilanN+=10;const y=window.scrollY;rBilan(m).then(()=>window.scrollTo&&window.scrollTo(0,y));};
+    m.appendChild(plus);
+  }
+  await Promise.all(attentes);                 // le retour retrouve ainsi la même hauteur
 }
 
 let REND=0;

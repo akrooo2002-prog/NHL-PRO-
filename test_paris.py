@@ -51,4 +51,5 @@ assert h["picks"]["9:buteur:1"]["prob"] == .5, "figé après le coup d'envoi"
 paris.regler(h, debut + timedelta(hours=4), faux)
 assert h["picks"]["9:buteur:1"]["res"] == "g"
 assert paris.bilan(h)["total"] == {"n": 1, "g": 1, "annonce": .5, "attente": 0, "annules": 0}
+assert paris.bilan(h)["detail"] == {"2026-12-27": {"buteur": [1, 1, .5, 0]}}
 print("test_paris : tout est OK")
