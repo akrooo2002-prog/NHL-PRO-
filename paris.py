@@ -14,6 +14,8 @@ import sys
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
+from engine import VERSION_MODELE
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
 HISTO = os.path.join(DATA, "historique.json")
@@ -158,7 +160,7 @@ def enregistrer(histo, analyse, maintenant):
         del picks[k]
     for g in a_venir:
         for p in propositions(g):
-            picks[p["k"]] = p
+            picks[p["k"]] = dict(p, v=VERSION_MODELE)
     dates = {g["date"] for g in a_venir}
     for t in combines(analyse, maintenant):
         vieux = tickets.get(t["k"])
@@ -306,7 +308,21 @@ def bilan(histo):
         elif not p.get("res"):
             x[3] += 1
 
-    return {"detail": detail, "total": compte(picks), "marches": par(lambda p: p["mk"]), "tranches": par(tranche),
+    suivi = {}
+    for p in picks:
+        if p.get("v") != VERSION_MODELE:
+            continue
+        # [réglés, gagnés, somme annoncée, variance attendue, en attente]
+        x = suivi.setdefault(p["mk"], [0, 0, 0, 0, 0])
+        if p.get("res") in ("g", "p"):
+            x[0] += 1
+            x[1] += p["res"] == "g"
+            x[2] = round(x[2] + p["prob"], 4)
+            x[3] = round(x[3] + p["prob"] * (1 - p["prob"]), 4)
+        elif not p.get("res"):
+            x[4] += 1
+
+    return {"suivi": suivi, "detail": detail, "total": compte(picks), "marches": par(lambda p: p["mk"]), "tranches": par(tranche),
             "paliers": par(lambda p: p.get("palier")), "combines": compte(tickets),
             "jours": par(lambda p: p["date"])}
 

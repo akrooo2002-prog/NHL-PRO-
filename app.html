@@ -679,6 +679,12 @@ input,select,textarea{font-size:16px!important}
 .bres{width:44px;text-align:center;font-weight:900;font-size:17px}
 .bpick.g .bres{color:var(--ok)}.bpick.p .bres{color:var(--bad)}.bpick.a .bres{font-size:10px;color:var(--mut)}
 .bplus{width:100%;margin:4px 0 12px}
+.bsuivi summary{cursor:pointer;list-style:none}.bsuivi summary::-webkit-details-marker{display:none}
+.bsuivi summary b{display:block;font-size:15px}.bsuivi summary b:after{content:" ›";color:var(--mut)}
+.bsuivi summary small{color:var(--mut);font-size:11px}
+.bsuivi .btype{cursor:default}
+.bverdict{font-size:11px;font-weight:800;border-radius:99px;padding:4px 9px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.bverdict.g{color:var(--ok);border-color:var(--ok)}.bverdict.p{color:var(--bad);border-color:var(--bad)}
 /* retour, sortie, gardiens, signal buts, combinés, bilan */
 .back{width:34px;height:34px;flex:none;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font-size:19px;align-items:center;justify-content:center;cursor:pointer}
 .sortie{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:24px}
@@ -1409,6 +1415,21 @@ async function rBilan(m){
       r.type="button"; r.onclick=()=>changer({bilanType:S.bilanType===k?"":k});
       sec.appendChild(r);
     });
+    m.appendChild(sec);
+  }
+
+  const suivis=types.filter(k=>(b.suivi||{})[k]);
+  if(cat[0]!=="combine"){
+    const sec=el("details","card bsuivi","<summary><b>Vérification en réel</b><small>paris annoncés avant match par le modèle actuel</small></summary>");
+    sec.open=!!S.bilanSuivi; sec.ontoggle=()=>{S.bilanSuivi=sec.open;};
+    if(!suivis.length) sec.appendChild(el("p","note","Pas encore de pari suivi dans cette catégorie."));
+    suivis.forEach(k=>{
+      const [sn,sg,ssp,sv,sa]=b.suivi[k];
+      const z=sv?(sg-ssp)/Math.sqrt(sv):0;
+      const v=sn<30?["w","trop tôt"]:z<=-2?["p","trop optimiste"]:z>=2?["a","trop prudent"]:["g","conforme"];
+      sec.appendChild(el("div","btype","<span class='bmain'><b>"+esc(nomType(k))+"</b><small>"+(sn?sn+" réglés · annoncé "+pcent(ssp/sn)+" · réussi "+pcent(sg/sn):"aucun résultat")+(sa?" · "+sa+" en attente":"")+"</small></span><span class='bverdict "+v[0]+"'>"+v[1]+"</span>"));
+    });
+    sec.appendChild(el("p","note","« Conforme » : l'écart peut venir du hasard. Il faut au moins 30 résultats pour juger."));
     m.appendChild(sec);
   }
 

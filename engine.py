@@ -298,14 +298,16 @@ def traits_joueur(cur, prec, dix, lam_eq, domicile, defenseur, sv, b2b, adv_b2b)
 
 # ---------- labo 2 (27/12/2026) : modèle joueurs, vainqueur enrichi, combinés ----------
 # Appris sur 94 456 performances et 2 624 matchs de 2024-26, jugé sur 2026-27.
+# labo 3 : les 6 derniers coefficients portent sur le temps de jeu et le powerplay
+VERSION_MODELE = 3
 MODELE_JOUEUR = {
-    "buteur": [-1.33669, 0.34712, 0.28859, 0.81293, -0.04267, 0.10679, 0.38884, 0.18121, 0.05553, -0.63094, 0.02143, 0.26771, 0.7909, -0.06415, 0.01498],
-    "passeur": [-0.26639, 0.23607, 0.83583, 0.32787, 0.02814, -0.06059, 0.2857, 0.09626, 0.05796, -0.01262, -0.10382, 0.33597, 0.87324, -0.07186, 0.05757],
-    "pointeur": [0.26947, 0.35233, 0.69464, 0.58217, 0.00234, 0.00224, 0.3664, 0.17046, 0.06405, -0.43305, -0.16905, 0.3376, 0.99067, -0.08067, 0.04401],
-    "doubleButeur": [-3.2465, 0.66265, 0.45375, 1.02882, -0.25736, 0.32444, 0.67159, 0.02679, 0.11025, 0.23718, 0.69926, 0.16158, 0.6875, -0.18034, 0.13496],
-    "doublePointeur": [-1.18018, 0.45516, 1.03227, 0.6551, -0.01349, 0.04647, 0.39965, 0.17569, 0.08456, -0.08985, 0.01446, 0.39361, 0.88261, -0.08511, 0.06364],
-    "tripleButeur": [-5.70733, 0.84154, 0.48363, 1.2678, -0.58374, 0.86418, 1.17128, 0.0016, 0.06139, -0.41053, 0.53481, 0.42985, 0.1675, -0.27715, 0.26327],
-    "triplePointeur": [-2.74337, 0.5731, 1.37689, 0.77631, -0.22639, 0.06864, 0.36885, 0.00135, 0.19295, 0.1167, 0.19927, 0.57925, 0.94773, -0.16549, 0.1041]}
+    "buteur": [-1.23577, 0.22542, 0.15559, 0.71905, -0.01861, 0.01654, 0.14766, 0.40917, 0.03745, -0.87872, 0.04129, 0.16619, 0.69301, -0.04059, 0.00568, 0.41714, 1.57395, 0.0837, 0.03269, 0.51154, -0.30123],
+    "passeur": [-0.3303, 0.06024, 0.5291, 0.14217, 0.04947, -0.15913, 0.04235, 0.47113, 0.02837, -0.15268, 0.01246, 0.14706, 0.70317, -0.03525, 0.04384, 1.24529, 1.71572, 0.0875, 0.12623, -0.38205, 0.89318],
+    "pointeur": [0.28298, 0.18533, 0.42121, 0.40324, 0.0256, -0.10015, 0.09932, 0.5248, 0.03627, -0.60882, -0.0826, 0.16265, 0.83037, -0.04574, 0.03105, 1.04201, 1.84718, 0.10063, 0.10751, -0.26196, 0.95614],
+    "doubleButeur": [-3.12772, 0.42779, 0.35279, 0.93959, -0.23095, 0.29866, 0.43364, 0.26863, 0.09152, -0.10998, 0.71961, 0.08589, 0.61314, -0.15612, 0.12358, 0.46682, 1.86233, 0.14224, -0.06358, 0.76195, -0.43221],
+    "doublePointeur": [-1.13152, 0.2234, 0.67546, 0.44937, 0.02468, -0.12236, 0.05139, 0.65778, 0.04569, -0.54758, 0.09212, 0.17946, 0.6774, -0.03728, 0.04418, 1.33764, 2.4993, 0.14616, 0.14163, 0.60309, -0.30956],
+    "tripleButeur": [-5.54173, 0.51236, 0.32419, 1.14416, -0.56771, 0.84777, 1.10147, 0.14107, 0.05072, -0.39992, 0.6184, 0.41964, 0.15552, -0.2634, 0.25396, 0.71612, 0.96536, 0.23879, 0.02331, -0.14245, -0.58049],
+    "triplePointeur": [-2.73063, 0.2396, 0.97977, 0.55049, -0.1948, -0.01191, 0.10227, 0.48741, 0.15356, -0.64935, 0.2545, 0.35164, 0.78029, -0.11842, 0.08183, 1.71694, 2.35874, 0.19928, 0.07328, 1.00511, -0.10383]}
 FAMILLE = {"ml": [0.06018, 0.36331, 0.2949, 0.71503, 0.36007, -0.20594],
            "wmx": [-0.26921, 0.36747, 0.67862, 0.53121, 0.14574, -0.16499]}
 COMBO_CORR = {(2, 1): (0.9526, 0.1093), (3, 1): (1.1378, 0.3222),
@@ -334,9 +336,10 @@ def sv_gardiens(raw, saison):
     return {k: (a + 900) / (t + 1000) for k, (a, t) in cumul.items() if t}
 
 
-def appliquer_modele(rec, cur, prec, dix, lam_eq, domicile, sv, b2b, adv_b2b, ctx):
+def appliquer_modele(rec, cur, prec, dix, glace, lam_eq, domicile, sv, b2b, adv_b2b, ctx):
     """Remplace les probabilités du joueur par celles du modèle appris au labo."""
     x = traits_joueur(cur, prec, dix, lam_eq, domicile, rec.get("pos") == "D", sv, b2b, adv_b2b)
+    x = x + traits_glace(glace[0], glace[1], glace[2], rec.get("pos") == "D")
     mult = (rec.get("news") or {}).get("mult", 1.0)
     p = {mk: _sigmoide(sum(a * b for a, b in zip(w, x))) * mult for mk, w in MODELE_JOUEUR.items()}
     # cohérence : « 2+ » ne peut pas dépasser « 1+ », ni les buts dépasser les points
@@ -869,6 +872,12 @@ def run(raw):
             r = totaux.get(s, {}).get(pid) or {}
             return tuple(r.get(k) or 0 for k in ("gamesPlayed", "goals", "assists", "shots"))
 
+        def temps(s, pid):
+            """(matchs, minutes, buts en supériorité) ; neutre si le temps de jeu manque."""
+            r = totaux.get(s, {}).get(pid) or {}
+            n, t = r.get("gamesPlayed") or 0, toi_sec(r.get("timeOnIcePerGame"))
+            return (n, n * t / 60, r.get("ppGoals") or 0) if n and t else (0, 0.0, 0)
+
         players = []
         for side in ("away", "home"):
             ab = ctx[side]["abbr"]
@@ -880,11 +889,15 @@ def run(raw):
                     if rec and calibre and not preseason and not rec.get("recrue"):
                         cur, prec = volumes(saison, p["id"]), volumes(saison - 10001, p["id"])
                         dix = (logs.get(str(p["id"]), [])[:10] if int(ref) == saison else [])
+                        joues = [x for x in dix if toi_sec(x.get("toi"))]
+                        glace = (temps(saison, p["id"]), temps(saison - 10001, p["id"]),
+                                 (len(joues), sum(toi_sec(x["toi"]) for x in joues) / 60,
+                                  sum(x.get("powerPlayPoints") or 0 for x in joues)))
                         dix = (len(dix),) + tuple(sum(x.get(k) or 0 for x in dix)
                                                   for k in ("goals", "assists", "shots"))
                         adv = "home" if side == "away" else "away"
                         if cur[0] or prec[0]:
-                            appliquer_modele(rec, cur, prec, dix, calibre[side], side == "home",
+                            appliquer_modele(rec, cur, prec, dix, glace, calibre[side], side == "home",
                                              sv_face[side], ctx[side]["b2b"], ctx[adv]["b2b"], ctx[side])
                     if rec:
                         if str(p["id"]) in absents_ov and "absent" not in rec["flags"]:

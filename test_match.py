@@ -48,3 +48,6 @@ if os.path.exists(os.path.join(racine, "data", "analyse.json")):
         assert v["tripleButeur"] <= v["doubleButeur"] <= v["buteur"] <= v["pointeur"], v
         assert v["triplePointeur"] <= v["doublePointeur"] <= v["pointeur"], v
     print(f"modèle joueurs : {len(appris)} fiches contrôlées, tout est OK")
+    glace = [p["raw"]["toiMin"] for p in appris if p["raw"].get("toiMin")]
+    print(f"temps de jeu : {len(glace)} fiches sur {len(appris)}, "
+          f"moyenne {sum(glace) / max(1, len(glace)):.1f} min")

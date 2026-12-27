@@ -258,6 +258,12 @@ def _club_stats_for_season(season):
                 dst["skaterFullName"] = (first + " " + last).strip()
                 for key in ("goals", "assists", "points", "shots", "gamesPlayed"):
                     dst[key] += _num(src, key)
+                toi = _num(src, "avgTimeOnIcePerGame", "timeOnIcePerGame")
+                if toi:
+                    n = _num(src, "gamesPlayed")
+                    dst["toiTotal"] = dst.get("toiTotal", 0) + toi * n
+                    dst["toiMatchs"] = dst.get("toiMatchs", 0) + n
+                    dst["timeOnIcePerGame"] = dst["toiTotal"] / max(1, dst["toiMatchs"])
                 pp_goals = _num(src, "powerPlayGoals", "ppGoals")
                 sh_goals = _num(src, "shorthandedGoals", "shGoals")
                 dst["ppGoals"] += pp_goals
