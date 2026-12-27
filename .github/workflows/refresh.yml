@@ -91,6 +91,7 @@ jobs:
         run: |
           python3 server.py --selftest --skip-refresh
           python3 test_paris.py
+          python3 test_match.py
           python3 audit_calibration.py --selftest
           python3 audit_calibration.py --min-train 100 --min-test 30
           sed -n '/^<script>$/,/^<\/script>$/p' app.html | sed '1d;$d' > /tmp/app-inline.js

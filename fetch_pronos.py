@@ -113,6 +113,35 @@ def forme_equipes():
             for t in d.get("standings") or []}
 
 
+def resultats_saisons():
+    """Scores des matchs terminés (saison en cours et précédente) pour le modèle
+    de match calibré au labo. Liste vide si la collecte est incomplète."""
+    cur = int(season_id(time.strftime("%Y-%m-%d", time.gmtime())))
+    equipes = ("ANA ARI BOS BUF CGY CAR CHI COL CBJ DAL DET EDM FLA LAK MIN MTL NSH NJD "
+               "NYI NYR OTT PHI PIT SJS SEA STL TBL TOR UTA VAN VGK WSH WPG").split()
+    jeux = {}
+
+    def calendrier(args):
+        equipe, saison = args
+        return saison, (get(f"{WEB}/club-schedule-season/{equipe}/{saison}") or {}).get("games", [])
+
+    with ThreadPoolExecutor(6) as ex:
+        demandes = [(t, s) for s in (cur - 10001, cur) for t in equipes]
+        for saison, liste in ex.map(calendrier, demandes):
+            for g in liste:
+                if g.get("gameType") != 2 or g.get("gameState") not in ("OFF", "FINAL"):
+                    continue
+                jeux[g["id"]] = {
+                    "id": g["id"], "date": g["gameDate"], "season": saison,
+                    "home": g["homeTeam"]["abbrev"], "away": g["awayTeam"]["abbrev"],
+                    "hs": g["homeTeam"]["score"], "as": g["awayTeam"]["score"]}
+    precedente = sum(1 for g in jeux.values() if g["season"] == cur - 10001)
+    if precedente < 1250:
+        print(f"     ! saison précédente incomplète ({precedente} matchs) : ancien calcul")
+        return []
+    return list(jeux.values())
+
+
 def fetch_game_par_id(date_iso, gid):
     """La fiche calendrier d'UN match à une date donnée (analyse instantanée)."""
     sched = get(f"{WEB}/schedule/{date_iso}")
@@ -646,6 +675,8 @@ def main(argv=None):
     print("     matchs de la veille et forme des équipes…")
     payload["recentGames"] = matchs_veille()
     payload["standings"] = forme_equipes()
+    print("     résultats des deux saisons (modèle de match)…")
+    payload["resultats"] = resultats_saisons()
     print("     gardiens confirmés (Daily Faceoff)…")
     payload["overrides"], payload["probables"] = dailyfaceoff_overrides(payload)
     print("     blessés (ESPN)…")

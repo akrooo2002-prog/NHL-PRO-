@@ -1240,7 +1240,7 @@ function barres(n){
   return '<span class="signal s'+n+'" role="img" aria-label="'+n+' barre(s) sur 4">'
     +[1,2,3,4].map(i=>'<i class="'+(i<=n?"on":"")+'"></i>').join("")+"</span>";
 }
-const TXT_BUTS={1:"Très peu de buts",2:"Plutôt peu de buts",3:"Match à buts",4:"Beaucoup de buts"};
+const TXT_BUTS={1:"Parmi les moins à buts",2:"Plutôt moins à buts",3:"Plutôt plus à buts",4:"Parmi les plus à buts"};
 const cote=p=>p>0?f2(1/p):"—";
 function blocMatch(g){
   const m=g&&g.match; if(!m) return "";
@@ -1471,6 +1471,8 @@ async function analyserInstant(g0,opts){
       +"json.dumps(_g[0] if _g else None,ensure_ascii=False)");
     const fiche=JSON.parse(out);
     if(!fiche) throw new Error("aucune analyse produite");
+    const deja=(S.d.games||[]).find(x=>x.id===g0.id);
+    if(deja&&deja.match) fiche.match=deja.match;
     fiche.instant={generatedUtc:raw.generatedUtc,dureeS:Math.round((Date.now()-t0)/100)/10,compo:compo};
     S.complets[g0.id]=fiche;
     goDetail(g0.id);
@@ -2679,16 +2681,17 @@ if(typeof document!=="undefined"){const b=document.getElementById("bBack");if(b&
     ["Gardiens, buts et vainqueur",[
       ["✔ confirmé (vert)","Le gardien partant est annoncé officiellement."],
       ["✘ non confirmé (rouge)","Gardien estimé ou seulement pressenti : à revérifier avant de parier."],
-      ["1 barre de réseau","Très peu de buts attendus (6 buts ou plus : moins de 45 %)."],
-      ["2 barres","Plutôt peu de buts (45 à 54 %)."],
-      ["3 barres","Match à buts (55 à 64 %)."],
-      ["4 barres","Beaucoup de buts (65 % et plus)."],
+      ["1 barre de réseau","Le quart des matchs les moins à buts."],
+      ["2 barres","Un peu en dessous de la moyenne."],
+      ["3 barres","Un peu au-dessus de la moyenne."],
+      ["4 barres","Le quart des matchs les plus à buts."],
+      ["Fiabilité des barres","Signal faible : même à 4 barres, environ 4 matchs sur 10 restent sous 6 buts. Ne parie pas sur le total à cause des barres seules."],
       ["ML fin de match","Vainqueur du match, prolongation et tirs au but inclus."],
       ["ML garantie Winamax","Pari « Résultat » : payé si l'équipe mène de 3 buts à un moment ou gagne en 60 minutes."],
       ["Cote juste","1 divisé par la probabilité. Une cote proposée plus basse n'est pas intéressante."],
       ["Base système","Plusieurs sélections de matchs différents, à jouer en système."],
       ["Bilan","Chaque proposition est figée au coup d'envoi puis notée après le match. Annulé : joueur absent ou match reporté."],
-      ["Fiabilité","Les modèles vainqueur et total de buts sont neufs : ils ne sont pas encore calibrés."]
+      ["Fiabilité","Vainqueur : calibré sur les saisons passées, meilleur que le hasard sur 2026-27. Paris joueurs : ceux annoncés à 70 % ou plus ont réussi moins souvent que prévu."]
     ]],
     ["Hockey et gardiens",[
       ["ARR %","Pourcentage d'arrêts du gardien."],

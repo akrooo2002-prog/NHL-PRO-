@@ -200,6 +200,79 @@ def modele_match(lam_h, lam_a):
     }
 
 
+# ---------- réglages issus du labo (research/calibration-lab, 27/12/2026) ----------
+# Réglés sur 2 624 matchs (2024-25, 2025-26), vérifiés sur 611 matchs de 2026-27.
+# Le gardien n'apportait rien de mesurable au total ni au vainqueur : retiré.
+LABO = {"k": 35, "w": 0.1, "e": 0.6, "dom": 0.04, "b2b": 0.09, "ech": 0.97}
+LABO_CORR = {"ml": (1.1038, -0.0298), "wmx": (1.0650, -0.1119),
+             "o55": (0.6170, 0.1251), "o65": (0.6188, -0.1503)}
+# barres = quarts des matchs 2024-26 : un classement entre matchs, pas une garantie
+LABO_BARRES = (0.539, 0.555, 0.574)
+
+
+def buts_attendus_labo(resultats, home, away, date, saison, b2b_home=False, b2b_away=False):
+    """Buts attendus calculés avec les seuls matchs terminés AVANT `date`.
+    Renvoie None si la saison précédente manque (collecte incomplète)."""
+    prec = saison - 10001
+    hist, ligue = {}, {}
+    for g in sorted(resultats, key=lambda g: (g["date"], g["id"])):
+        if g["date"] >= date:
+            continue
+        s = g["season"]
+        hist.setdefault((s, g["home"]), []).append((g["hs"], g["as"]))
+        hist.setdefault((s, g["away"]), []).append((g["as"], g["hs"]))
+        x = ligue.setdefault(s, [0, 0])
+        x[0] += g["hs"] + g["as"]
+        x[1] += 2
+    if prec not in ligue:
+        return None
+    moy_ref = ligue[prec][0] / ligue[prec][1]
+    buts, n = ligue.get(saison, [0, 0])
+    moy = (buts + moy_ref * 200) / (n + 200)
+
+    def forme(equipe):
+        cur = hist.get((saison, equipe), [])
+        avant = hist.get((prec, equipe), [])
+        out = []
+        for i in (0, 1):                          # marqués, encaissés
+            base = sum(x[i] for x in avant) / len(avant) if avant else moy
+            val = sum(x[i] for x in cur) / len(cur) if cur else base
+            val = (val * len(cur) + base * LABO["k"]) / (len(cur) + LABO["k"])
+            dix = cur[-10:]
+            if dix:
+                val = (1 - LABO["w"]) * val + LABO["w"] * sum(x[i] for x in dix) / len(dix)
+            out.append(val)
+        return out
+
+    stats = {"home": forme(home), "away": forme(away)}
+    b2b = {"home": b2b_home, "away": b2b_away}
+    lam = {}
+    for cote, autre, signe in (("home", "away", 1), ("away", "home", -1)):
+        produit = max(0.05, stats[cote][0] / moy) * max(0.05, stats[autre][1] / moy)
+        v = moy * produit ** LABO["e"] * LABO["ech"] * (1 + signe * LABO["dom"])
+        if b2b[cote]:
+            v *= 1 - LABO["b2b"]
+        if b2b[autre]:
+            v *= 1 + LABO["b2b"] / 2
+        lam[cote] = v
+    return lam
+
+
+def corriger_match(m):
+    """Ramène les probabilités du modèle vers les fréquences réellement observées."""
+    def c(p, nom):
+        a, b = LABO_CORR[nom]
+        q = max(1e-6, min(1 - 1e-6, p))
+        return round(1 / (1 + math.exp(-(a * math.log(q / (1 - q)) + b))), 4)
+    dom = c(m["ml"]["home"], "ml")
+    m["ml"] = {"home": dom, "away": round(1 - dom, 4)}
+    m["wmx"] = {k: c(v, "wmx") for k, v in m["wmx"].items()}
+    t = m["total"]
+    t["plus55"], t["plus65"] = c(t["plus55"], "o55"), c(t["plus65"], "o65")
+    t["barres"] = 1 + sum(t["plus55"] >= x for x in LABO_BARRES)
+    return m
+
+
 # Marchés « seuils » : 2+ buts / 3+ buts / 2+ points / 3+ points dans le match.
 # Barème d'étoiles propre : ces événements sont rares, le barème général des
 # marchés simples donnerait ★ à tout le monde.
@@ -851,23 +924,31 @@ def run(raw):
                 piege = g[fav] + " favori mais " + " · ".join(risques)
 
         # ---------- vainqueur et total de buts ----------
+        calibre = buts_attendus_labo(raw.get("resultats") or [], g["home"], g["away"],
+                                     g["date"], int(g.get("season") or cur_season),
+                                     ctx["home"]["b2b"], ctx["away"]["b2b"])
         lam_eq = {}
         for side, autre in (("home", "away"), ("away", "home")):
-            att = _forme_equipe(raw, g[side], ref, cur_season, "goalsForPerGame", ga_avg)
-            dfs = _forme_equipe(raw, g[autre], ref, cur_season, "goalsAgainstPerGame", ga_avg)
-            lam = att * dfs / ga_avg
-            # gardien adverse : effet amorti (la défense en contient déjà une partie)
-            lam *= clamp(ctx[side]["goalieF"] ** 0.5, 0.85, 1.18)
-            lam *= 1.04 if side == "home" else 0.96
-            if ctx[side]["b2b"]:
-                lam *= 0.94
-            if ctx[autre]["b2b"]:
-                lam *= 1.03
+            if calibre:
+                lam = calibre[side]
+            else:                               # collecte sans résultats : ancien calcul
+                att = _forme_equipe(raw, g[side], ref, cur_season, "goalsForPerGame", ga_avg)
+                dfs = _forme_equipe(raw, g[autre], ref, cur_season, "goalsAgainstPerGame", ga_avg)
+                lam = att * dfs / ga_avg
+                # gardien adverse : effet amorti (la défense en contient déjà une partie)
+                lam *= clamp(ctx[side]["goalieF"] ** 0.5, 0.85, 1.18)
+                lam *= 1.04 if side == "home" else 0.96
+                if ctx[side]["b2b"]:
+                    lam *= 0.94
+                if ctx[autre]["b2b"]:
+                    lam *= 1.03
             cadres = sorted((p for p in players if p["abbr"] == g[side]),
                             key=lambda p: -(p["perGame"]["pts"] or 0))[:6]
             lam *= 1 - 0.03 * sum(1 for p in cadres if "absent" in p["flags"])
             lam_eq[side] = max(1.2, min(5.5, lam))
         match = modele_match(lam_eq["home"], lam_eq["away"])
+        if calibre:
+            match = corriger_match(match)
 
         games_out.append({
             "match": match,
