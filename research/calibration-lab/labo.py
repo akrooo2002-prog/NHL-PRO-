@@ -408,6 +408,18 @@ def labo_matchs(jeux, essais, rapport, params):
                for v in (groupes["ligne"][n], groupes["regle"][n])]
         rapport.append(f"| {n} | {cel[0]} | {cel[1]} |")
 
+    rapport.append("\n### Le classement des matchs à buts sert-il à quelque chose ?\n\n"
+                   "Matchs triés par le modèle réglé, coupés en quatre quarts : part réelle à 6 buts ou plus.\n\n"
+                   "| Saisons | Quart le plus faible | 2e | 3e | Quart le plus fort |\n|---|---|---|---|---|")
+    for nom, indices in (("2024-26 (réglage)", sel), ("2026-27 (épreuve)", epr)):
+        v = sorted((probas(feats[i], meilleur)["o55"], iss[i]["o55"]) for i in indices)
+        cel = []
+        for q in range(4):
+            part = v[len(v) * q // 4:len(v) * (q + 1) // 4]
+            cel.append(f"{100 * sum(y for _, y in part) / len(part):.1f} % (modèle ≥ "
+                       f"{100 * appliquer_platt(part[0][0], a, b):.1f} %)")
+        rapport.append(f"| {nom} | " + " | ".join(cel) + " |")
+
     rapport.append("\n### Vainqueur annoncé : annoncé vs réel (2026-27, garantie 3 buts)\n\n"
                    "| Tranche (réglé) | Annoncé | Réel | Paris |\n|---|---|---|---|")
     a, b = (params["matchs"]["sorties"]["wmx"][k] for k in ("a", "b"))
