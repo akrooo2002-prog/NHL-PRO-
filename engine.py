@@ -408,6 +408,21 @@ def famille_match(match, raw, home, away, date, saison, sv_dom, sv_ext, b2b_dom,
     return match
 
 
+def traits_glace(cur, prec, dix, defenseur):
+    """Temps de jeu et powerplay — même fonction au labo et sur le site.
+    cur / prec : (matchs, minutes de jeu, buts en supériorité) ;
+    dix : (matchs, minutes, points en supériorité) des 10 derniers."""
+    base_t = (prec[1] + 20 * 15.5) / (prec[0] + 20)
+    rt = max(1.0, (cur[1] + 15 * base_t) / (cur[0] + 15))
+    base_p = (prec[2] + 20 * .03) / (prec[0] + 20)
+    rp = (cur[2] + 15 * base_p) / (cur[0] + 15)
+    ft = max(1.0, (dix[1] + 4 * rt) / (dix[0] + 4))
+    fp = (dix[2] + 8 * 3 * rp) / (dix[0] + 8)
+    lt = math.log(rt / 15.5)
+    return [lt, math.log(ft / rt), math.log(rp + .01),
+            math.log(fp + .02) - math.log(3 * rp + .02), lt if defenseur else 0.0, lt * lt]
+
+
 # Marchés « seuils » : 2+ buts / 3+ buts / 2+ points / 3+ points dans le match.
 # Barème d'étoiles propre : ces événements sont rares, le barème général des
 # marchés simples donnerait ★ à tout le monde.

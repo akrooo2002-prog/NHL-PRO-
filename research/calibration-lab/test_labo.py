@@ -53,3 +53,13 @@ class Labo(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Glace(unittest.TestCase):
+    def test_superiorite(self):
+        import labo3
+        self.assertTrue(labo3.superiorite("1451", "h"))    # 5 contre 4 pour le domicile
+        self.assertFalse(labo3.superiorite("1451", "a"))
+        self.assertFalse(labo3.superiorite("0651", "a"))   # gardien sorti : pas une supériorité
+        self.assertFalse(labo3.superiorite("1551", "h"))
+        self.assertAlmostEqual(labo3.en_minutes("18:30"), 18.5)
