@@ -25,37 +25,43 @@ self.addEventListener("activate", e => {
     .then(() => self.clients.claim()));
 });
 
+// seuls ces contenus ne changent jamais : photos, logos et moteur Python
+const FIGES = ["assets.nhle.com", "cdn.jsdelivr.net"];
+
+const garder = (req, r) => {
+  if (r && (r.ok || r.type === "opaque")) {
+    const copie = r.clone();          // tout de suite : le corps n'est lisible qu'une fois
+    caches.open(VERSION).then(c => c.put(req, copie)).catch(() => {});
+  }
+  return r;
+};
+
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  // photos NHL : cache d'abord, on ne bloque jamais l'affichage
   if (url.hostname !== self.location.hostname) {
-    e.respondWith(caches.match(req).then(c => c || fetch(req).then(r => {
-      const copie = r.clone();
-      caches.open(VERSION).then(c => c.put(req, copie)).catch(() => {});
-      return r;
-    }).catch(() => caches.match(BASE + "icons/icon-192.png"))));
+    // scores en direct, rafraîchissement : jamais de cache, sinon ils se figent
+    if (!FIGES.includes(url.hostname)) return;
+    e.respondWith(caches.match(req).then(c => c || fetch(req).then(r => garder(req, r))
+      .catch(err => req.destination === "image"
+        ? caches.match(BASE + "icons/icon-192.png") : Promise.reject(err))));
     return;
   }
+
+  // gardiens en direct : toujours le réseau
+  if (url.pathname.startsWith(BASE + "api/")) return;
 
   // interface : réseau d'abord, cache en secours — toujours la dernière
   // version en ligne ; hors ligne, le cache prend le relais.
   if (req.mode === "navigate" || COQUILLE.includes(url.pathname)) {
-    e.respondWith(fetch(req).then(r => {
-      if (r && r.ok) {
-        const copie = r.clone();
-        caches.open(VERSION).then(c => c.put(req, copie)).catch(() => {});
-      }
-      return r;
-    }).catch(() => caches.match(req).then(c => c || caches.match(BASE + "app.html"))));
+    e.respondWith(fetch(req).then(r => garder(req, r))
+      .catch(() => caches.match(req).then(c => c || caches.match(BASE + "app.html"))));
     return;
   }
 
   // données : réseau d'abord, cache en secours (elles changent à chaque dépôt)
-  e.respondWith(fetch(req).then(r => {
-    if (r && r.ok) caches.open(VERSION).then(c => c.put(req, r.clone())).catch(() => {});
-    return r;
-  }).catch(() => caches.match(req).then(c => c || caches.match(BASE + "app.html"))));
+  e.respondWith(fetch(req).then(r => garder(req, r))
+    .catch(() => caches.match(req).then(c => c || Response.error())));
 });

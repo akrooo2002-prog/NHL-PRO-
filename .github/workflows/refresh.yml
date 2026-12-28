@@ -6,8 +6,8 @@
 #   · la main : onglet Actions → « Rafraîchir les analyses » → Run workflow.
 #
 # Coût : 0. GitHub offre 2 000 minutes/mois aux dépôts publics (200 en privé).
-# Cette exécution prend ~3 minutes. Netlify reçoit le dossier par son API : le
-# dépôt Git ne grossit donc jamais.
+# Cette exécution prend ~3 minutes. Cloudflare Pages reçoit le dossier par son API :
+# le dépôt Git ne grossit donc jamais.
 
 name: 🚀 PRIORITÉ — NHL PRO | Données & déploiement
 
@@ -32,7 +32,7 @@ permissions:
 
 concurrency:
   group: rafraichissement
-  cancel-in-progress: true      # priorité à la dernière version demandée
+  cancel-in-progress: false     # des demandes répétées ne peuvent pas bloquer la publication
 
 jobs:
   rafraichir:
@@ -103,15 +103,6 @@ jobs:
         run: |
           python3 build_static.py dist
           node test_static.js dist
-          # injection du déclencheur GitHub dans la fonction refresh (jamais en clair au dépôt)
-          sed -i "s|__GH_REPO__|${{ github.repository }}|; s|__GH_PAT__|${{ secrets.GH_PAT }}|" \
-            dist/netlify/functions/refresh.js
-          grep -q "__GH_PAT__" dist/netlify/functions/refresh.js && { echo "injection échouée"; exit 1; }
-          # bot Telegram : token, secret webhook et propriétaire injectés depuis
-          # les secrets du dépôt (jamais en clair au dépôt)
-          sed -i "s|__TG_TOKEN__|${{ secrets.TELEGRAM_BOT_TOKEN }}|; s|__TG_SECRET__|${{ secrets.TELEGRAM_WEBHOOK_SECRET }}|; s|__TG_OWNER__|${{ secrets.TELEGRAM_OWNER_ID }}|" \
-            dist/netlify/functions/telegram.js
-          grep -qE "__TG_(TOKEN|SECRET|OWNER)__" dist/netlify/functions/telegram.js && { echo "injection telegram échouée"; exit 1; }
           # service worker : version unique par dépôt → les installs installées
           # purgent leur ancien cache et chargent la nouvelle interface
           sed -i "s|__SW_VERSION__|nhl-$(date +%s)|" dist/sw.js
@@ -121,44 +112,12 @@ jobs:
           #   · ou Worker Cloudflare si la variable WORKER_URL est définie.
           WORKER_URL="https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"
           printf '{"api":"%s"}\n' "$WORKER_URL" > dist/config.json
-          echo "config.json -> $WORKER_URL (Cloudflare Worker : Live, rafraîchissement, SportsGameOdds)"
+          echo "config.json -> $WORKER_URL"
           test -f dist/data/index.json
           test -f dist/app.html
           test -f dist/sw.js
-          (cd dist && zip -qr ../site.zip .)
-          ls -lh site.zip
 
-      - name: Publication du site et des fonctions sur Netlify
-        if: github.ref == 'refs/heads/main'
-        # miroir de secours : un refus Netlify ne doit jamais bloquer Cloudflare
-        continue-on-error: true
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
-        run: |
-          set -e
-          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
-            echo "::error::Secrets NETLIFY_AUTH_TOKEN et/ou NETLIFY_SITE_ID absents dans Settings > Secrets and variables > Actions."
-            exit 1
-          fi
-          test -f dist/index.html
-          test -f dist/app.html
-          test -d dist/netlify/functions
-          cat > dist/_redirects <<'EOF'
-          /telegram /.netlify/functions/telegram 200
-          /collecter /.netlify/functions/collecter 200
-          /live /.netlify/functions/live 200
-          /refresh /.netlify/functions/refresh 200
-          /healthz /.netlify/functions/healthz 200
-          EOF
-          # les fonctions portent des clés : elles sont déployées depuis un dossier
-          # à part, jamais publiées comme fichiers du site
-          rm -rf fonctions && mv dist/netlify/functions fonctions && rm -rf dist/netlify dist/netlify.toml
-          npx -y netlify-cli@latest deploy --prod \
-            --auth="$NETLIFY_AUTH_TOKEN" --site="$NETLIFY_SITE_ID" \
-            --dir=dist --functions=fonctions
-
-      # Déploiement miroir Cloudflare Pages ; Netlify reste actif comme secours.
+      # Le site est publié sur Cloudflare Pages. Aucune clé n'entre dans les fichiers publiés.
       - name: Publication Cloudflare Pages
         if: success()
         env:
@@ -167,10 +126,9 @@ jobs:
         run: |
           set -e
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::notice::Cloudflare Pages non configuré : secrets manquants. Netlify reste la production active."
+            echo "::notice::Cloudflare Pages non configuré : secrets manquants. rien n'est publié."
             exit 0
           fi
-          rm -rf dist/netlify dist/netlify.toml
           cat > dist/_redirects <<'EOF'
           /telegram https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/telegram 200
           /collecter https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/collecter 200
@@ -179,11 +137,11 @@ jobs:
           /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
           EOF
           # Crée le projet Pages au premier déploiement ; s'il existe déjà, poursuit.
-          npx -y wrangler@latest pages project create nhl-pro-site --production-branch=main || echo "Projet Pages déjà créé ou création à vérifier."
-          npx -y wrangler@latest pages deploy dist --project-name=nhl-pro-site --branch=${GITHUB_REF_NAME}
+          npx -y wrangler@4 pages project create nhl-pro-site --production-branch=main || echo "Projet Pages déjà créé ou création à vérifier."
+          npx -y wrangler@4 pages deploy dist --project-name=nhl-pro-site --branch=${GITHUB_REF_NAME}
           # l'adresse utilisée au quotidien suit aussi chaque actualisation de main
           if [ "${GITHUB_REF_NAME}" = "main" ]; then
-            npx -y wrangler@latest pages deploy dist --project-name=nhl-pro-site --branch=refonte/apple-sports-pages
+            npx -y wrangler@4 pages deploy dist --project-name=nhl-pro-site --branch=refonte/apple-sports-pages
           fi
 
       # contrôle non bloquant : les gardiens en direct répondent-ils sur le site ?

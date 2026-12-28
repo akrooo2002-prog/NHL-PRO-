@@ -139,14 +139,6 @@ def main(argv):
     ico = os.path.join(RACINE, "icons")
     if os.path.isdir(ico):
         shutil.copytree(ico, os.path.join(out, "icons"))
-    # fonctions Netlify (Live + Rafraîchir sans compte Cloudflare)
-    nf = os.path.join(RACINE, "netlify")
-    if os.path.isdir(nf):
-        shutil.copytree(nf, os.path.join(out, "netlify"))
-    nft = os.path.join(RACINE, "netlify.toml")
-    if os.path.exists(nft):
-        shutil.copy2(nft, os.path.join(out, "netlify.toml"))
-
     # mémoire des paris : bilan et combinés (voir paris.py)
     import paris
     paris.publier(d, os.path.join(out, "data"))
@@ -157,7 +149,6 @@ def main(argv):
     plus_grosse = max(os.path.getsize(os.path.join(out, "data", f)) for f in fiches)
     print(f"{out} : index {brut // 1024} Ko, {nj} fichiers jour, {len(fiches)} fiches "
           f"match (max {plus_grosse // 1024} Ko), {len(index['games'])} matchs")
-    print("à déposer sur https://app.netlify.com/drop")
     return 0
 
     ico = os.path.join(RACINE, "icons")
