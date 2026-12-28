@@ -14,7 +14,7 @@ import sys
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-from engine import VERSION_MODELE
+from engine import VERSION_MODELE, simuler_jackpots
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -112,6 +112,104 @@ def tickets_jackpot(g):
             for t in g.get("jackpots") or []]
 
 
+# ------------------------------------------- jackpots sur plusieurs matchs
+def nb_selections(buts):
+    """Plus un match promet de buts, plus on y prend de sélections."""
+    return 2 if buts < 5.5 else 3 if buts < 6.0 else 4 if buts < 6.5 else 5
+
+
+def _vivier(g):
+    ok = [p for p in g.get("players", []) if "absent" not in p["flags"] and not p.get("recrue")]
+
+    def classes(mk):
+        return sorted((p for p in ok if p[mk].get("rank")), key=lambda p: -(p[mk]["prob"] or 0))
+
+    def outsiders(cle):
+        ids = [o["id"] for o in g.get(cle) or []]
+        return [p for i in ids for p in ok if p["id"] == i]
+
+    return ok, classes, outsiders
+
+
+def _jambe(g, mk, joueurs, outsider=False):
+    nom = " ou ".join(p["name"] for p in joueurs)
+    suffixe = {"multi": " buteur (multichance)", "buteur": " buteur", "pointeur": " marque un point"}[mk]
+    return {"mk": mk, "pids": [p["id"] for p in joueurs], "eq": joueurs[0]["abbr"], "nom": nom + suffixe,
+            "outsider": outsider, "gid": g["id"], "date": g["date"], "debut": g["startUtc"],
+            "match": g["home"] + " - " + g["away"],
+            "buts": round(g["match"]["lamHome"] + g["match"]["lamAway"], 1)}
+
+
+def _pointeurs(g, n, pris=()):
+    """n pointeurs : les plus probables, dont un outsider dès qu'il y en a trois."""
+    ok, classes, outsiders = _vivier(g)
+    pris = set(pris)
+    out = next((p for p in outsiders("outsidersPointeur") if p["id"] not in pris), None) if n >= 3 else None
+    surs = [p for p in classes("pointeur") if p["id"] not in pris and p is not out]
+    legs = [_jambe(g, "pointeur", [p]) for p in surs[:n - bool(out)]]
+    return legs + ([_jambe(g, "pointeur", [out], True)] if out else [])
+
+
+def _multichances(g):
+    _ok, classes, _o = _vivier(g)
+    l = classes("buteur")
+    paires = 2 if g["match"]["lamHome"] + g["match"]["lamAway"] >= 6.3 else 1
+    return [_jambe(g, "multi", l[i:i + 2]) for i in range(0, 2 * paires, 2) if len(l[i:i + 2]) == 2]
+
+
+def _buteur_et_pointeurs(g):
+    _ok, classes, outsiders = _vivier(g)
+    buteur = (outsiders("outsidersButeur") or classes("buteur"))[:1]
+    if not buteur:
+        return []
+    n = nb_selections(g["match"]["lamHome"] + g["match"]["lamAway"])
+    return ([_jambe(g, "buteur", buteur, bool(g.get("outsidersButeur")))]
+            + _pointeurs(g, n - 1, [buteur[0]["id"]]))
+
+
+def _probabilite(jeux, legs):
+    """Les sélections d'un même match sont simulées ensemble ; les matchs entre
+    eux sont indépendants, leurs probabilités se multiplient."""
+    total = 1.0
+    for gid in {leg["gid"] for leg in legs}:
+        g = jeux[gid]
+        joueurs = {p["id"]: {"cote": "home" if p["abbr"] == g["home"] else "away",
+                             "g": p["buteur"]["prob"] or 0.0, "a": p["passeur"]["prob"] or 0.0}
+                   for p in g["players"]}
+        total *= simuler_jackpots(g["match"], joueurs, [[l for l in legs if l["gid"] == gid]], gid)[0]
+    return float(f"{total:.4g}")
+
+
+def jackpots_soiree(analyse, maintenant=None):
+    maintenant = maintenant or datetime.now(timezone.utc)
+    jours = {}
+    for g in analyse["games"]:
+        if quand(g["startUtc"]) > maintenant and not g.get("preseason") and g.get("match"):
+            jours.setdefault(g["date"], []).append(g)
+    out = []
+    for date, liste in sorted(jours.items())[:2]:          # ce soir et demain
+        jeux = {g["id"]: g for g in liste}
+        riches = sorted(liste, key=lambda g: -(g["match"]["lamHome"] + g["match"]["lamAway"]))
+        for code, titre, note, choix, jambes in (
+            ("s-raisonnable", "Le raisonnable", "Les 3 matchs les plus ouverts, 2 pointeurs chacun.",
+             riches[:3], lambda g: _pointeurs(g, 2)),
+            ("s-pointeurs", "Soirée pointeurs", "Jusqu'à 6 matchs : de 2 à 5 pointeurs selon les buts annoncés.",
+             riches[:6], lambda g: _pointeurs(g, nb_selections(g["match"]["lamHome"] + g["match"]["lamAway"]))),
+            ("s-mix", "Buteur + pointeurs", "Les 3 matchs les plus ouverts : un buteur et des pointeurs chacun.",
+             riches[:3], _buteur_et_pointeurs),
+            ("s-multi", "Tournée multichance", "Un « A ou B buteur » par match, deux dans les matchs à buts.",
+             riches[:10], _multichances),
+        ):
+            legs = [leg for g in sorted(choix, key=lambda g: g["startUtc"]) for leg in jambes(g)]
+            if len({leg["gid"] for leg in legs}) < 2:
+                continue
+            prob = _probabilite(jeux, legs)
+            if prob > 0:
+                out.append({"k": f"{date}:{code}", "date": date, "code": code, "type": "jackpot",
+                            "titre": titre, "note": note, "match": "", "legs": legs, "prob": prob})
+    return out
+
+
 def combines(analyse, maintenant=None):
     """Combinés proposés par soirée. Une seule jambe par match, pour éviter les
     sélections liées entre elles."""
@@ -173,13 +271,14 @@ def enregistrer(histo, analyse, maintenant):
         for p in propositions(g):
             picks[p["k"]] = dict(p, v=VERSION_MODELE)
     for k in [k for k, t in tickets.items() if t.get("type") == "jackpot"
-              and t["legs"][0]["gid"] in ouverts and quand(t["legs"][0]["debut"]) > maintenant]:
+              and any(x["gid"] in ouverts for x in t["legs"])
+              and min(quand(x["debut"]) for x in t["legs"]) > maintenant]:
         del tickets[k]
     for g in a_venir:
         for t in tickets_jackpot(g):
             tickets[t["k"]] = t
     dates = {g["date"] for g in a_venir}
-    for t in combines(analyse, maintenant):
+    for t in combines(analyse, maintenant) + jackpots_soiree(analyse, maintenant):
         vieux = tickets.get(t["k"])
         # un combiné est figé dès que son premier match a commencé
         if t["date"] in dates and not (vieux and min(quand(x["debut"]) for x in vieux["legs"]) <= maintenant):
@@ -291,9 +390,11 @@ def regler(histo, maintenant, get=chercher):
         res = [leg.get("res") for leg in t["legs"]]
         if all(res):
             joues = [r for r in res if r != "a"]
-            # chez Winamax, une sélection annulée annule tout le MyMatch
-            if t.get("type") == "jackpot" and len(joues) < len(res):
-                joues = []
+            # chez Winamax, une sélection annulée annule tout le MyMatch de ce
+            # match ; les autres matchs du combiné continuent
+            if t.get("type") == "jackpot":
+                annules = {leg["gid"] for leg in t["legs"] if leg["res"] == "a"}
+                joues = [leg["res"] for leg in t["legs"] if leg["gid"] not in annules]
             t["res"] = "a" if not joues else "g" if all(r == "g" for r in joues) else "p"
 
 
@@ -378,7 +479,7 @@ def publier(analyse, out):
         ecrire(os.path.join(out, f"bilan-{date}.json"), {
             "picks": [p for p in histo.get("picks", {}).values() if p["date"] == date],
             "tickets": [t for t in histo.get("tickets", {}).values() if t["date"] == date]})
-    ecrire(os.path.join(out, "combines.json"), {"combines": combines(analyse)})
+    ecrire(os.path.join(out, "combines.json"), {"combines": combines(analyse) + jackpots_soiree(analyse)})
 
 
 if __name__ == "__main__":

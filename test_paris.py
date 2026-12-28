@@ -54,4 +54,21 @@ assert paris.bilan(h)["total"] == {"n": 1, "g": 1, "annonce": .5, "attente": 0, 
 assert paris.bilan(h)["detail"] == {"2026-12-27": {"buteur": [1, 1, .5, 0]}}
 assert h["picks"]["9:buteur:1"]["v"] == engine.VERSION_MODELE
 assert paris.bilan(h)["suivi"] == {"buteur": [1, 1, .5, .25, 0]}
+# un joueur absent n'annule que le MyMatch de son match, pas tout le combiné
+def _feuille(url):
+    if "play-by-play" in url:
+        return {"plays": []}
+    j = [{"playerId": 1, "goals": 1, "assists": 0, "points": 1}]
+    return {"gameState": "OFF", "homeTeam": {"score": 3}, "awayTeam": {"score": 2},
+            "playerByGameStats": {"homeTeam": {"forwards": j}, "awayTeam": {}}}
+
+
+_leg = lambda gid, pid: {"gid": gid, "mk": "pointeur", "pids": [pid], "debut": "2026-01-01T00:00:00Z"}
+_h = {"tickets": {
+    "multi": {"type": "jackpot", "legs": [_leg(1, 1), _leg(2, 1), _leg(2, 99)]},
+    "seul": {"type": "jackpot", "legs": [_leg(3, 1), _leg(3, 99)]}}}
+paris.regler(_h, paris.quand("2026-01-02T00:00:00Z"), _feuille)
+assert _h["tickets"]["multi"]["res"] == "g", _h["tickets"]["multi"]
+assert _h["tickets"]["seul"]["res"] == "a"
+
 print("test_paris : tout est OK")

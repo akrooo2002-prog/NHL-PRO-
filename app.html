@@ -874,6 +874,8 @@ const pcx=(x,d=1)=>x==null?"—":(x*100).toFixed(d).replace(".",",")+" %";
 const f1=x=>x==null?"—":Number(x).toFixed(1).replace(".",",");
 const f2=x=>x==null?"—":Number(x).toFixed(2).replace(".",",");
 const pcent=p=>Math.round(p*100)+" %";
+/* les très petites chances se lisent mieux en « 1 sur N » */
+const chance=p=>p>0&&p<0.01?"1 sur "+Math.round(1/p).toLocaleString("fr-FR"):pcent(p);
 const etoiles=n=>"★".repeat(n)+"☆".repeat(5-n);
 /* les anciens paris enregistrés s'écrivaient « visiteur @ domicile » */
 const affiche=t=>{const x=String(t||"").split(" @ ");return x.length===2?x[1]+" - "+x[0]:String(t||"");};
@@ -1366,14 +1368,22 @@ function ligneJambe(p){
 function carteCombine(t){
   const c=el("section","card combo");
   c.appendChild(el("h2",null,esc(t.titre)+(t.res?" "+ICONE[t.res]:"")));
-  c.appendChild(el("p","note",(t.type==="jackpot"?esc(affiche(t.match))+" · ":"")+esc(t.note)));
+  c.appendChild(el("p","note",(t.match?esc(affiche(t.match))+" · ":"")+esc(t.note)));
   const vus=new Set();                 // les gardiens une seule fois par match
+  const surPlusieurs=t.type==="jackpot"&&!t.match;
   t.legs.forEach(p=>{
-    c.appendChild(ligneJambe(p));
     const g=S.d.games.find(x=>x.id===p.gid);
-    if(g&&!p.res&&!vus.has(g.id)){ vus.add(g.id); c.appendChild(el("div",null,ligneGardiens(g))); }
+    if(surPlusieurs&&!vus.has(p.gid)){
+      vus.add(p.gid);
+      const n=t.legs.filter(x=>x.gid===p.gid).length;
+      c.appendChild(el("div","kv2","<span><b>"+esc(p.match)+"</b> · "+String(p.buts).replace(".",",")
+        +" buts annoncés · "+n+" sélection"+(n>1?"s":"")+"</span>"));
+      if(g&&!p.res) c.appendChild(el("div",null,ligneGardiens(g)));
+    }
+    c.appendChild(ligneJambe(p));
+    if(!surPlusieurs&&g&&!p.res&&!vus.has(g.id)){ vus.add(g.id); c.appendChild(el("div",null,ligneGardiens(g))); }
   });
-  c.appendChild(el("div","combo-total","<span>Tout passe : <b>"+pcent(t.prob)+"</b></span><span>Cote juste : <b>"+cote(t.prob)+"</b></span>"));
+  c.appendChild(el("div","combo-total","<span>Tout passe : <b>"+chance(t.prob)+"</b></span><span>Cote juste : <b>"+cote(t.prob)+"</b></span>"));
   if(t.code==="systeme"){
     const n=t.legs.length;
     c.appendChild(el("div","kv2",t.auMoins.map((p,k)=>k>=n-3&&k>0?"<span>au moins "+k+"/"+n+" : <b>"+pcent(p)+"</b></span>":"").join("")));
@@ -1405,9 +1415,21 @@ async function rCombines(m){
   let d;
   try{ d=await apiFetch("data/combines.json",null,30000).then(r=>r.json()); }
   catch(e){ m.appendChild(el("div","card",'<p class="note">Combinés indisponibles pour le moment.</p>')); return; }
-  const liste=(d.combines||[]).filter(t=>t.date===S.date&&t.legs.every(p=>Date.parse(p.debut)>Date.now()));
-  if(!liste.length&&!jp.length){ m.appendChild(el("div","card",'<p class="note">Pas de combiné pour cette soirée : matchs commencés ou pas assez de matchs. Choisis une autre date.</p>')); return; }
+  const tous=(d.combines||[]).filter(t=>t.date===S.date&&t.legs.every(p=>Date.parse(p.debut)>Date.now()
+    &&!(p.pids||[]).some(id=>isAbsent(p.gid,id))));
+  const grands=tous.filter(t=>t.type==="jackpot"), liste=tous.filter(t=>t.type!=="jackpot");
+  if(!tous.length&&!jp.length){ m.appendChild(el("div","card",'<p class="note">Pas de combiné pour cette soirée : matchs commencés ou pas assez de matchs. Choisis une autre date.</p>')); return; }
   m.appendChild(el("p","note","Si la cote Winamax est sous la « cote juste », le pari paie moins qu'il ne risque."));
+  if(grands.length){
+    m.appendChild(el("h2","sec","💰 Jackpots sur plusieurs matchs"));
+    grands.forEach(t=>{
+      const sec=el("details","card bsuivi","<summary><b>"+esc(t.titre)+"</b><small>"+new Set(t.legs.map(l=>l.gid)).size
+        +" matchs · "+t.legs.length+" sélections · cote juste "+cote(t.prob)+"</small></summary>");
+      sec.open=!!(S.jpOuverts||{})[t.k]; sec.ontoggle=()=>{(S.jpOuverts=S.jpOuverts||{})[t.k]=sec.open;};
+      sec.appendChild(carteCombine(t));
+      m.appendChild(sec);
+    });
+  }
   if(jp.length){
     m.appendChild(el("h2","sec","💰 Jackpots MyMatch — un match à la fois"));
     jp.forEach(([g,tickets])=>{
