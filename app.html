@@ -1448,13 +1448,13 @@ async function rCombines(m){
 /* ============================ bilan ============================ */
 const BILAN_CATS=[
   ["tout","Tout",["buteur","passeur","pointeur","outsiderButeur","outsiderPasseur","outsiderPointeur","doubleButeur","tripleButeur","doublePointeur","triplePointeur","double","triple","duo15","trio15","ml","wmx","total"]],
+  ["combine","Combinés",["combine"]],
+  ["jackpot","Jackpots",["jackpot"]],
   ["joueurs","Joueurs",["buteur","passeur","pointeur"]],
   ["outsiders","Outsiders",["outsiderButeur","outsiderPointeur","outsiderPasseur"]],
   ["seuils","2+ / 3+",["doubleButeur","doublePointeur","tripleButeur","triplePointeur"]],
   ["duos","Duos & trios",["double","triple","duo15","trio15"]],
-  ["matchs","Vainqueur & buts",["wmx","ml","total"]],
-  ["combine","Combinés",["combine"]],
-  ["jackpot","Jackpots",["jackpot"]]];
+  ["matchs","Vainqueur & buts",["wmx","ml","total"]]];
 const nomType=k=>k==="combine"?"Combiné":k==="jackpot"?"Jackpot MyMatch":(MKN[k]||k);
 const somme=(detail,jours,types)=>{const t=[0,0,0,0];
   jours.forEach(d=>types.forEach(k=>{const x=(detail[d]||{})[k]; if(x) x.forEach((v,i)=>t[i]+=v);}));
@@ -1517,6 +1517,21 @@ async function rBilan(m){
     m.appendChild(sec);
   }
 
+  const enTout=cat[0]==="tout"&&!S.bilanType;
+  if(enTout){
+    const sec=el("section","card","<h2>Combinés et jackpots</h2>");
+    [["combine","Combinés"],["jackpot","Jackpots"]].forEach(([k,nom])=>{
+      const [tn,tg,tsp,ta]=somme(detail,periode,[k]);
+      const r=el("button","btype","<span class='bmain'><b>"+nom+"</b><small>"
+        +(tn?tg+" / "+tn+" gagnés · annoncé "+chance(tsp/tn)+(ta?" · "+ta+" en attente":""):ta?ta+" en attente":"aucun sur cette période")
+        +"</small></span><b class='btaux'>"+(tn?pcent(tg/tn):"—")+"</b>");
+      r.type="button"; r.onclick=()=>changer({bilanCat:k,bilanType:""});
+      sec.appendChild(r);
+    });
+    sec.appendChild(el("p","note","Comptés à part des paris simples ci-dessus."));
+    m.appendChild(sec);
+  }
+
   const suivis=types.filter(k=>(b.suivi||{})[k]);
   if(cat[0]!=="combine"&&cat[0]!=="jackpot"){
     const sec=el("details","card bsuivi","<summary><b>Vérification en réel</b><small>paris annoncés avant match par le modèle actuel</small></summary>");
@@ -1532,7 +1547,7 @@ async function rBilan(m){
     m.appendChild(sec);
   }
 
-  const jours=periode.filter(d=>types.some(k=>(detail[d]||{})[k]));
+  const jours=periode.filter(d=>(enTout?types.concat("combine","jackpot"):types).some(k=>(detail[d]||{})[k]));
   if(!jours.length) return;
   m.appendChild(el("h2","btitre","Jour par jour"));
   if(!S.bilanOuverts) S.bilanOuverts=[jours.find(d=>somme(detail,[d],types)[0])||jours[0]];
@@ -1554,6 +1569,15 @@ async function rBilan(m){
         const j=FICHES_BILAN[d]&&!ja?FICHES_BILAN[d]:await apiFetch("data/bilan-"+d+".json",null,30000).then(r=>r.json());
         FICHES_BILAN[d]=j; corps.innerHTML="";
         j.tickets.filter(x=>types.includes(x.type||"combine")).forEach(x=>corps.appendChild(carteCombine(x)));
+        // dans « Tout », les combinés du jour sont repliés en tête des paris simples
+        if(enTout) [["combine","Combinés"],["jackpot","Jackpots"]].forEach(([k,nom])=>{
+          const liste=j.tickets.filter(x=>(x.type||"combine")===k); if(!liste.length) return;
+          const g=liste.filter(x=>x.res==="g").length, p=liste.filter(x=>x.res==="p").length, a=liste.filter(x=>!x.res).length;
+          const sec=el("details","card bsuivi","<summary><b>"+nom+"</b><small>"+liste.length+" · "+g+" gagné"+(g>1?"s":"")
+            +" · "+p+" perdu"+(p>1?"s":"")+(a?" · "+a+" en attente":"")+"</small></summary>");
+          sec.ontoggle=()=>{ if(sec.open&&!sec.dataset.plein){ sec.dataset.plein="1"; liste.forEach(x=>sec.appendChild(carteCombine(x))); } };
+          corps.appendChild(sec);
+        });
         types.forEach(k=>{
           const liste=j.picks.filter(p=>p.mk===k).sort((a,c)=>c.prob-a.prob); if(!liste.length) return;
           corps.appendChild(el("h3","bgroupe",esc(nomType(k))));
