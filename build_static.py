@@ -85,6 +85,9 @@ def main(argv):
             classes = [x for x in g["players"] if x.get(mk) and x[mk].get("rank")]
             classes.sort(key=lambda x: x[mk]["rank"])
             gardes.update(x["id"] for x in classes[:TOP_JOUR])
+        # les outsiders s'affichent aussi dans la liste des matchs
+        for cle in ("outsidersButeur", "outsidersPointeur", "outsidersPasseur"):
+            gardes.update(o["id"] for o in g.get(cle) or [])
 
         # fiche complète, avec justifications détaillées pour le top 10
         fiche = dict(g)

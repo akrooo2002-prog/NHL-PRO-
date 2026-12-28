@@ -19,6 +19,8 @@ import time
 import math
 import os
 from datetime import date, timedelta
+import bisect
+import random
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -687,6 +689,171 @@ def valeur_label(p, conf, rank=None):
     return "PROBABLE"
 
 
+# ------------------------------------------------------------- jackpots MyMatch
+# Un MyMatch combine plusieurs sélections d'UN match : elles sont liées (si le
+# favori gagne largement, ses joueurs ont plus souvent marqué). Multiplier les
+# probabilités serait faux : on rejoue le match des milliers de fois et on
+# compte les soirées où tout le ticket passe.
+NB_SIMULATIONS = 20000
+
+
+def simuler_jackpots(match, joueurs, tickets, graine, n=NB_SIMULATIONS):
+    """Probabilité de chaque ticket (liste de jambes) sur n matchs simulés."""
+    alea = random.Random(graine)
+    lam = {"home": match["lamHome"], "away": match["lamAway"]}
+    utiles = {i for t in tickets for leg in t for i in leg.get("pids", [])}
+    camps = {}
+    for cote in ("home", "away"):
+        liste = [(i, -math.log(1 - min(0.9, j["g"])) / lam[cote],
+                  -math.log(1 - min(0.9, j["a"])) / lam[cote])
+                 for i, j in joueurs.items() if i in utiles and j["cote"] == cote]
+        # quelques joueurs ne peuvent pas prendre plus de 92 % des buts de l'équipe
+        trop = max(1.0, sum(x[1] for x in liste) / 0.92)
+        liste = [(i, pg / trop, min(0.9, pa / max(0.1, 1 - pg / trop))) for i, pg, pa in liste]
+        camps[cote] = liste
+    seuils = {}
+    for cote in ("home", "away"):
+        terme = cumul = math.exp(-lam[cote])
+        table = [cumul]
+        for k in range(1, 15):
+            terme *= lam[cote] / k
+            cumul += terme
+            table.append(cumul)
+        seuils[cote] = table
+    nuls = match["reg"]["draw"]
+    prol_dom = ((match["ml"]["home"] - match["reg"]["home"]) / nuls) if nuls > 0 else 0.5
+    gagnes = [0] * len(tickets)
+    for _ in range(n):
+        buts = {c: bisect.bisect_left(seuils[c], alea.random()) for c in ("home", "away")}
+        if buts["home"] == buts["away"]:              # prolongation : un but de plus
+            buts["home" if alea.random() < prol_dom else "away"] += 1
+        vainqueur = "home" if buts["home"] > buts["away"] else "away"
+        total = buts["home"] + buts["away"]
+        g, a = {}, {}
+        for cote, liste in camps.items():
+            for _but in range(buts[cote]):
+                r, buteur = alea.random(), None
+                for i, pg, _pa in liste:
+                    r -= pg
+                    if r < 0:
+                        buteur = i
+                        g[i] = g.get(i, 0) + 1
+                        break
+                for i, _pg, pa in liste:
+                    if i != buteur and alea.random() < pa:
+                        a[i] = a.get(i, 0) + 1
+        for t, legs in enumerate(tickets):
+            for leg in legs:
+                mk = leg["mk"]
+                if mk == "ml":
+                    ok = vainqueur == leg["cote"]
+                elif mk == "total":
+                    ok = (total >= 6) == leg["plus"]
+                elif mk in ("buteur", "multi"):
+                    ok = any(i in g for i in leg["pids"])
+                elif mk == "passeur":
+                    ok = leg["pids"][0] in a
+                else:                                   # pointeur
+                    ok = leg["pids"][0] in g or leg["pids"][0] in a
+                if not ok:
+                    break
+            else:
+                gagnes[t] += 1
+    return [x / n for x in gagnes]
+
+
+def jackpots(match, players, outs, home, away, graine):
+    """Des MyMatch dans le style joué sur Winamax : autant de buteurs et de
+    pointeurs (1+ point) qu'on veut, buteur multichance autorisé, les pointeurs
+    préférés aux passeurs, et jamais deux fois le même joueur."""
+    if not match:
+        return []
+    ok = [p for p in players if "absent" not in p["flags"] and not p.get("recrue")]
+    parid = {p["id"]: p for p in ok}
+    fav = "home" if match["ml"]["home"] >= match["ml"]["away"] else "away"
+    equipe = {"home": home, "away": away}
+    camp = equipe[fav]
+
+    def classes(mk, abbr=None):
+        return sorted((p for p in ok if p[mk].get("rank") and (abbr is None or p["abbr"] == abbr)),
+                      key=lambda p: -(p[mk]["prob"] or 0))
+
+    def outsiders(mk):
+        # les joueurs du favori d'abord : leurs chances montent avec la victoire
+        l = [parid[o["id"]] for o in outs.get(mk, []) if o["id"] in parid]
+        return sorted(l, key=lambda p: (p["abbr"] != camp, -(p[mk]["prob"] or 0)))
+
+    def construire(recette):
+        legs, pris = [], set()
+        for mk, choix, outsider in recette:
+            if mk == "ml":
+                legs.append({"mk": "ml", "cote": fav, "eq": camp, "nom": f"{camp} vainqueur"})
+                continue
+            if mk == "total":
+                if match["total"]["plus55"] >= 0.47:
+                    legs.append({"mk": "total", "plus": True, "nom": "Plus de 5,5 buts"})
+                continue
+            nb = 2 if mk == "multi" else 1
+            sel = [p for p in choix if p["id"] not in pris][:nb]
+            if len(sel) < nb:
+                if outsider:        # pas d'outsider qualifié sur ce marché
+                    continue
+                return None
+            pris.update(p["id"] for p in sel)
+            nom = " ou ".join(p["name"] for p in sel)
+            legs.append({"mk": mk, "pids": [p["id"] for p in sel], "eq": sel[0]["abbr"],
+                         "outsider": outsider,
+                         "nom": nom + {"multi": " buteur (multichance)", "buteur": " buteur",
+                                       "passeur": " passe décisive", "pointeur": " marque un point"}[mk]})
+        return legs
+
+    o_b, o_pt, o_pa = outsiders("buteur"), outsiders("pointeur"), outsiders("passeur")
+    autres = [p for p in classes("buteur") if 4 <= p["buteur"]["rank"] <= 10]
+    classique = "Un buteur et deux pointeurs d'une même équipe."
+    recettes = []
+    for cote in ("home", "away"):
+        ab = equipe[cote]
+        recettes.append(("classique", "Le classique", classique,
+                         [("buteur", classes("buteur", ab), False),
+                          ("pointeur", classes("pointeur", ab), False),
+                          ("pointeur", classes("pointeur", ab), False)]))
+    recettes += [
+        ("pointeurs", "La rafale de pointeurs", "Quatre pointeurs, les plus sûrs des deux équipes.",
+         [("pointeur", classes("pointeur", camp), False), ("pointeur", classes("pointeur", camp), False),
+          ("pointeur", classes("pointeur"), False), ("pointeur", classes("pointeur"), False)]),
+        ("logique", "Jackpot logique", "Le favori gagne et ses meilleurs joueurs répondent présents.",
+         [("ml", None, False), ("multi", classes("buteur", camp), False),
+          ("pointeur", classes("pointeur", camp), False),
+          ("pointeur", classes("pointeur", camp), False), ("total", None, False)]),
+        ("outsiders", "Jackpot outsiders", "Des joueurs hors des favoris, chacun avec un signal chiffré.",
+         [("ml", None, False), ("buteur", o_b or autres, True), ("pointeur", o_pt, True),
+          ("pointeur", o_pt, True)]),
+        ("gros", "Gros jackpot", "Deux buteurs, un multichance et deux pointeurs : rare, très grosse cote.",
+         [("ml", None, False), ("total", None, False), ("buteur", classes("buteur", camp), False),
+          ("buteur", o_b or autres, True), ("multi", classes("buteur"), False),
+          ("pointeur", classes("pointeur", camp), False),
+          ("pointeur", classes("pointeur"), False)]),
+    ]
+    out = []
+    for code, titre, note, recette in recettes:
+        legs = construire(recette)
+        if code == "outsiders" and legs and sum(bool(l.get("outsider")) for l in legs) < 2:
+            continue
+        if legs and len(legs) >= 3:
+            out.append({"code": code, "titre": titre, "note": note, "legs": legs})
+    if not out:
+        return []
+    joueurs = {p["id"]: {"cote": "home" if p["abbr"] == home else "away",
+                         "g": p["buteur"]["prob"] or 0.0, "a": p["passeur"]["prob"] or 0.0}
+               for p in ok}
+    probs = simuler_jackpots(match, joueurs, [t["legs"] for t in out], graine)
+    for t, prob in zip(out, probs):
+        t["prob"] = round(prob, 4)
+    # un seul classique : celui de l'équipe qui a la meilleure chance de tout passer
+    meilleur = max((t for t in out if t["code"] == "classique"), key=lambda t: t["prob"], default=None)
+    return [t for t in out if t["prob"] > 0 and (t["code"] != "classique" or t is meilleur)]
+
+
 def run(raw):
     """Le moteur, importable : prend le payload brut (format pronos.json),
     rend l'analyse complète (format analyse.json). Utilisé par le serveur,
@@ -1141,8 +1308,11 @@ def run(raw):
                                   saison, sv_face["away"], sv_face["home"],
                                   ctx["home"]["b2b"], ctx["away"]["b2b"])
 
+        jp = jackpots(match, players, {"buteur": outs_buteur, "pointeur": outs_pointeur,
+                                       "passeur": outs_passeur}, g["home"], g["away"], g["id"])
+
         games_out.append({
-            "match": match,
+            "match": match, "jackpots": jp,
             "id": g["id"], "date": g["date"], "startUtc": g["startUtc"],
             "gameType": g["gameType"], "preseason": preseason,
             "away": g["away"], "home": g["home"],

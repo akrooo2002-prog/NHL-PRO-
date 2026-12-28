@@ -186,6 +186,15 @@ jobs:
             npx -y wrangler@latest pages deploy dist --project-name=nhl-pro-site --branch=refonte/apple-sports-pages
           fi
 
+      # contrôle non bloquant : les gardiens en direct répondent-ils sur le site ?
+      - name: Contrôle des gardiens en direct
+        if: success() && github.ref_name == 'main'
+        continue-on-error: true
+        run: |
+          node test_gardiens.mjs
+          sleep 20
+          curl -sS -m 30 -w '\nHTTP %{http_code}\n' https://refonte-apple-sports-pages.nhl-pro-site.pages.dev/api/gardiens | tail -c 1500
+
       - name: Résumé
         if: always()
         run: |

@@ -49,7 +49,7 @@ def quand(iso):
 def propositions(g):
     """Tout ce que le site propose sur un match."""
     base = {"gid": g["id"], "date": g["date"], "debut": g["startUtc"],
-            "match": g["away"] + " @ " + g["home"]}
+            "match": g["home"] + " - " + g["away"]}
     out = []
 
     def ajoute(mk, cle, nom, prob, **plus):
@@ -99,6 +99,17 @@ def _meilleures(g):
                 vus.add(p["mk"])
                 out.append(p)
     return out
+
+
+def tickets_jackpot(g):
+    """Les MyMatch jackpot d'un match, au format des combinés suivis."""
+    base = {"gid": g["id"], "date": g["date"], "debut": g["startUtc"],
+            "match": g["home"] + " - " + g["away"]}
+    return [{"k": f"{g['id']}:jp:{t['code']}", "date": g["date"], "code": t["code"],
+             "type": "jackpot", "titre": t["titre"], "note": t["note"], "prob": t["prob"],
+             "match": base["match"],
+             "legs": [dict(base, **leg) for leg in t["legs"]]}
+            for t in g.get("jackpots") or []]
 
 
 def combines(analyse, maintenant=None):
@@ -161,6 +172,12 @@ def enregistrer(histo, analyse, maintenant):
     for g in a_venir:
         for p in propositions(g):
             picks[p["k"]] = dict(p, v=VERSION_MODELE)
+    for k in [k for k, t in tickets.items() if t.get("type") == "jackpot"
+              and t["legs"][0]["gid"] in ouverts and quand(t["legs"][0]["debut"]) > maintenant]:
+        del tickets[k]
+    for g in a_venir:
+        for t in tickets_jackpot(g):
+            tickets[t["k"]] = t
     dates = {g["date"] for g in a_venir}
     for t in combines(analyse, maintenant):
         vieux = tickets.get(t["k"])
@@ -230,12 +247,17 @@ def verdict(p, f):
         return "g" if gagne else "p"
     if mk == "total":
         return "g" if (s["away"] + s["home"] >= 6) == p["plus"] else "p"
+    if mk == "multi":                         # buteur multichance
+        la = [f["joueurs"][i] for i in p["pids"] if i in f["joueurs"]]
+        if not la:
+            return "a"
+        return "g" if any(j["g"] for j in la) else "p"
     if mk in EQUIPE:
         la = [f["joueurs"][i] for i in p.get("pids", []) if i in f["joueurs"]]
         if not la:
             return "a"
         return "g" if sum(j["g"] for j in la) >= EQUIPE[mk] else "p"
-    j = f["joueurs"].get(p.get("pid"))
+    j = f["joueurs"].get(p.get("pid") or (p.get("pids") or [None])[0])
     if j is None:
         return "a"
     champ, seuil = SEUILS[mk]
@@ -269,6 +291,9 @@ def regler(histo, maintenant, get=chercher):
         res = [leg.get("res") for leg in t["legs"]]
         if all(res):
             joues = [r for r in res if r != "a"]
+            # chez Winamax, une sélection annulée annule tout le MyMatch
+            if t.get("type") == "jackpot" and len(joues) < len(res):
+                joues = []
             t["res"] = "a" if not joues else "g" if all(r == "g" for r in joues) else "p"
 
 
@@ -299,7 +324,7 @@ def bilan(histo):
     # par jour et par type : [réglés, gagnés, somme des % annoncés, en attente],
     # pour que le site recalcule n'importe quelle catégorie sur n'importe quelle période
     detail = {}
-    for p in picks + [dict(t, mk="combine") for t in tickets]:
+    for p in picks + [dict(t, mk=t.get("type", "combine")) for t in tickets]:
         x = detail.setdefault(p["date"], {}).setdefault(p["mk"], [0, 0, 0, 0])
         if p.get("res") in ("g", "p"):
             x[0] += 1
@@ -323,7 +348,7 @@ def bilan(histo):
             x[4] += 1
 
     return {"suivi": suivi, "detail": detail, "total": compte(picks), "marches": par(lambda p: p["mk"]), "tranches": par(tranche),
-            "paliers": par(lambda p: p.get("palier")), "combines": compte(tickets),
+            "paliers": par(lambda p: p.get("palier")), "combines": compte([t for t in tickets if t.get("type") != "jackpot"]),
             "jours": par(lambda p: p["date"])}
 
 
