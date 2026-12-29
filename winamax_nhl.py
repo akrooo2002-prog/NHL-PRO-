@@ -1,0 +1,165 @@
+
+from __future__ import annotations
+import asyncio, concurrent.futures, json, re, time, unicodedata
+
+BASE = "https://www.winamax.fr"
+HOME_URL = BASE + "/paris-sportifs/"
+MATCH_URL = BASE + "/paris-sportifs/match/{match_id}"
+NHL_TOURNAMENT_ID = 142
+UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+      "Chrome/131.0.0.0 Safari/537.36")
+WAIT_MS = 18000
+
+TARGETS = [
+    ("Buteur", r"^buteur$"),
+    ("2 buts ou plus", r"^marque 2 buts ou plus$"),
+    ("3 buts ou plus", r"^marque 3 buts ou plus$"),
+    ("2 passes ou plus", r"^passes decisives du joueur : 2 ou plus$"),
+    ("3 passes ou plus", r"^passes decisives du joueur : 3 ou plus$"),
+    ("2 points ou plus", r"^points du joueur : 2 ou plus$"),
+    ("3 points ou plus", r"^points du joueur : 3 ou plus$"),
+    ("1er tiers-temps - Buteur", r"^1er tiers-temps - buteur$"),
+    ("2e tiers-temps - Buteur", r"^2e tiers-temps - buteur$"),
+    ("3e tiers-temps - Buteur", r"^3e tiers-temps - buteur$"),
+    ("Double chance buteur", r"^double chance buteur$"),
+    ("Triple chance buteur", r"^triple chance buteur$"),
+    ("Chaque joueur marque", r"^chaque joueur marque$"),
+    ("Buteur et son equipe gagne", r"^buteur et son equipe gagne$"),
+    ("Duo buteurs", r"^duo buteurs - "),
+    ("Trio buteurs", r"^trio buteurs - "),
+]
+
+def _run(coro):
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    with concurrent.futures.ThreadPoolExecutor(1) as ex:
+        return ex.submit(asyncio.run, coro).result()
+
+def _norm(s):
+    s = unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", s.lower().replace("\u2013", "-")).strip()
+
+def _target_of(title):
+    n = _norm(title)
+    for label, pat in TARGETS:
+        if re.search(pat, n):
+            return label
+    return None
+
+_MULTI = re.compile(r"^(Duo|Trio) Buteurs\s*-\s*(.+)$", re.I)
+
+def _players(title):
+    m = _MULTI.match(title or "")
+    if not m:
+        return None
+    return " + ".join(x.strip() for x in m.group(2).split("+"))
+
+def _merge(d, s):
+    for k, v in s.items():
+        if isinstance(v, dict) and isinstance(d.get(k), dict):
+            _merge(d[k], v)
+        else:
+            d[k] = v
+    return d
+
+def _catalog(blobs):
+    cat = {}
+    for b in blobs:
+        for part in str(b).split("\x1e"):
+            p = part.strip()
+            if not p.startswith("42"):
+                continue
+            try:
+                arr = json.loads(p[2:])
+            except Exception:
+                continue
+            if isinstance(arr, list) and len(arr) >= 2 and isinstance(arr[1], dict):
+                _merge(cat, arr[1])
+    return cat
+
+async def _capture(url, wait_ms=WAIT_MS):
+    from playwright.async_api import async_playwright
+    frames, resps = [], []
+    dec = lambda p: p.decode("utf-8", "ignore") if isinstance(p, (bytes, bytearray)) else p
+    async with async_playwright() as pw:
+        br = await pw.chromium.launch(headless=True,
+            args=["--no-sandbox", "--disable-blink-features=AutomationControlled"])
+        ctx = await br.new_context(locale="fr-FR", timezone_id="Europe/Paris",
+                                   user_agent=UA, viewport={"width":1400,"height":900})
+        page = await ctx.new_page()
+        page.on("websocket", lambda ws: ws.on("framereceived", lambda p: frames.append(dec(p))))
+        page.on("response", lambda r: resps.append(r) if "socket.io" in r.url else None)
+        await page.goto(url, wait_until="domcontentloaded", timeout=90000)
+        await page.wait_for_timeout(wait_ms)
+        bodies = []
+        for r in resps:
+            try:
+                bodies.append(await r.text())
+            except Exception:
+                pass
+        await br.close()
+    return _catalog(frames + bodies)
+
+def list_nhl_matches():
+    cat = _run(_capture(HOME_URL, 12000))
+    out = [{"match_id": m.get("matchId"), "title": m.get("title"),
+            "start_ts": m.get("matchStart")}
+           for m in (cat.get("matches") or {}).values()
+           if isinstance(m, dict) and m.get("tournamentId") == NHL_TOURNAMENT_ID]
+    return sorted(out, key=lambda x: x["start_ts"] or 0)
+
+def fetch_match_markets(match_id):
+    cat = _run(_capture(MATCH_URL.format(match_id=match_id)))
+    bets = cat.get("bets") or {}
+    outs = cat.get("outcomes") or {}
+    odds = cat.get("odds") or {}
+    m = (cat.get("matches") or {}).get(str(match_id)) or {}
+    rows = []
+    for b in bets.values():
+        if not isinstance(b, dict) or b.get("matchId") != match_id:
+            continue
+        title = b.get("betTitle") or b.get("betTypeName")
+        tgt = _target_of(title)
+        if not tgt:
+            continue
+        players = _players(title)
+        for oid in b.get("outcomes", []):
+            o = outs.get(str(oid)) or {}
+            v = odds.get(str(oid))
+            rows.append({
+                "match_id": match_id, "match": m.get("title"),
+                "start_ts": m.get("matchStart"), "target": tgt, "market": title,
+                "player": players or o.get("label"), "selection": o.get("label"),
+                "odds": float(v) if isinstance(v,(int,float)) and not isinstance(v,bool) else None,
+                "available": o.get("available"),
+            })
+    return rows
+
+def dedupe(rows):
+    best = {}
+    for r in rows:
+        if r["odds"] is None:
+            continue
+        k = (r["match_id"], r["target"], r["player"], r["selection"])
+        if k not in best or r["odds"] > best[k]["odds"]:
+            best[k] = r
+    return sorted(best.values(), key=lambda x: (x["match_id"], x["target"], str(x["player"])))
+
+def refresh_odds(progress=True):
+    from datetime import datetime, timezone
+    matches = list_nhl_matches()
+    rows = []
+    for i, m in enumerate(matches):
+        if progress:
+            print("  [%d/%d] %s" % (i+1, len(matches), m["title"]), flush=True)
+        if i:
+            time.sleep(6)
+        rows.extend(fetch_match_markets(m["match_id"]))
+    rows = dedupe(rows)
+    for r in rows:
+        if r.get("start_ts"):
+            r["start_iso"] = datetime.fromtimestamp(r["start_ts"], timezone.utc).isoformat()
+    return {"updated_at": datetime.now(timezone.utc).isoformat(),
+            "matches": matches, "outcomes": rows}
