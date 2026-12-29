@@ -12,8 +12,8 @@ WAIT_MS = 18000
 
 TARGETS = [
     ("Buteur", r"^buteur$"),
-    ("1 passe ou plus", r"^passes decisives du joueur : 1 ou plus$"),
-    ("1 point ou plus", r"^points du joueur : 1 ou plus$"),
+    ("1 passe ou plus", r"^(?:passes decisives du joueur\s*:\s*1\s*(?:ou plus|\+)|1 passe(?: decisive)? ou plus|au moins 1 passe decisive)$"),
+    ("1 point ou plus", r"^(?:points du joueur\s*:\s*1\s*(?:ou plus|\+)|1 point ou plus|au moins 1 point)$"),
     ("2 buts ou plus", r"^marque 2 buts ou plus$"),
     ("3 buts ou plus", r"^marque 3 buts ou plus$"),
     ("2 passes ou plus", r"^passes decisives du joueur : 2 ou plus$"),
@@ -196,6 +196,10 @@ def fetch_match_markets(match_id):
         title = b.get("betTitle") or b.get("betTypeName")
         tgt = _target_of(title)
         if not tgt:
+            # Diagnostic ciblé des intitulés Winamax proches des marchés 1+.
+            norm_title = _norm(title or "")
+            if re.search(r"point|passe|assist", norm_title):
+                print("Winamax marché non reconnu:", repr(title), flush=True)
             continue
         players = _players(title)
         for oid in b.get("outcomes", []):
