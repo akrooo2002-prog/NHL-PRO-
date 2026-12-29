@@ -102,12 +102,42 @@ async def _capture(url, wait_ms=WAIT_MS):
         await br.close()
     return _catalog(frames + bodies)
 
+def _home_catalog():
+    return _run(_capture(HOME_URL, 18000))
+
 def list_nhl_matches():
-    cat = _run(_capture(HOME_URL, 12000))
-    out = [{"match_id": m.get("matchId"), "title": m.get("title"),
-            "start_ts": m.get("matchStart")}
-           for m in (cat.get("matches") or {}).values()
-           if isinstance(m, dict) and m.get("tournamentId") == NHL_TOURNAMENT_ID]
+    cat = _home_catalog()
+    matches = cat.get("matches") or {}
+    out = []
+    for key, m in matches.items():
+        if not isinstance(m, dict):
+            continue
+        tid = m.get("tournamentId")
+        if str(tid) == str(NHL_TOURNAMENT_ID):
+            mid = m.get("matchId") or key
+            out.append({"match_id": str(mid), "title": m.get("title"),
+                        "home": m.get("competitor1Name"), "away": m.get("competitor2Name"),
+                        "start_ts": m.get("matchStart"), "source": "tournamentId"})
+    # Winamax envoie parfois uniquement des deltas d'horloge sur la page d'accueil.
+    # Dans ce cas, les clés du dictionnaire matches restent des IDs de matchs :
+    # on les sonde individuellement et on ne conserve que ceux qui exposent des
+    # marchés propres au hockey (passes/points joueur ou tiers-temps).
+    if not out:
+        candidates = [str(k) for k, v in matches.items()
+                      if isinstance(v, dict) and str(k).isdigit()]
+        print("Winamax: fallback, sondage de %d IDs candidats" % len(candidates), flush=True)
+        for mid in candidates:
+            rows = fetch_match_markets(mid)
+            hockey_markets = {"2 passes ou plus", "3 passes ou plus",
+                              "2 points ou plus", "3 points ou plus",
+                              "1er tiers-temps - Buteur", "2e tiers-temps - Buteur",
+                              "3e tiers-temps - Buteur"}
+            if any(r.get("target") in hockey_markets for r in rows):
+                title = next((r.get("match") for r in rows if r.get("match")), "Match NHL " + mid)
+                start_ts = next((r.get("start_ts") for r in rows if r.get("start_ts")), None)
+                out.append({"match_id": mid, "title": title, "start_ts": start_ts,
+                            "source": "market-verification"})
+                print("Winamax: NHL confirmé %s — %d lignes" % (title, len(rows)), flush=True)
     return sorted(out, key=lambda x: x["start_ts"] or 0)
 
 def fetch_match_markets(match_id):
@@ -118,7 +148,7 @@ def fetch_match_markets(match_id):
     m = (cat.get("matches") or {}).get(str(match_id)) or {}
     rows = []
     for b in bets.values():
-        if not isinstance(b, dict) or b.get("matchId") != match_id:
+        if not isinstance(b, dict) or str(b.get("matchId")) != str(match_id):
             continue
         title = b.get("betTitle") or b.get("betTypeName")
         tgt = _target_of(title)
@@ -153,9 +183,9 @@ def refresh_odds(progress=True):
     rows = []
     for i, m in enumerate(matches):
         if progress:
-            print("  [%d/%d] %s" % (i+1, len(matches), m["title"]), flush=True)
+            print("  [%d/%d] %s" % (i+1, len(matches), m.get("title") or m["match_id"]), flush=True)
         if i:
-            time.sleep(6)
+            time.sleep(4)
         rows.extend(fetch_match_markets(m["match_id"]))
     rows = dedupe(rows)
     for r in rows:
