@@ -2222,13 +2222,12 @@ function nomJoueur(p){
   return n || (p&&p.id ? "Joueur NHL #"+p.id : "Nom indisponible");
 }
 function cotesWinamaxPour(nom){
-  const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z ]/g," ").replace(/\s+/g," ").trim();
+  const norm=s=>String(s||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z ]/g," ").replace(/\\s+/g," ").trim();
   if(!S.winamax||!Array.isArray(S.winamax.outcomes)) return [];
-  const n=norm(nom), last=n.split(" ").pop();
-  return S.winamax.outcomes.filter(o=>{
-    const op=norm(o.player);
-    return o.odds!=null && (op===n || (last.length>3 && op.split(" ").pop()===last));
-  }).slice(0,12);
+  const n=norm(nom);
+  if(!n) return [];
+  // Correspondance stricte : le nom seul pouvait attribuer la cote au mauvais joueur.
+  return S.winamax.outcomes.filter(o=>o.odds!=null && norm(o.player)===n).slice(0,12);
 }
 function ligneParis(p,g,mk,index){
   const away=p.abbr===g.away, data=p[mk], nom=nomJoueur(p);
@@ -3167,41 +3166,6 @@ if(typeof navigator!=="undefined"&&"serviceWorker" in navigator
   });
 }
 </script>
-<!-- WINAMAX_ODDS:START -->
-<div id="cotes-winamax" style="margin-top:24px"></div>
-<script>
-(async () => {
-  const zone = document.getElementById("cotes-winamax");
-  const sources = ["data/winamax_nhl_odds.json", "https://raw.githubusercontent.com/akrooo2002-prog/NHL-PRO-/main/data/winamax_nhl_odds.json"];
-  let data = null;
-  for (const s of sources) {
-    try {
-      const r = await fetch(s + "?t=" + Date.now());
-      if (r.ok) { data = await r.json(); break; }
-    } catch (e) {}
-  }
-  if (!data) { zone.innerHTML = "<p>Cotes indisponibles.</p>"; return; }
-  const rows = (data.outcomes || []).filter(o => o.odds != null);
-  if (!rows.length) { zone.innerHTML = "<p>Aucune cote.</p>"; return; }
-  const parMatch = {};
-  for (const o of rows) {
-    const m = (parMatch[o.match_id] ??= { titre: o.match, joueurs: {} });
-    (m.joueurs[o.player] ??= []).push(o);
-  }
-  let h = '<p style="font-size:12px;opacity:.6">Mis a jour : '
-        + new Date(data.updated_at).toLocaleString("fr-FR") + '</p>';
-  for (const m of Object.values(parMatch)) {
-    h += '<h3 style="margin:18px 0 6px">' + m.titre + '</h3>';
-    for (const [joueur, cotes] of Object.entries(m.joueurs)) {
-      h += '<div style="margin:6px 0"><b>' + joueur + '</b><ul style="margin:4px 0 0 18px">';
-      for (const c of cotes)
-        h += '<li>' + c.target + ' - ' + c.selection + ' : <b>' + c.odds + '</b></li>';
-      h += '</ul></div>';
-    }
-  }
-  zone.innerHTML = h;
-})();
-</script>
-<!-- WINAMAX_ODDS:END -->
+
 </body>
 </html>
