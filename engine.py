@@ -1449,7 +1449,7 @@ def run(raw):
                 candidates=[]
                 for row in rows:
                     if row.get("target")!=target: continue
-                    raw_names=re.split(r"\\s+(?:ou|et)\\s+|\\s*\\+\\s*",str(row.get("player") or ""),flags=re.I)
+                    raw_names=re.split(r"\s+(?:ou|et)\s+|\s*\+\s*",str(row.get("player") or ""),flags=re.I)
                     found=[resolve_short(n.strip()) for n in raw_names if n.strip()]
                     if len(found)==len(members) and all(found) and {wx_norm(p["name"]) for p in found}==wanted:
                         candidates.append(row)
