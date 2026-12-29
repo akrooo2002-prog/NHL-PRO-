@@ -102,8 +102,49 @@ async def _capture(url, wait_ms=WAIT_MS):
         await br.close()
     return _catalog(frames + bodies)
 
+def _socketio_request(route, timeout=30):
+    """Demande explicitement un catalogue Winamax via l'événement Socket.IO 'm'."""
+    import threading
+    import uuid
+    import socketio
+
+    client = socketio.Client(reconnection=False, logger=False, engineio_logger=False)
+    received = threading.Event()
+    result = {}
+    request_id = str(uuid.uuid4())
+
+    @client.on("m")
+    def on_message(data):
+        if not isinstance(data, dict):
+            return
+        if data.get("requestId") not in (None, request_id):
+            return
+        result.update(data)
+        received.set()
+
+    @client.event
+    def connect():
+        print("Winamax Socket.IO: connecté, demande", route, flush=True)
+        client.emit("m", {"requestId": request_id, "route": route})
+
+    try:
+        client.connect(
+            "https://sports-eu-west-3.winamax.fr",
+            transports=["websocket"],
+            socketio_path="/uof-sports-server/socket.io/",
+            wait_timeout=20,
+            headers={"Origin": "https://www.winamax.fr", "User-Agent": UA},
+        )
+        if not received.wait(timeout):
+            raise TimeoutError("Winamax n'a pas répondu à la route " + route)
+        return result
+    finally:
+        if client.connected:
+            client.disconnect()
+
 def _home_catalog():
-    return _run(_capture(HOME_URL, 18000))
+    # Winamax envoie souvent des deltas au navigateur. On demande ici le snapshot complet.
+    return _socketio_request("tournament:%s" % NHL_TOURNAMENT_ID, timeout=30)
 
 def list_nhl_matches():
     cat = _home_catalog()
