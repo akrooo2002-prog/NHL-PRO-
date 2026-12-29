@@ -2255,7 +2255,7 @@ function ligneParis(p,g,mk,index){
   const shown=exact.length?exact:wx.filter(o=>mk==="pointeur"?/points ou plus/.test(o.target):mk==="passeur"?/passes ou plus/.test(o.target):o.target==="Buteur");
   const oddsBox=el("div","winamax-player-odds");
   const exactLabel=exact.length?"COTE DU PARI ANALYSÉ":"COTES ALTERNATIVES DISPONIBLES";
-  oddsBox.innerHTML='<div class="winamax-odds-title">'+exactLabel+' <span>MAJ '+esc(S.winamax.updated_at?new Date(S.winamax.updated_at).toLocaleString("fr-FR"):"")+'</span></div>'
+  oddsBox.innerHTML='<div class="winamax-odds-title">'+exactLabel+' <span>MAJ '+esc(S.winamax&&S.winamax.updated_at?new Date(S.winamax.updated_at).toLocaleString("fr-FR"):"")+'</span></div>'
     +(shown.length?shown.map(o=>'<div class="winamax-odd-row"><span>'+esc(o.target)+' · '+esc(o.selection||"")+(o.value?' · 🔥 VALUE':"")+'</span><b>'+Number(o.odds).toFixed(2)+'</b></div>').join("")
     :'<div class="winamax-no-odds">Aucune cote Winamax exacte pour ce marché. Aucune cote de substitution n’est utilisée.</div>');
   card.appendChild(oddsBox);
