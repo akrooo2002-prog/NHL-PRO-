@@ -23,6 +23,12 @@ on:
     # (Daily Faceoff) — chaque passage capte les nouvelles confirmations.
     - cron: "7 */2 * * *"
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Publier sur Cloudflare après validation complète"
+        required: false
+        default: false
+        type: boolean
   # schedule:
   #   - cron: "10 7 * * *"     # 07 h 10 UTC
   #   - cron: "10 19 * * *"    # 19 h 10 UTC
@@ -53,11 +59,8 @@ jobs:
       - name: Collecte Winamax avant les calculs
         run: |
           set -e
-          if timeout 600s python3 scripts/refresh.py; then
-            echo "Collecte Winamax fraîche terminée."
-          else
-            echo "::warning::Winamax inaccessible ou trop lent après 10 min; réutilisation du dernier fichier vérifié."
-          fi
+          timeout 600s python3 scripts/refresh.py
+          echo "Collecte Winamax fraîche terminée."
           python3 - <<'PY'
           import json, os
           from datetime import datetime, timezone
@@ -186,7 +189,7 @@ jobs:
 
       # Le site est publié sur Cloudflare Pages. Aucune clé n'entre dans les fichiers publiés.
       - name: Publication Cloudflare Pages
-        if: success()
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.deploy == true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
