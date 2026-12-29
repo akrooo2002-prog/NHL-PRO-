@@ -63,8 +63,8 @@ def propositions(g):
                 and "absent" not in p["flags"]]
         for p in sorted(rows, key=lambda p: p[mk]["rank"])[:n]:
             wx = p.get("winamaxOdds") or []
-            cible = {"buteur": {"Buteur"}, "pointeur": {"2 points ou plus", "3 points ou plus"},
-                     "passeur": {"2 passes ou plus", "3 passes ou plus"},
+            cible = {"buteur": {"Buteur"}, "pointeur": {"1 point ou plus", "2 points ou plus", "3 points ou plus"},
+                     "passeur": {"1 passe ou plus", "2 passes ou plus", "3 passes ou plus"},
                      "doubleButeur": {"2 buts ou plus"}, "tripleButeur": {"3 buts ou plus"},
                      "doublePointeur": {"2 points ou plus"}, "triplePointeur": {"3 points ou plus"}}.get(mk, set())
             cotes = [o for o in wx if o.get("target") in cible]
