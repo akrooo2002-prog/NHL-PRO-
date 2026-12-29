@@ -53,10 +53,10 @@ jobs:
       - name: Collecte Winamax avant les calculs
         run: |
           set -e
-          if timeout 45s python3 scripts/refresh.py; then
+          if timeout 600s python3 scripts/refresh.py; then
             echo "Collecte Winamax fraîche terminée."
           else
-            echo "::warning::Winamax inaccessible ou trop lent; réutilisation du dernier fichier vérifié."
+            echo "::warning::Winamax inaccessible ou trop lent après 10 min; réutilisation du dernier fichier vérifié."
           fi
           python3 - <<'PY'
           import json, os
