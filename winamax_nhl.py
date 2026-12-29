@@ -112,10 +112,8 @@ def list_nhl_matches():
            for m in catalog_matches.values()
            if isinstance(m, dict) and str(m.get("tournamentId")) == str(NHL_TOURNAMENT_ID)]
     if not out:
-        samples = list(catalog_matches.values())[:6]
-        print(f"Winamax diagnostic: {len(catalog_matches)} matchs dans le catalogue; "
-              f"tournois détectés={tournament_ids}; clés reçues={sorted(cat.keys())}; "
-              f"exemples matchs={samples}", flush=True)
+        samples = [{"id": k, "keys": sorted(v.keys()), "data": v} for k, v in catalog_matches.items() if isinstance(v, dict)]
+        print("WINAMAX_FULL_MATCH_DIAGNOSTIC=" + json.dumps({"count": len(catalog_matches), "tournament_ids": tournament_ids, "catalog_keys": sorted(cat.keys()), "matches": samples}, ensure_ascii=False, default=str), flush=True)
     return sorted(out, key=lambda x: x["start_ts"] or 0)
 
 def fetch_match_markets(match_id):
