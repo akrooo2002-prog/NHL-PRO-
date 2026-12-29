@@ -104,16 +104,10 @@ async def _capture(url, wait_ms=WAIT_MS):
 
 def list_nhl_matches():
     cat = _run(_capture(HOME_URL, 12000))
-    catalog_matches = cat.get("matches") or {}
-    tournament_ids = sorted({str(m.get("tournamentId")) for m in catalog_matches.values()
-                             if isinstance(m, dict) and m.get("tournamentId") is not None})
     out = [{"match_id": m.get("matchId"), "title": m.get("title"),
             "start_ts": m.get("matchStart")}
-           for m in catalog_matches.values()
-           if isinstance(m, dict) and str(m.get("tournamentId")) == str(NHL_TOURNAMENT_ID)]
-    if not out:
-        samples = [{"id": k, "keys": sorted(v.keys()), "data": v} for k, v in catalog_matches.items() if isinstance(v, dict)]
-        print("WINAMAX_FULL_MATCH_DIAGNOSTIC=" + json.dumps({"count": len(catalog_matches), "tournament_ids": tournament_ids, "catalog_keys": sorted(cat.keys()), "matches": samples}, ensure_ascii=False, default=str), flush=True)
+           for m in (cat.get("matches") or {}).values()
+           if isinstance(m, dict) and m.get("tournamentId") == NHL_TOURNAMENT_ID]
     return sorted(out, key=lambda x: x["start_ts"] or 0)
 
 def fetch_match_markets(match_id):
