@@ -94,8 +94,45 @@ jobs:
           python3 test_match.py
           python3 audit_calibration.py --selftest
           python3 audit_calibration.py --min-train 100 --min-test 30
-          sed -n '/^<script>$/,/^<\/script>$/p' app.html | sed '1d;$d' > /tmp/app-inline.js
-          node --check /tmp/app-inline.js
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class InlineScripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.external = False
+                  self.parts = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      self.active = True
+                      self.external = any(k.lower() == "src" for k, _ in attrs)
+                      self.parts = []
+
+              def handle_data(self, data):
+                  if self.active and not self.external:
+                      self.parts.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.active:
+                      if not self.external:
+                          self.scripts.append("".join(self.parts))
+                      self.active = False
+                      self.external = False
+
+          parser = InlineScripts()
+          parser.feed(Path("app.html").read_text(encoding="utf-8"))
+          assert parser.scripts, "aucun script inline trouvé dans app.html"
+          for i, script in enumerate(parser.scripts, 1):
+              Path(f"/tmp/app-inline-{i}.js").write_text(script, encoding="utf-8")
+          print(f"{len(parser.scripts)} script(s) inline extraits")
+          PY
+          for script in /tmp/app-inline-*.js; do
+            node --check "$script"
+          done
           node worker/test_odds.js
           node --check worker/telegram.js
 
