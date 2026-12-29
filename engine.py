@@ -1414,7 +1414,7 @@ def run(raw):
             for row in pr:
                 target = row.get("target")
                 prob = None
-                if target == "Buteur": prob = player.get("buteur",{}).get("prob",0)/100
+                if target == "Buteur": prob = player.get("buteur",{}).get("prob",0)
                 elif target == "2 buts ou plus": prob = poisson_geq(lm.get("g") or 0,2)
                 elif target == "3 buts ou plus": prob = poisson_geq(lm.get("g") or 0,3)
                 elif target == "2 passes ou plus": prob = poisson_geq(lm.get("a") or 0,2)
@@ -1425,7 +1425,7 @@ def run(raw):
                     prob = 1-math.exp(-max(0,lm.get("g") or 0)/3)
                 elif target == "Buteur et son equipe gagne":
                     team_side = "home" if player.get("abbr")==game["home"] else "away"
-                    prob = (player.get("buteur",{}).get("prob",0)/100) * (game.get("match",{}).get("ml",{}).get(team_side,0)/100)
+                    prob = (player.get("buteur",{}).get("prob",0)/100) * (game.get("match",{}).get("ml",{}).get(team_side,0))
                 enriched.append(wx_price(row,prob))
             player["winamaxOdds"] = enriched
             player["winamaxByMarket"] = {r["target"]:r for r in enriched}
@@ -1456,7 +1456,7 @@ def run(raw):
                 for row in candidates:
                     prob=None
                     if target in ("Double chance buteur","Triple chance buteur"):
-                        ps=[p.get("buteur",{}).get("prob",0)/100 for p in matched]
+                        ps=[p.get("buteur",{}).get("prob",0) for p in matched]
                         prob=1-math.prod(1-x for x in ps)
                     elif target in ("Duo buteurs","Trio buteurs"):
                         sel=wx_norm(row.get("selection"))
