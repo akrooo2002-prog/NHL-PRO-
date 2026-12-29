@@ -1,11 +1,9 @@
 name: refresh-winamax-odds
 
 on:
+  # Scrape manuel uniquement : un simple commit de code ne doit pas
+  # déclencher une nouvelle collecte Winamax.
   workflow_dispatch:
-  push:
-    paths:
-      - 'winamax_nhl.py'
-      - '.github/workflows/odds.yml'
 
 permissions:
   contents: write
