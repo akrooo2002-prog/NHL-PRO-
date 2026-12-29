@@ -62,8 +62,14 @@ def propositions(g):
         rows = [p for p in g["players"] if p.get(mk) and p[mk].get("rank")
                 and "absent" not in p["flags"]]
         for p in sorted(rows, key=lambda p: p[mk]["rank"])[:n]:
+            wx = p.get("winamaxOdds") or []
+            cible = {"buteur": {"Buteur"}, "pointeur": {"2 points ou plus", "3 points ou plus"},
+                     "passeur": {"2 passes ou plus", "3 passes ou plus"},
+                     "doubleButeur": {"2 buts ou plus"}, "tripleButeur": {"3 buts ou plus"},
+                     "doublePointeur": {"2 points ou plus"}, "triplePointeur": {"3 points ou plus"}}.get(mk, set())
+            cotes = [o for o in wx if o.get("target") in cible]
             ajoute(mk, p["id"], p["name"], p[mk]["prob"], pid=p["id"], eq=p["abbr"],
-                   palier=p[mk].get("palier"))
+                   palier=p[mk].get("palier"), winamaxOdds=cotes)
     for mk, champ in (("outsiderButeur", "outsidersButeur"),
                       ("outsiderPointeur", "outsidersPointeur"),
                       ("outsiderPasseur", "outsidersPasseur")):
@@ -76,7 +82,8 @@ def propositions(g):
             if c:
                 sep = " + " if EQUIPE[mk] == 2 else " ou "
                 ajoute(mk, g[cote], sep.join(m["name"] for m in c["members"]), c["prob"],
-                       pids=[m["id"] for m in c["members"]], eq=g[cote], palier=c.get("palier"))
+                       pids=[m["id"] for m in c["members"]], eq=g[cote], palier=c.get("palier"),
+                       winamaxOdds=c.get("winamaxOdds") or [])
     m = g.get("match")
     if m:
         for mk, lab in (("ml", "fin de match"), ("wmx", "garantie Winamax 3 buts")):
