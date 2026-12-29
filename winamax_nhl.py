@@ -12,6 +12,8 @@ WAIT_MS = 18000
 
 TARGETS = [
     ("Buteur", r"^buteur$"),
+    ("1 passe ou plus", r"^passes decisives du joueur : 1 ou plus$"),
+    ("1 point ou plus", r"^points du joueur : 1 ou plus$"),
     ("2 buts ou plus", r"^marque 2 buts ou plus$"),
     ("3 buts ou plus", r"^marque 3 buts ou plus$"),
     ("2 passes ou plus", r"^passes decisives du joueur : 2 ou plus$"),
