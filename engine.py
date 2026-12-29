@@ -1415,6 +1415,8 @@ def run(raw):
                 target = row.get("target")
                 prob = None
                 if target == "Buteur": prob = player.get("buteur",{}).get("prob",0)
+                elif target == "1 passe ou plus": prob = poisson_geq(lm.get("a") or 0,1)
+                elif target == "1 point ou plus": prob = poisson_geq(lm.get("pts") or 0,1)
                 elif target == "2 buts ou plus": prob = poisson_geq(lm.get("g") or 0,2)
                 elif target == "3 buts ou plus": prob = poisson_geq(lm.get("g") or 0,3)
                 elif target == "2 passes ou plus": prob = poisson_geq(lm.get("a") or 0,2)
