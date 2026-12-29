@@ -841,6 +841,7 @@ async function chargerDonnees(){
   S.date=S.d?(S.dateChoisie?S.date:dateActive()):S.date;
   header(); render();
   S.direct=null; lireGardiens();
+  S.compos=null; lireCompos();
   return S.d;
 }
 
@@ -1014,6 +1015,105 @@ if(typeof window!=="undefined"&&window.addEventListener){
   if(typeof setInterval!=="undefined") setInterval(()=>{ if(!document.hidden) lireGardiens(); },600000);
 }
 
+/* ---------- compos probables lues en direct (fonction Cloudflare /api/compos) ---------- */
+const nomColle=s=>nomSimple(s).replace(/ +/g," ");
+function equipesProches(){
+  const fin=Date.now()+36*3600000;
+  return [...new Set((S.d.games||[]).filter(g=>{const t=Date.parse(g.startUtc);return t>Date.now()&&t<fin;})
+    .flatMap(g=>[g.home,g.away]))].sort();
+}
+async function lireCompos(){
+  if(!S.d||!SUR_HTTP||(S.compos&&Date.now()-S.compos.vu<240000)) return;
+  const eq=equipesProches(); if(!eq.length) return;
+  try{
+    const r=await fetch("/api/compos?eq="+eq.join(","));
+    if(!r.ok) return;
+    const j=await r.json();
+    if(!j.equipes) return;
+    const avant=JSON.stringify((S.compos&&S.compos.equipes)||{});
+    S.compos={vu:Date.now(),lu:j.lu,equipes:j.equipes};
+    if(JSON.stringify(j.equipes)!==avant&&S.tab!=="results") render();
+  }catch(e){ /* hors ligne ou source indisponible : aucune compo affichée */ }
+}
+/* La compo ne vaut que pour le prochain match de l'équipe, si elle est récente et complète. */
+function compoEquipe(g,abbr){
+  const c=S.compos&&S.compos.equipes[abbr]; if(!c||!g) return null;
+  const debut=Date.parse(g.startUtc), maj=Date.parse(c.maj);
+  if(!(debut>Date.now())||!(debut-maj<48*3600000)) return null;
+  if(S.d.games.some(x=>{const t=Date.parse(x.startUtc);
+    return t>Date.now()&&t<debut&&(x.home===abbr||x.away===abbr);})) return null;
+  return c.joueurs.filter(j=>j.l).length>=18?c:null;
+}
+function compoDe(g,p){
+  const c=p&&compoEquipe(g,p.abbr); if(!c) return null;
+  const n=nomColle(p.name);
+  let j=c.joueurs.find(x=>nomColle(x.n)===n);
+  if(!j){                                   // diminutifs : même nom de famille et même initiale
+    const fin=n.split(" ").slice(1).join(" ");
+    const l=c.joueurs.filter(x=>{const m=nomColle(x.n);return m[0]===n[0]&&m.split(" ").slice(1).join(" ")===fin;});
+    if(l.length===1) j=l[0];
+  }
+  return j&&!j.out&&(j.l||j.pp)?j:{out:true};
+}
+const roles=j=>!j?"":j.out?"hors compo":[j.l,j.pp?"PP"+j.pp:"",j.doute?"incertain":""].filter(Boolean).join(" · ");
+function pastilleCompo(j){
+  return j?' <span class="pill '+(j.out?"r":j.doute?"v":"n")+'">'+esc(roles(j))+'</span>':"";
+}
+const jeuDe=gid=>(S.d.games||[]).find(x=>x.id===gid);
+const joueursDe=g=>(g&&(g.players||(S.complets[g.id]||{}).players))||[];
+function horsCompo(g,pid){
+  const j=compoDe(g,joueursDe(g).find(x=>x.id===pid));
+  return !!(j&&j.out);
+}
+const indispo=(gid,pid)=>isAbsent(gid,pid)||horsCompo(jeuDe(gid),pid);
+
+/* Un joueur absent d'un ticket est remplacé par le meilleur disponible du même match
+   et du même marché ; la chance du ticket est ajustée dans la même proportion. */
+const marcheDe=mk=>/^outsider/.test(mk)?mk.slice(8).toLowerCase():["multi","double","triple"].includes(mk)?"buteur":mk;
+function parmi(liste){ return 1-liste.reduce((q,v)=>q*(1-v),1); }
+function corriger(t){
+  if(!t.legs.some(l=>(l.pids||[]).some(id=>indispo(l.gid,id)))) return t;
+  const pris=new Set(t.legs.flatMap(l=>l.pids||[])), changes=[];
+  let ratio=1;
+  const legs=[];
+  for(const l of t.legs){
+    const sortis=(l.pids||[]).filter(id=>indispo(l.gid,id));
+    if(!sortis.length){ legs.push(l); continue; }
+    const g=jeuDe(l.gid), tous=joueursDe(g), mk=marcheDe(l.mk);
+    const pids=l.pids.slice(), avant=[];
+    let nom=l.nom;
+    for(const id of sortis){
+      const ancien=tous.find(x=>x.id===id);
+      if(!ancien||!ancien[mk]) return null;
+      const libres=tous.filter(x=>x[mk]&&x[mk].rank&&!pris.has(x.id)&&!indispo(l.gid,x.id)
+          &&!(x.flags||[]).includes("absent")&&!x.recrue)
+        .sort((a,b)=>(b.abbr===ancien.abbr)-(a.abbr===ancien.abbr)||b[mk].prob-a[mk].prob);
+      const neuf=libres[0]; if(!neuf) return null;
+      pris.add(neuf.id); pids[pids.indexOf(id)]=neuf.id;
+      nom=nom.replace(ancien.name,neuf.name);
+      avant.push(ancien.name+" → "+neuf.name);
+    }
+    const proba=ids=>parmi(ids.map(id=>((tous.find(x=>x.id===id)||{})[mk]||{}).prob||0));
+    const p0=proba(l.pids), p1=proba(pids), r=p0>0?p1/p0:1;
+    ratio*=r;
+    changes.push(...avant);
+    legs.push({...l,pids,nom,outsider:false,...(l.prob!=null?{prob:Math.min(0.97,l.prob*r)}:{})});
+  }
+  const neuf={...t,legs,prob:Math.min(0.97,t.prob*ratio),
+    note:(t.note?t.note+" · ":"")+"🔁 compo : "+changes.join(", ")+" (chance réestimée)"};
+  if(t.auMoins){                                  // système : loi du nombre de sélections qui passent
+    let d=[1];
+    legs.forEach(l=>{const q=l.prob||0, n=Array(d.length+1).fill(0);
+      d.forEach((v,i)=>{n[i]+=v*(1-q);n[i+1]+=v*q;}); d=n;});
+    neuf.auMoins=d.map((_,k)=>d.slice(k).reduce((a,b)=>a+b,0));
+  }
+  return neuf;
+}
+if(typeof window!=="undefined"&&window.addEventListener){
+  window.addEventListener("visibilitychange",()=>{ if(!document.hidden) lireCompos(); });
+  if(typeof setInterval!=="undefined") setInterval(()=>{ if(!document.hidden) lireCompos(); },300000);
+}
+
 /* ============ moteur client (recalcul si gardien corrigé / absent) ============ */
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function effG(game){
@@ -1080,6 +1180,13 @@ function effG(game){
     if(!isAbsent(g.id,p.id)) return;
     if(!p.flags.includes("manuel_absent")) p.flags.push("manuel_absent");
     p.buteur.prob*=0.30; p.passeur.prob*=0.30; p.pointeur.prob*=0.30;
+  });
+  // absent de la compo probable : sorti de tous les classements
+  g.players.forEach(p=>{
+    const j=compoDe(g,p);
+    if(!j||!j.out) return;
+    ["buteur","passeur","pointeur","doubleButeur","tripleButeur","doublePointeur","triplePointeur"]
+      .forEach(mk=>{if(p[mk]){p[mk]={...p[mk],prob:0,rank:null};}});
   });
   for(const mk of MKS){
     g.players.forEach(p=>{
@@ -1328,7 +1435,12 @@ function ligneGardiens(g){
   return '<div class="gk-line">'+[["home","away"],["away","home"]].map(([moi,face])=>{
     const gk=g.ctx[face].goalie;
     return '<div><b>'+esc(g[moi])+'</b> '+esc((gk&&gk.name)||"gardien inconnu")+" "+statutGardien(gk)+"</div>";
-  }).join("")+"</div>";
+  }).join("")+ligneCompos(g)+"</div>";
+}
+function ligneCompos(g){
+  const l=[g.home,g.away].map(ab=>{const c=compoEquipe(g,ab); if(!c) return null;
+    return ab+" "+new Date(c.maj).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});}).filter(Boolean);
+  return l.length?'<div>📋 Compo probable prise en compte : '+esc(l.join(" · "))+'</div>':"";
 }
 function barres(n){
   return '<span class="signal s'+n+'" role="img" aria-label="'+n+' barre(s) sur 4">'
@@ -1360,7 +1472,8 @@ function ligneJambe(p){
   const g=S.d.games.find(x=>x.id===p.gid);
   const d=el("button","leg");
   d.type="button";
-  d.innerHTML='<span class="leg-main"><b>'+esc(p.nom)+'</b><small>'+esc(MKN[p.mk]||p.mk)+" · "+esc(affiche(p.match))
+  const compo=p.res?"":(p.pids||[]).map(id=>roles(compoDe(g,joueursDe(g).find(x=>x.id===id)))).filter(Boolean).join(" / ");
+  d.innerHTML='<span class="leg-main"><b>'+esc(p.nom)+'</b><small>'+(compo?esc(compo)+" · ":"")+esc(MKN[p.mk]||p.mk)+" · "+esc(affiche(p.match))
     +(p.debut?" · "+heureFr(p.debut):"")+'</small></span><span class="leg-side">'+(ICONE[p.res]||(p.prob!=null?"<b>"+pcent(p.prob)+"</b>":""))+"</span>";
   if(g) d.onclick=()=>goDetail(g.id); else d.disabled=true;
   return d;
@@ -1392,15 +1505,15 @@ function carteCombine(t){
 }
 /* les MyMatch d'un match, prêts à afficher ; un joueur déclaré absent retire le ticket */
 function jackpotsDe(g){
-  return (g.jackpots||[]).filter(t=>!t.legs.some(l=>(l.pids||[]).some(id=>isAbsent(g.id,id))))
-    .map(t=>({...t,type:"jackpot",match:g.home+" - "+g.away,
-      legs:t.legs.map(l=>({...l,gid:g.id,match:g.home+" - "+g.away,debut:g.startUtc}))}));
+  return (g.jackpots||[])
+    .map(t=>corriger({...t,type:"jackpot",match:g.home+" - "+g.away,
+      legs:t.legs.map(l=>({...l,gid:g.id,match:g.home+" - "+g.away,debut:g.startUtc}))})).filter(Boolean);
 }
 /* le meilleur outsider de chaque marché, sans répéter un joueur */
 function outsidersDe(g){
   const pris=new Set(), out=[];
   [["buteur","outsidersButeur"],["pointeur","outsidersPointeur"],["passeur","outsidersPasseur"]].forEach(([mk,cle])=>{
-    const o=(g[cle]||[]).find(x=>!pris.has(x.id)&&!isAbsent(g.id,x.id));
+    const o=(g[cle]||[]).find(x=>!pris.has(x.id)&&!indispo(g.id,x.id));
     const p=o&&g.players.find(x=>x.id===o.id);
     if(p){ pris.add(p.id); out.push({mk,p}); }
   });
@@ -1415,8 +1528,8 @@ async function rCombines(m){
   let d;
   try{ d=await apiFetch("data/combines.json",null,30000).then(r=>r.json()); }
   catch(e){ m.appendChild(el("div","card",'<p class="note">Combinés indisponibles pour le moment.</p>')); return; }
-  const tous=(d.combines||[]).filter(t=>t.date===S.date&&t.legs.every(p=>Date.parse(p.debut)>Date.now()
-    &&!(p.pids||[]).some(id=>isAbsent(p.gid,id))));
+  const tous=(d.combines||[]).filter(t=>t.date===S.date&&t.legs.every(p=>Date.parse(p.debut)>Date.now()))
+    .map(corriger).filter(Boolean);
   const grands=tous.filter(t=>t.type==="jackpot"), liste=tous.filter(t=>t.type!=="jackpot");
   if(!tous.length&&!jp.length){ m.appendChild(el("div","card",'<p class="note">Pas de combiné pour cette soirée : matchs commencés ou pas assez de matchs. Choisis une autre date.</p>')); return; }
   m.appendChild(el("p","note","Si la cote Winamax est sous la « cote juste », le pari paie moins qu'il ne risque."));
@@ -2088,7 +2201,7 @@ function ligne(p,g,mk,detail,etiquette){
     +'<span class="pill '+(away?"tA":"tH")+'">'+esc(p.abbr)+'</span>'
     +(p.recrue?' <span class="pill n">recrue</span>':"")
     +(etiquette?' <span class="pill">'+esc(etiquette)+'</span>':"")
-    +vBadge(p[mk].valeur)+confBadge(p[mk])+evTags(p)
+    +pastilleCompo(compoDe(g,p))+vBadge(p[mk].valeur)+confBadge(p[mk])+evTags(p)
     +'<span class="pr">'+pcent(p[mk].prob)+"</span>";
   b.appendChild(t);
   b.appendChild(el("div","kv",court(p,mk)));
@@ -2109,7 +2222,7 @@ function ligneParis(p,g,mk,index){
   const main=el("div","bet-card-main"), who=el("div","bet-player");
   who.appendChild(photo(nom,p.headshot,"bet-player-photo"));
   const identity=el("div","bet-player-id");
-  identity.innerHTML='<strong>'+esc(nom)+'</strong><span>'+esc(p.pos||"Joueur")+' · '+esc(p.abbr)+'</span>';
+  identity.innerHTML='<strong>'+esc(nom)+'</strong><span>'+esc(p.pos||"Joueur")+' · '+esc(p.abbr)+(compoDe(g,p)?' · '+esc(roles(compoDe(g,p))):"")+'</span>';
   who.appendChild(identity);
   const probability=el("div","bet-prob");
   probability.innerHTML='<strong>'+pcent(data.prob)+'</strong><span>Probabilité estimée</span>';
@@ -2188,10 +2301,10 @@ async function rTop(m){
           conf:cb.confidence,etoiles:cb.etoiles,valeur:cb.valeur,g});
       }));
     } else if(OC[mk]){
-      games.forEach(g=>(g[OC[mk]]||[]).forEach(o=>rows.push({txt:esc(o.name)+" — "+esc(o.mk)+" n°"+o.rank,
+      games.forEach(g=>(g[OC[mk]]||[]).filter(o=>!horsCompo(g,o.id)).forEach(o=>rows.push({txt:esc(o.name)+" — "+esc(o.mk)+" n°"+o.rank,
         ab:o.abbr,prob:o.prob,conf:o.confidence,etoiles:o.etoiles,valeur:o.valeur,g,why:o.why})));
     } else {
-      games.forEach(g=>(g.players||[]).forEach(p=>{ if(p[mk]&&p[mk].rank) rows.push({
+      games.forEach(g=>(g.players||[]).forEach(p=>{ if(p[mk]&&p[mk].rank&&!horsCompo(g,p.id)) rows.push({
         txt:esc(p.name)+" vs "+esc(p.opp),ab:p.abbr,prob:p[mk].prob,conf:p[mk].confidence,
         etoiles:p[mk].etoiles,valeur:p[mk].valeur,g}); }));
     }
@@ -2271,7 +2384,7 @@ async function rSelect(m){
     mks.forEach(([mk,lab])=>{
       c.appendChild(el("div","mk",lab));
       [["home",g.home],["away",g.away]].forEach(([side,ab])=>{
-        const list=(g.players||[]).filter(p=>p.abbr===ab&&p[mk]&&p[mk].rank)
+        const list=(g.players||[]).filter(p=>p.abbr===ab&&p[mk]&&p[mk].rank&&!horsCompo(g,p.id))
           .sort((a,b)=>a[mk].rank-b[mk].rank).slice(0,3);
         if(!list.length) return;
         c.appendChild(el("div","kv2",'<span class="pill '+(side==="away"?"tA":"tH")+'">'
@@ -2322,7 +2435,7 @@ async function rSelect(m){
      ["outsiderDoublePointeur","outsidersDoublePointeur","🎯 Outsider 2+ points — de la valeur hors du top 3"],
      ["outsiderTriplePointeur","outsidersTriplePointeur","🎯 Outsider 3+ points — de la valeur hors du top 3"]].forEach(([key,gk,lab])=>{
       if(!S.sel[key]) return;
-      const list=g[gk]||[];
+      const list=(g[gk]||[]).filter(o=>!horsCompo(g,o.id));
       if(!list.length) return;                    // personne d'éligible → rien, comme dans la fiche
       c.appendChild(el("div","mk",lab));
       list.forEach(o=>{
@@ -2520,7 +2633,7 @@ async function rDetail(m){
   outsiderGroups.forEach(([key,title,market])=>{
     const group=el("div","outsider-market-group");
     group.appendChild(el("h4",null,title+" · "+market));
-    const list=(g[key]||[]);
+    const list=(g[key]||[]).filter(o=>!horsCompo(g,o.id));
     if(!list.length){group.appendChild(el("p","note","Aucun outsider qualifié pour ce marché sur ce match."));}
     list.forEach(o=>{
       const row=el("div","pick");
@@ -2585,7 +2698,7 @@ async function rDetail(m){
 
   /* --- absences --- */
   const ab=el("div","card");
-  ab.appendChild(el("h2","Absences"));
+  ab.appendChild(el("h2",null,"Absences"));
   ab.appendChild(el("p","note","Un pari est annulé si le joueur ne joue pas. Déclarez ici un joueur "
     +"dont vous savez qu'il est absent : son indice s'effondre et le classement se recalcule."));
   const inp=el("input"); inp.type="text"; inp.placeholder="Rechercher un joueur…"; inp.value=S.search;
@@ -2593,6 +2706,9 @@ async function rDetail(m){
   ab.appendChild(inp);
   const box=el("div","chips"); ab.appendChild(box);
   const declared=g.players.filter(p=>isAbsent(g.id,p.id));
+  const sortis=g.players.filter(p=>(compoDe(g,p)||{}).out);
+  if(sortis.length) ab.appendChild(el("p","note","📋 Hors de la compo probable (retirés des classements) : "
+    +esc(sortis.map(p=>p.name).join(", "))));
   const info=el("div","kv2"); ab.appendChild(info);
   function listAb(){
     box.innerHTML="";

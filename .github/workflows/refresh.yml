@@ -152,6 +152,8 @@ jobs:
           node test_gardiens.mjs
           sleep 20
           curl -sS -m 30 -w '\nHTTP %{http_code}\n' https://refonte-apple-sports-pages.nhl-pro-site.pages.dev/api/gardiens | tail -c 1500
+          node test_compos.mjs
+          curl -sS -m 60 -w '\nHTTP %{http_code}\n' 'https://refonte-apple-sports-pages.nhl-pro-site.pages.dev/api/compos?eq=CGY,SJS,MTL' | tail -c 1500
 
       - name: Résumé
         if: always()
