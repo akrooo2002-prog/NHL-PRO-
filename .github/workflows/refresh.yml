@@ -53,13 +53,26 @@ jobs:
       - name: Collecte Winamax avant les calculs
         run: |
           set -e
-          python3 scripts/refresh.py
+          if python3 scripts/refresh.py; then
+            echo "Collecte Winamax fraîche terminée."
+          else
+            echo "::warning::Winamax inaccessible; tentative de réutilisation du dernier fichier vérifié."
+          fi
           python3 - <<'PY'
-          import json
-          p=json.load(open("data/winamax_nhl_odds.json",encoding="utf-8"))
-          n=len(p.get("outcomes") or [])
-          assert n > 0, "Aucune cote Winamax : calculs interdits"
-          print(f"{n} cotes Winamax prêtes avant le moteur.")
+          import json, os
+          from datetime import datetime, timezone
+          path="data/winamax_nhl_odds.json"
+          if not os.path.isfile(path):
+              raise SystemExit("Aucun fichier Winamax disponible : calculs annulés.")
+          p=json.load(open(path,encoding="utf-8"))
+          rows=p.get("outcomes") or []
+          if not rows:
+              raise SystemExit("Fichier Winamax vide : calculs annulés.")
+          updated=datetime.fromisoformat(p["updated_at"].replace("Z","+00:00"))
+          age=(datetime.now(timezone.utc)-updated).total_seconds()
+          if age > 10800:
+              raise SystemExit(f"Cotes Winamax trop anciennes ({age/60:.0f} min) : calculs annulés.")
+          print(f"{len(rows)} cotes Winamax prêtes avant le moteur; âge {age/60:.0f} min.")
           PY
 
       - name: Collecte des stats NHL puis moteur d'analyse
