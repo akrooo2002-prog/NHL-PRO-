@@ -109,6 +109,8 @@ async def _capture(url, wait_ms=WAIT_MS):
             except Exception:
                 pass
         await br.close()
+    print("Winamax WS samples:", [str(x)[:1200] for x in frames[:6]], flush=True)
+    print("Winamax socket response samples:", [str(x)[:500] for x in bodies[:3]], flush=True)
     cat = _catalog(frames + bodies)
     print("Winamax catalogue:", "keys", sorted(cat.keys()),
           "bets", len(cat.get("bets") or {}),
