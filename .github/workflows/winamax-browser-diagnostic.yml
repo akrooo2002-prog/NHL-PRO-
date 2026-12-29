@@ -1,0 +1,66 @@
+name: "Winamax browser diagnostic (no production)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      wait_ms:
+        description: "Wait after requesting NHL tournament data (ms)"
+        required: true
+        default: "15000"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winamax-browser-diagnostic-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  browser-test:
+    name: "Chromium on ${{ matrix.runner }}"
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - ubuntu-latest
+          - ubuntu-24.04
+          - ubuntu-22.04
+          - windows-latest
+    steps:
+      - name: Checkout diagnostic branch
+        uses: actions/checkout@v4
+        with:
+          ref: diagnostic/winamax-browser-runner
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright
+        run: python -m pip install "playwright>=1.44,<2"
+
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+        if: runner.os == 'Linux'
+
+      - name: Install Chromium (Windows)
+        run: python -m playwright install chromium
+        if: runner.os == 'Windows'
+
+      - name: Test real browser Socket.IO flow
+        env:
+          TOURNAMENT_WAIT_MS: ${{ inputs.wait_ms }}
+        run: python diag/winamax_browser_test.py
+
+      - name: Upload diagnostic result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winamax-browser-${{ matrix.runner }}-${{ github.run_id }}
+          path: winamax-browser-diagnostic.json
+          if-no-files-found: ignore
+          retention-days: 7
