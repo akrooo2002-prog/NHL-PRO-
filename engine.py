@@ -1371,60 +1371,104 @@ def run(raw):
             "combos": combos,
         })
 
-    # ---------- cotes Winamax : rattachement au match/joueur + comparaison probabiliste ----------
+    # ---------- Winamax : association stricte match / joueur / marché / sélection ----------
     wx = raw.get("winamaxOdds") or {}
-    wx_matches = wx.get("matches") or []
-    wx_rows = wx.get("outcomes") or []
+    wx_matches, wx_rows = wx.get("matches") or [], wx.get("outcomes") or []
     def wx_norm(v):
         import unicodedata as _ud, re as _re
-        return _re.sub(r"[^a-z0-9 ]", " ", _ud.normalize("NFKD", str(v or "")).encode("ascii", "ignore").decode().lower()).strip()
+        return _re.sub(r"[^a-z0-9 ]", " ", _ud.normalize("NFKD", str(v or "")).encode("ascii","ignore").decode().lower()).strip()
+    def wx_short_match(short, full):
+        a, b = wx_norm(short).split(), wx_norm(full).split()
+        return bool(a and b and a[-1] == b[-1] and (len(a[0]) == 1 and b[0].startswith(a[0]) or a[0] == b[0]))
     wx_abbr = {wx_norm(name): ab for name, ab in FR2ABBR.items()}
     wx_by_pair = {}
     for wm in wx_matches:
-        h = wx_abbr.get(wx_norm(wm.get("home")))
-        a = wx_abbr.get(wx_norm(wm.get("away")))
-        if h and a:
-            wx_by_pair[(h, a)] = str(wm.get("match_id"))
+        h, a = wx_abbr.get(wx_norm(wm.get("home"))), wx_abbr.get(wx_norm(wm.get("away")))
+        if h and a: wx_by_pair[(h,a)] = str(wm.get("match_id"))
     wx_by_id = {}
     for row in wx_rows:
         wx_by_id.setdefault(str(row.get("match_id")), []).append(row)
+    def wx_price(row, prob, source_market=None):
+        odd = row.get("odds")
+        if not isinstance(odd,(int,float)) or isinstance(odd,bool) or odd <= 1 or prob is None:
+            return {**row, "modelProbability": None if prob is None else round(prob,5),
+                    "impliedProbability": (round(1/odd,5) if isinstance(odd,(int,float)) and odd>1 else None)}
+        imp = 1/float(odd)
+        ev = prob*float(odd)-1
+        edge = prob-imp
+        # Un seul côté du marché : probabilité implicite brute, pas désvigée.
+        return {**row, "modelProbability":round(prob,5), "impliedProbability":round(imp,5),
+                "edge":round(edge,5), "expectedValue":round(ev,5),
+                "value":bool(ev >= 0.05 and edge >= 0.02),
+                "sourceMarket":source_market or row.get("market")}
     for game in games_out:
-        mid = wx_by_pair.get((game["home"], game["away"]))
-        if not mid:
-            continue
-        by_player = {}
-        for row in wx_by_id.get(mid, []):
-            by_player.setdefault(wx_norm(row.get("player")), []).append(row)
+        mid = wx_by_pair.get((game["home"],game["away"]))
+        if not mid: continue
+        rows = wx_by_id.get(mid, [])
+        game["winamaxMatchId"] = mid
+        # Cotes des marchés simples : seules les correspondances exactes sont affectées.
         for player in game["players"]:
-            rows = by_player.get(wx_norm(player.get("name")), [])
+            pr = [r for r in rows if wx_norm(r.get("player")) == wx_norm(player.get("name"))]
             enriched = []
             lm = player.get("lambda") or {}
-            for row in rows:
+            for row in pr:
                 target = row.get("target")
-                model_p = None
-                if target == "Buteur":
-                    model_p = 1 - math.exp(-max(0, lm.get("g") or 0))
-                elif target == "2 buts ou plus":
-                    model_p = poisson_geq(lm.get("g") or 0, 2)
-                elif target == "3 buts ou plus":
-                    model_p = poisson_geq(lm.get("g") or 0, 3)
-                elif target == "2 passes ou plus":
-                    model_p = poisson_geq(lm.get("a") or 0, 2)
-                elif target == "3 passes ou plus":
-                    model_p = poisson_geq(lm.get("a") or 0, 3)
-                elif target == "2 points ou plus":
-                    model_p = poisson_geq(lm.get("pts") or 0, 2)
-                elif target == "3 points ou plus":
-                    model_p = poisson_geq(lm.get("pts") or 0, 3)
-                elif target in ("1er tiers-temps - Buteur", "2e tiers-temps - Buteur", "3e tiers-temps - Buteur"):
-                    model_p = 1 - math.exp(-max(0, lm.get("g") or 0) / 3)
-                odd = row.get("odds")
-                implied = (1 / float(odd)) if isinstance(odd, (int, float)) and odd > 1 else None
-                enriched.append({**row, "impliedProbability": round(implied, 5) if implied is not None else None,
-                                 "modelProbability": round(model_p, 5) if model_p is not None else None,
-                                 "edge": round(model_p - implied, 5) if model_p is not None and implied is not None else None})
+                prob = None
+                if target == "Buteur": prob = player.get("buteur",{}).get("prob",0)/100
+                elif target == "2 buts ou plus": prob = poisson_geq(lm.get("g") or 0,2)
+                elif target == "3 buts ou plus": prob = poisson_geq(lm.get("g") or 0,3)
+                elif target == "2 passes ou plus": prob = poisson_geq(lm.get("a") or 0,2)
+                elif target == "3 passes ou plus": prob = poisson_geq(lm.get("a") or 0,3)
+                elif target == "2 points ou plus": prob = poisson_geq(lm.get("pts") or 0,2)
+                elif target == "3 points ou plus": prob = poisson_geq(lm.get("pts") or 0,3)
+                elif target in ("1er tiers-temps - Buteur","2e tiers-temps - Buteur","3e tiers-temps - Buteur"):
+                    prob = 1-math.exp(-max(0,lm.get("g") or 0)/3)
+                elif target == "Buteur et son equipe gagne":
+                    team_side = "home" if player.get("abbr")==game["home"] else "away"
+                    prob = (player.get("buteur",{}).get("prob",0)/100) * (game.get("match",{}).get("ml",{}).get(team_side,0)/100)
+                enriched.append(wx_price(row,prob))
             player["winamaxOdds"] = enriched
-        game["winamaxMatchId"] = mid
+            player["winamaxByMarket"] = {r["target"]:r for r in enriched}
+        # Marchés combinés : rattachement par initiale + nom, puis calcul de la probabilité.
+        def resolve_short(name):
+            hits=[p for p in game["players"] if wx_short_match(name,p.get("name",""))]
+            return hits[0] if len(hits)==1 else None
+        for side in ("home","away"):
+            cbset=game.get("combos",{}).get(side,{})
+            for key, target in (("double","Double chance buteur"),("triple","Triple chance buteur"),
+                                ("duo15","Duo buteurs"),("trio15","Trio buteurs")):
+                cb=cbset.get(key)
+                if not cb or not cb.get("members"): continue
+                members=cb["members"]
+                matched=[]
+                for m in members:
+                    hit=resolve_short(m.get("name",""))
+                    if hit: matched.append(hit)
+                if len(matched)!=len(members): continue
+                wanted={wx_norm(p["name"]) for p in matched}
+                candidates=[]
+                for row in rows:
+                    if row.get("target")!=target: continue
+                    raw_names=re.split(r"\\s+(?:ou|et)\\s+|\\s*\\+\\s*",str(row.get("player") or ""),flags=re.I)
+                    found=[resolve_short(n.strip()) for n in raw_names if n.strip()]
+                    if len(found)==len(members) and all(found) and {wx_norm(p["name"]) for p in found}==wanted:
+                        candidates.append(row)
+                for row in candidates:
+                    prob=None
+                    if target in ("Double chance buteur","Triple chance buteur"):
+                        ps=[p.get("buteur",{}).get("prob",0)/100 for p in matched]
+                        prob=1-math.prod(1-x for x in ps)
+                    elif target in ("Duo buteurs","Trio buteurs"):
+                        sel=wx_norm(row.get("selection"))
+                        threshold=2 if "1 5" in sel else 3 if "2 5" in sel else 4 if "3 5" in sel else None
+                        if threshold:
+                            lam=sum((p.get("lambda") or {}).get("g") or 0 for p in matched)
+                            prob=poisson_geq(lam,threshold)
+                    elif target=="Chaque joueur marque":
+                        prob=math.prod(p.get("buteur",{}).get("prob",0)/100 for p in matched)
+                    cb.setdefault("winamaxOdds",[]).append(wx_price(row,prob))
+        # La liste complète par match reste consultable même si une sélection n'est pas dans un pick.
+        game["winamaxOddsCount"] = len(rows)
 
     out = {
         "generatedUtc": raw["generatedUtc"],
