@@ -773,7 +773,7 @@ button:active,.sports-game:active{transform:scale(.975)}
 "use strict";
 /* ============================ état ============================ */
 let PROXY="";
-const S={d:null,srv:null,statique:false,api:"",complets:{},tab:"dashboard",game:null,date:null,
+const S={d:null,srv:null,statique:false,api:"",winamax:null,complets:{},tab:"dashboard",game:null,date:null,
   resultsDate:new Date().toISOString().slice(0,10),resultsCache:{},resultsErr:null,
   customMarkets:["buteur","passeur","pointeur"],customMinProb:50,customMaxPerMarket:5,
   mk:"pointeur",sort:{},ov:{},hidePre:false,live:null,liveAt:null,liveErr:null,jours:{},complets2:null,
@@ -836,6 +836,9 @@ async function chargerDonnees(){
   // serveur local : analyse.json complet d'un coup.
   try{ S.d=await apiFetch("data/index.json",null,60000).then(r=>r.json()); }
   catch(e){ S.d=await apiFetch("data/analyse.json",null,60000).then(r=>r.json()); }
+  // Cotes Winamax : cache statique séparé, jamais d'appel au bookmaker depuis le navigateur.
+  try{ S.winamax=await fetch("data/winamax_nhl_odds.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null); }
+  catch(e){ S.winamax=null; }
   S.jours={}; S.complets={};
   S.statique=!!S.d.statique;
   S.date=S.d?(S.dateChoisie?S.date:dateActive()):S.date;
@@ -909,6 +912,11 @@ function photo(n,src,cl){
   d.style.cssText="display:flex;align-items:center;justify-content:center;background:#0f1319;font-size:12px;color:#8896a8";
   return d;
 }
+
+/* Cotes Winamax intégrées directement dans chaque fiche joueur. */
+const winamaxStyle=document.createElement("style");
+winamaxStyle.textContent=".winamax-player-odds{margin:10px 0;padding:10px 12px;border:1px solid #25466b;border-radius:12px;background:rgba(35,91,145,.13)}.winamax-odds-title{font-size:10px;font-weight:850;letter-spacing:.1em;color:#8fc8ff;margin-bottom:6px}.winamax-odds-title span{float:right;font-weight:500;letter-spacing:0;color:#8495aa}.winamax-odd-row{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid rgba(130,170,210,.12);font-size:12px}.winamax-odd-row b{font-size:13px;color:#a8d7ff;font-variant-numeric:tabular-nums}.winamax-no-odds{font-size:10px;color:#728198;margin-top:8px}";
+document.head.appendChild(winamaxStyle);
 
 /* ============================ chargement ============================ */
 async function boot(){
@@ -2213,6 +2221,15 @@ function nomJoueur(p){
   const n=String((p&&(p.name||p.fullName||p.playerName))||"").trim();
   return n || (p&&p.id ? "Joueur NHL #"+p.id : "Nom indisponible");
 }
+function cotesWinamaxPour(nom){
+  const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z ]/g," ").replace(/\s+/g," ").trim();
+  if(!S.winamax||!Array.isArray(S.winamax.outcomes)) return [];
+  const n=norm(nom), last=n.split(" ").pop();
+  return S.winamax.outcomes.filter(o=>{
+    const op=norm(o.player);
+    return o.odds!=null && (op===n || (last.length>3 && op.split(" ").pop()===last));
+  }).slice(0,12);
+}
 function ligneParis(p,g,mk,index){
   const away=p.abbr===g.away, data=p[mk], nom=nomJoueur(p);
   const card=el("article","bet-card "+(away?"bet-away":"bet-home"));
@@ -2231,6 +2248,15 @@ function ligneParis(p,g,mk,index){
   metrics.innerHTML='<div><span>Indice</span><b>'+f1(data.confidence)+'</b></div><div><span>Palier</span><b>'+esc(data.palier||"—")+'</b></div><div><span>Équipe</span><b>'+esc(p.abbr)+'</b></div>';
   card.appendChild(metrics);
   card.appendChild(el("div","bet-summary",esc(court(p,mk))));
+  const wx=cotesWinamaxPour(nom);
+  if(wx.length){
+    const oddsBox=el("div","winamax-player-odds");
+    oddsBox.innerHTML='<div class="winamax-odds-title">COTES WINAMAX <span>MAJ '+esc(S.winamax.updated_at?new Date(S.winamax.updated_at).toLocaleString("fr-FR"):"")+'</span></div>'
+      +wx.map(o=>'<div class="winamax-odd-row"><span>'+esc(o.target)+' · '+esc(o.selection||"")+'</span><b>'+Number(o.odds).toFixed(2)+'</b></div>').join("");
+    card.appendChild(oddsBox);
+  }else{
+    card.appendChild(el("div","winamax-no-odds","Cote Winamax indisponible pour ce joueur."));
+  }
   const why=el("div","bet-why",esc(data.why||"Aucune justification disponible."));
   why.hidden=true;card.appendChild(why);
   const toggle=el("button","bet-toggle","Comprendre cette sélection  +");
