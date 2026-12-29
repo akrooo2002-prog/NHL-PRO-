@@ -116,6 +116,12 @@ def main(argv):
             json.dump({"date": date, "games": jeux}, fh, separators=(",", ":"),
                       ensure_ascii=False)
 
+    # Cotes Winamax : les publier avec le site quand le rafraîchissement horaire les a générées.
+    cotes = os.path.join(RACINE, "data", "winamax_nhl_odds.json")
+    if os.path.isfile(cotes):
+        shutil.copy2(cotes, os.path.join(out, "data", "winamax_nhl_odds.json"))
+        print("cotes Winamax copiées dans dist/data/")
+
     for nom in ("app.html", "manifest.webmanifest", "sw.js", "_headers", "config.json"):
         srcf = os.path.join(RACINE, nom)
         if not os.path.exists(srcf):
