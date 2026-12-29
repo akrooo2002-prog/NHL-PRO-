@@ -51,6 +51,17 @@ class Labo(unittest.TestCase):
         self.assertAlmostEqual(labo.appliquer_platt(.4, a, b), .25, delta=.03)
 
 
+class Forme(unittest.TestCase):
+    def test_meme_calcul_au_labo_et_sur_le_site(self):
+        import engine
+        import labo4
+        hist = [(i % 2, i % 3 == 0, i % 5, 15.0, "2026-10-01") for i in range(26)]
+        tot = [26] + [sum(x[k] for x in hist) for k in range(3)]
+        site = engine.traits_forme(tot, [x[:3] for x in reversed(hist)])
+        for a, b in zip(labo4.forme(hist, tot)[0], site):
+            self.assertAlmostEqual(a, b)
+
+
 if __name__ == "__main__":
     unittest.main()
 

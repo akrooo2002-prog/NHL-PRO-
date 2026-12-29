@@ -13,6 +13,7 @@ Logique (dans l'ordre) :
 
 Usage:  python3 engine.py
 """
+import sys
 import json
 import unicodedata
 import time
@@ -304,8 +305,8 @@ def traits_joueur(cur, prec, dix, lam_eq, domicile, defenseur, sv, b2b, adv_b2b)
 VERSION_MODELE = 3
 MODELE_JOUEUR = {
     "buteur": [-1.23577, 0.22542, 0.15559, 0.71905, -0.01861, 0.01654, 0.14766, 0.40917, 0.03745, -0.87872, 0.04129, 0.16619, 0.69301, -0.04059, 0.00568, 0.41714, 1.57395, 0.0837, 0.03269, 0.51154, -0.30123],
-    "passeur": [-0.3303, 0.06024, 0.5291, 0.14217, 0.04947, -0.15913, 0.04235, 0.47113, 0.02837, -0.15268, 0.01246, 0.14706, 0.70317, -0.03525, 0.04384, 1.24529, 1.71572, 0.0875, 0.12623, -0.38205, 0.89318],
-    "pointeur": [0.28298, 0.18533, 0.42121, 0.40324, 0.0256, -0.10015, 0.09932, 0.5248, 0.03627, -0.60882, -0.0826, 0.16265, 0.83037, -0.04574, 0.03105, 1.04201, 1.84718, 0.10063, 0.10751, -0.26196, 0.95614],
+    "passeur": [-0.33163, 0.0598, 0.52243, 0.12585, 0.04733, -0.27057, -0.13494, 0.46039, 0.02934, -0.14682, 0.0122, 0.15279, 0.68657, -0.03546, 0.04496, 1.20759, 1.65598, 0.0873, 0.12635, -0.31923, 0.77071, 0.03939, 0.00844, 0.07829, 0.22332, 0.01437, -0.06691],
+    "pointeur": [0.26735, 0.17961, 0.41176, 0.39616, 0.02426, -0.17082, -0.0502, 0.51779, 0.03682, -0.59068, -0.07643, 0.16775, 0.81004, -0.04569, 0.03188, 1.02101, 1.78931, 0.10132, 0.10814, -0.22381, 0.85144, 0.07017, 0.01695, -0.00083, 0.19799, 0.03846, -0.08456],
     "doubleButeur": [-3.12772, 0.42779, 0.35279, 0.93959, -0.23095, 0.29866, 0.43364, 0.26863, 0.09152, -0.10998, 0.71961, 0.08589, 0.61314, -0.15612, 0.12358, 0.46682, 1.86233, 0.14224, -0.06358, 0.76195, -0.43221],
     "doublePointeur": [-1.13152, 0.2234, 0.67546, 0.44937, 0.02468, -0.12236, 0.05139, 0.65778, 0.04569, -0.54758, 0.09212, 0.17946, 0.6774, -0.03728, 0.04418, 1.33764, 2.4993, 0.14616, 0.14163, 0.60309, -0.30956],
     "tripleButeur": [-5.54173, 0.51236, 0.32419, 1.14416, -0.56771, 0.84777, 1.10147, 0.14107, 0.05072, -0.39992, 0.6184, 0.41964, 0.15552, -0.2634, 0.25396, 0.71612, 0.96536, 0.23879, 0.02331, -0.14245, -0.58049],
@@ -338,10 +339,28 @@ def sv_gardiens(raw, saison):
     return {k: (a + 900) / (t + 1000) for k, (a, t) in cumul.items() if t}
 
 
-def appliquer_modele(rec, cur, prec, dix, glace, lam_eq, domicile, sv, b2b, adv_b2b, ctx):
+def traits_forme(cur, recents):
+    """Forme sur les 3, 5 et 20 derniers matchs (labo 4 : prouvée utile pour les
+    pointeurs et les passeurs). cur : (matchs, buts, passes, tirs) de la saison ;
+    recents : (buts, passes, tirs) match par match, du plus récent au plus ancien."""
+    buts, passes, tirs = [(v + 15 * m) / (cur[0] + 15)
+                          for v, m in zip(cur[1:4], (0.15, 0.26, 1.55))]
+    out = []
+    for n in (3, 5, 20):
+        d = recents[:n]
+        pts = (sum(x[0] + x[1] for x in d) + 4 * (buts + passes)) / (len(d) + 4)
+        t = (sum(x[2] for x in d) + 4 * tirs) / (len(d) + 4)
+        out += [math.log(pts + .05) - math.log(buts + passes + .05),
+                math.log(t + .2) - math.log(tirs + .2)]
+    return out
+
+
+def appliquer_modele(rec, cur, prec, dix, glace, lam_eq, domicile, sv, b2b, adv_b2b, ctx, recents=()):
     """Remplace les probabilités du joueur par celles du modèle appris au labo."""
     x = traits_joueur(cur, prec, dix, lam_eq, domicile, rec.get("pos") == "D", sv, b2b, adv_b2b)
     x = x + traits_glace(glace[0], glace[1], glace[2], rec.get("pos") == "D")
+    # les marchés sans variables de forme ont moins de coefficients : zip s'arrête avant
+    x = x + traits_forme(cur, list(recents))
     mult = (rec.get("news") or {}).get("mult", 1.0)
     p = {mk: _sigmoide(sum(a * b for a, b in zip(w, x))) * mult for mk, w in MODELE_JOUEUR.items()}
     # cohérence : « 2+ » ne peut pas dépasser « 1+ », ni les buts dépasser les points
@@ -694,7 +713,8 @@ def valeur_label(p, conf, rank=None):
 # favori gagne largement, ses joueurs ont plus souvent marqué). Multiplier les
 # probabilités serait faux : on rejoue le match des milliers de fois et on
 # compte les soirées où tout le ticket passe.
-NB_SIMULATIONS = 20000
+# 100 000 sur le serveur ; 20 000 dans le téléphone (analyse instantanée)
+NB_SIMULATIONS = 20000 if sys.platform == "emscripten" else 100000
 
 
 def simuler_jackpots(match, joueurs, tickets, graine, n=NB_SIMULATIONS):
@@ -1082,12 +1102,15 @@ def run(raw):
                         glace = (temps(saison, p["id"]), temps(saison - 10001, p["id"]),
                                  (len(joues), sum(toi_sec(x["toi"]) for x in joues) / 60,
                                   sum(x.get("powerPlayPoints") or 0 for x in joues)))
+                        recents = [tuple(x.get(k) or 0 for k in ("goals", "assists", "shots"))
+                                   for x in (logs.get(str(p["id"]), [])[:20] if int(ref) == saison else [])]
                         dix = (len(dix),) + tuple(sum(x.get(k) or 0 for x in dix)
                                                   for k in ("goals", "assists", "shots"))
                         adv = "home" if side == "away" else "away"
                         if cur[0] or prec[0]:
                             appliquer_modele(rec, cur, prec, dix, glace, calibre[side], side == "home",
-                                             sv_face[side], ctx[side]["b2b"], ctx[adv]["b2b"], ctx[side])
+                                             sv_face[side], ctx[side]["b2b"], ctx[adv]["b2b"], ctx[side],
+                                             recents)
                     if rec:
                         if str(p["id"]) in absents_ov and "absent" not in rec["flags"]:
                             rec["flags"].append("absent")
