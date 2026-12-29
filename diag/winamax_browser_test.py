@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Read-only Winamax NHL browser diagnostic. No production writes."""
-import json, os, sys, time, uuid
+import json, os, uuid
 from playwright.sync_api import sync_playwright
 
 URL = "https://www.winamax.fr/paris-sportifs/"
 WAIT_MS = int(os.getenv("TOURNAMENT_WAIT_MS", "15000"))
 RID = str(uuid.uuid4())
 frames = []
+
+def jsonable(value):
+    return json.loads(json.dumps(value, ensure_ascii=False, default=str))
 
 def main():
     with sync_playwright() as p:
@@ -65,27 +68,56 @@ def main():
         for frame in frames[:12]:
             print("FRAME_SAMPLE=", frame[:500])
         return 2
+
     matches = data.get("matches") or {}
     bets = data.get("bets") or {}
     outcomes = data.get("outcomes") or {}
     odds = data.get("odds") or {}
     main_bets = sum(1 for m in matches.values() if str(m.get("mainBetId")) in bets)
     priced = sum(1 for oid in outcomes if str(oid) in odds)
+
+    # Keep the complete market dictionaries in the artifact so we can inspect
+    # actual names, thresholds, player links and odds without guessing schemas.
+    bet_rows = [{"id": str(k), **(v if isinstance(v, dict) else {"value": v})} for k, v in bets.items()]
+    outcome_rows = [{"id": str(k), **(v if isinstance(v, dict) else {"value": v})} for k, v in outcomes.items()]
+    odds_rows = [{"id": str(k), "value": v} for k, v in odds.items()]
+    bet_text = lambda b: " | ".join(str(b.get(k, "")) for k in
+        ("name", "title", "label", "description", "betName", "betTitle", "typeName", "marketName"))
+    player_markers = ("joueur", "player", "buteur", "marqueur", "passe", "assist", "point", "tir", "shot", "scorer", "goal")
+    player_bet_candidates = [
+        {"id": b["id"], "text": bet_text(b), "keys": sorted(b.keys())}
+        for b in bet_rows if any(term in bet_text(b).lower() for term in player_markers)
+    ]
+
     print("RESULT=TOURNAMENT_RESPONSE_RECEIVED")
     print("COUNTS=", json.dumps({
         "matches":len(matches), "bets":len(bets), "outcomes":len(outcomes),
-        "odds":len(odds), "outcomes_with_odds":priced, "matches_with_main_bet":main_bets,
-        "tournaments":len(data.get("tournaments") or {})
+        "odds":len(odds), "outcomes_with_odds":priced,
+        "matches_with_main_bet":main_bets, "tournaments":len(data.get("tournaments") or {})
     }))
     print("MATCH_SAMPLE=", json.dumps([
         {"id":m.get("matchId"),"title":m.get("title"),"mainBetId":m.get("mainBetId")}
         for m in list(matches.values())[:5]
     ], ensure_ascii=False))
+    print("BET_FIELD_KEYS=", json.dumps(sorted({k for b in bet_rows for k in b.keys()})))
+    print("BET_SAMPLES=", json.dumps(bet_rows[:12], ensure_ascii=False)[:12000])
+    print("PLAYER_BET_CANDIDATES=", json.dumps(player_bet_candidates[:40], ensure_ascii=False)[:12000])
+
+    result = {
+        "route":"tournament:142",
+        "counts":{
+            "matches":len(matches), "bets":len(bets), "outcomes":len(outcomes),
+            "odds":len(odds), "outcomes_with_odds":priced,
+            "matches_with_main_bet":main_bets, "tournaments":len(data.get("tournaments") or {})
+        },
+        "matches":jsonable(list(matches.values())),
+        "bets":jsonable(bet_rows),
+        "outcomes":jsonable(outcome_rows),
+        "odds":jsonable(odds_rows),
+        "player_bet_candidates":jsonable(player_bet_candidates)
+    }
     with open("winamax-browser-diagnostic.json","w",encoding="utf-8") as f:
-        json.dump({"route":"tournament:142","counts":{
-          "matches":len(matches),"bets":len(bets),"outcomes":len(outcomes),"odds":len(odds),
-          "outcomes_with_odds":priced,"matches_with_main_bet":main_bets
-        },"matches":list(matches.values())},f,ensure_ascii=False,indent=2)
+        json.dump(result,f,ensure_ascii=False,indent=2)
     if not matches or not bets or not outcomes or not odds:
         return 3
     return 0
