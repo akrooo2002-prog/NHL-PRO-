@@ -97,6 +97,16 @@ async def _capture(url, wait_ms=WAIT_MS):
         page.on("websocket", on_ws)
         page.on("response", lambda r: resps.append(r) if "socket.io" in r.url else None)
         response = await page.goto(url, wait_until="domcontentloaded", timeout=90000)
+        status = response.status if response else None
+        if status == 403:
+            headers = await response.all_headers()
+            request_id = (headers.get("x-amz-cf-id") or headers.get("x-amz-cf-pop")
+                          or headers.get("x-cache") or "non fourni")
+            raise RuntimeError(
+                "Winamax/CloudFront a refusé la page %s (HTTP 403, identifiant %s). "
+                "Arrêt immédiat : aucun nouvel essai sur les autres matchs." %
+                (url, request_id)
+            )
         await page.wait_for_timeout(wait_ms)
         print("Winamax capture:", url, "HTTP", response.status if response else None,
               "final", page.url, "title", await page.title(),
