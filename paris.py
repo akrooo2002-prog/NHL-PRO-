@@ -174,7 +174,8 @@ def _probabilite(jeux, legs):
     for gid in {leg["gid"] for leg in legs}:
         g = jeux[gid]
         joueurs = {p["id"]: {"cote": "home" if p["abbr"] == g["home"] else "away",
-                             "g": p["buteur"]["prob"] or 0.0, "a": p["passeur"]["prob"] or 0.0}
+                             "g": p["buteur"]["prob"] or 0.0, "a": p["passeur"]["prob"] or 0.0,
+                             "pt": p["pointeur"]["prob"] or 0.0}
                    for p in g["players"]}
         total *= simuler_jackpots(g["match"], joueurs, [[l for l in legs if l["gid"] == gid]], gid)[0]
     return float(f"{total:.4g}")

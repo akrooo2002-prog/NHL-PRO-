@@ -30,6 +30,16 @@ assert engine.buts_attendus_labo([], "BOS", "MTL", "2026-10-01", 20262027) is No
 m = engine.corriger_match(engine.modele_match(3.2, 2.7))
 assert abs(m["ml"]["home"] + m["ml"]["away"] - 1) < 1e-6
 assert m["total"]["plus65"] < m["total"]["plus55"] and m["total"]["barres"] in (1, 2, 3, 4)
+# le simulateur des jackpots doit redonner les probabilités affichées : sinon
+# un ticket de quinze sélections serait très surestimé
+_m = {"lamHome": 3.2, "lamAway": 2.7, "reg": {"home": .46, "draw": .17, "away": .37},
+      "ml": {"home": .55, "away": .45}}
+_j = {1: {"cote": "home", "g": .45, "a": .55, "pt": .72}, 2: {"cote": "away", "g": .2, "a": .3, "pt": .42}}
+_t = [[{"mk": mk, "pids": [i]}] for i in _j for mk in ("buteur", "pointeur")]
+_r = engine.simuler_jackpots(_m, _j, _t, 7, n=200000)
+for _obs, _att in zip(_r, (.45, .72, .2, .42)):
+    assert abs(_obs - _att) < .007, (_obs, _att)
+
 print("test_match : tout est OK")
 
 # modèle joueurs : appliqué, cohérent entre marchés, et combinés calibrés

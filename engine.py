@@ -701,27 +701,48 @@ def simuler_jackpots(match, joueurs, tickets, graine, n=NB_SIMULATIONS):
     """Probabilité de chaque ticket (liste de jambes) sur n matchs simulés."""
     alea = random.Random(graine)
     lam = {"home": match["lamHome"], "away": match["lamAway"]}
-    utiles = {i for t in tickets for leg in t for i in leg.get("pids", [])}
-    camps = {}
-    for cote in ("home", "away"):
-        liste = [(i, -math.log(1 - min(0.9, j["g"])) / lam[cote],
-                  -math.log(1 - min(0.9, j["a"])) / lam[cote])
-                 for i, j in joueurs.items() if i in utiles and j["cote"] == cote]
-        # quelques joueurs ne peuvent pas prendre plus de 92 % des buts de l'équipe
-        trop = max(1.0, sum(x[1] for x in liste) / 0.92)
-        liste = [(i, pg / trop, min(0.9, pa / max(0.1, 1 - pg / trop))) for i, pg, pa in liste]
-        camps[cote] = liste
-    seuils = {}
+    seuils, masses = {}, {}
     for cote in ("home", "away"):
         terme = cumul = math.exp(-lam[cote])
-        table = [cumul]
+        table, pmf = [cumul], [terme]
         for k in range(1, 15):
             terme *= lam[cote] / k
             cumul += terme
             table.append(cumul)
-        seuils[cote] = table
+            pmf.append(terme)
+        seuils[cote], masses[cote] = table, pmf
     nuls = match["reg"]["draw"]
     prol_dom = ((match["ml"]["home"] - match["reg"]["home"]) / nuls) if nuls > 0 else 0.5
+    egalite = sum(h * v for h, v in zip(masses["home"], masses["away"]))
+    prol = {"home": egalite * prol_dom, "away": egalite * (1 - prol_dom)}
+
+    def part(p, cote):
+        """Part des buts de l'équipe qui redonne exactement la probabilité p sur
+        le match entier, but de prolongation compris."""
+        p = min(0.93, max(0.0, p))
+        bas, haut = 0.0, 1.0
+        for _ in range(30):
+            q = (bas + haut) / 2
+            if 1 - math.exp(-lam[cote] * q) * (1 - prol[cote] * q) < p:
+                bas = q
+            else:
+                haut = q
+        return bas
+
+    utiles = {i for t in tickets for leg in t for i in leg.get("pids", [])}
+    camps = {}
+    for cote in ("home", "away"):
+        liste = []
+        for i, j in joueurs.items():
+            if i not in utiles or j["cote"] != cote:
+                continue
+            pg, pa = part(j["g"], cote), part(j["a"], cote)
+            implique = part(j["pt"], cote) if j.get("pt") else pg + pa * (1 - pg)
+            liste.append((i, pg, max(implique, pg)))
+        # quelques joueurs ne peuvent pas prendre plus de 92 % des buts de l'équipe
+        trop = max(1.0, sum(x[1] for x in liste) / 0.92)
+        camps[cote] = [(i, pg / trop, min(0.9, max(0.0, q - pg / trop) / max(0.1, 1 - pg / trop)))
+                       for i, pg, q in liste]
     gagnes = [0] * len(tickets)
     for _ in range(n):
         buts = {c: bisect.bisect_left(seuils[c], alea.random()) for c in ("home", "away")}
@@ -844,7 +865,8 @@ def jackpots(match, players, outs, home, away, graine):
     if not out:
         return []
     joueurs = {p["id"]: {"cote": "home" if p["abbr"] == home else "away",
-                         "g": p["buteur"]["prob"] or 0.0, "a": p["passeur"]["prob"] or 0.0}
+                         "g": p["buteur"]["prob"] or 0.0, "a": p["passeur"]["prob"] or 0.0,
+                         "pt": p["pointeur"]["prob"] or 0.0}
                for p in ok}
     probs = simuler_jackpots(match, joueurs, [t["legs"] for t in out], graine)
     for t, prob in zip(out, probs):
