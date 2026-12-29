@@ -2456,9 +2456,9 @@ async function rSelect(m){
           const odds=el("div","winamax-player-odds");
           odds.innerHTML='<div class="winamax-odds-title">COTES EXACTES WINAMAX</div>'
             +wxcb.map(o=>'<div class="winamax-odd-row"><span>'+esc(o.selection||o.target)+(o.value?' · 🔥 VALUE':"")+'</span><b>'+Number(o.odds).toFixed(2)+'</b></div>').join("");
-          c.appendChild(odds);
+          row.appendChild(odds);
         }else{
-          c.appendChild(el("div","winamax-no-odds","Pas de cote exacte trouvée pour cette combinaison."));
+          row.appendChild(el("div","winamax-no-odds","Aucune cote Winamax disponible pour cette combinaison précise."));
         }
         row.onclick=()=>goDetail(g.id);
         c.appendChild(row);
