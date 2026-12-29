@@ -2247,7 +2247,7 @@ function ligneParis(p,g,mk,index){
   metrics.innerHTML='<div><span>Indice</span><b>'+f1(data.confidence)+'</b></div><div><span>Palier</span><b>'+esc(data.palier||"—")+'</b></div><div><span>Équipe</span><b>'+esc(p.abbr)+'</b></div>';
   card.appendChild(metrics);
   card.appendChild(el("div","bet-summary",esc(court(p,mk))));
-  const wx=cotesWinamaxPour(nom);
+  const wx=Array.isArray(p.winamaxOdds)?p.winamaxOdds:cotesWinamaxPour(nom);
   if(wx.length){
     const oddsBox=el("div","winamax-player-odds");
     oddsBox.innerHTML='<div class="winamax-odds-title">COTES WINAMAX <span>MAJ '+esc(S.winamax.updated_at?new Date(S.winamax.updated_at).toLocaleString("fr-FR"):"")+'</span></div>'
