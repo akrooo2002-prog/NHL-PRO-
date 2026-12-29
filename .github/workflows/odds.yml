@@ -2,6 +2,10 @@ name: refresh-winamax-odds
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'winamax_nhl.py'
+      - '.github/workflows/odds.yml'
 
 permissions:
   contents: write
