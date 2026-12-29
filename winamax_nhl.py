@@ -83,7 +83,7 @@ def _catalog(blobs):
 
 async def _capture(url, wait_ms=WAIT_MS):
     from playwright.async_api import async_playwright
-    frames, resps = [], []
+    frames, resps, ws_urls = [], [], []
     dec = lambda p: p.decode("utf-8", "ignore") if isinstance(p, (bytes, bytearray)) else p
     async with async_playwright() as pw:
         br = await pw.chromium.launch(headless=True,
@@ -91,10 +91,17 @@ async def _capture(url, wait_ms=WAIT_MS):
         ctx = await br.new_context(locale="fr-FR", timezone_id="Europe/Paris",
                                    user_agent=UA, viewport={"width":1400,"height":900})
         page = await ctx.new_page()
-        page.on("websocket", lambda ws: ws.on("framereceived", lambda p: frames.append(dec(p))))
+        def on_ws(ws):
+            ws_urls.append(ws.url)
+            ws.on("framereceived", lambda p: frames.append(dec(p)))
+        page.on("websocket", on_ws)
         page.on("response", lambda r: resps.append(r) if "socket.io" in r.url else None)
-        await page.goto(url, wait_until="domcontentloaded", timeout=90000)
+        response = await page.goto(url, wait_until="domcontentloaded", timeout=90000)
         await page.wait_for_timeout(wait_ms)
+        print("Winamax capture:", url, "HTTP", response.status if response else None,
+              "final", page.url, "title", await page.title(),
+              "websockets", len(ws_urls), "frames", len(frames),
+              "socket responses", len(resps), flush=True)
         bodies = []
         for r in resps:
             try:
@@ -102,7 +109,13 @@ async def _capture(url, wait_ms=WAIT_MS):
             except Exception:
                 pass
         await br.close()
-    return _catalog(frames + bodies)
+    cat = _catalog(frames + bodies)
+    print("Winamax catalogue:", "keys", sorted(cat.keys()),
+          "bets", len(cat.get("bets") or {}),
+          "outcomes", len(cat.get("outcomes") or {}),
+          "odds", len(cat.get("odds") or {}),
+          "matches", len(cat.get("matches") or {}), flush=True)
+    return cat
 
 def _socketio_request(route, timeout=30):
     """Demande explicitement un catalogue Winamax via l'événement Socket.IO 'm'."""
@@ -158,8 +171,12 @@ def list_nhl_matches():
         tid = m.get("tournamentId")
         if str(tid) == str(NHL_TOURNAMENT_ID):
             mid = m.get("matchId") or key
+            home, away = m.get("competitor1Name"), m.get("competitor2Name")
+            # Le snapshot du tournoi contient parfois une ligne de tournoi, pas un match.
+            if not home or not away or not str(mid).isdigit():
+                continue
             out.append({"match_id": str(mid), "title": m.get("title"),
-                        "home": m.get("competitor1Name"), "away": m.get("competitor2Name"),
+                        "home": home, "away": away,
                         "start_ts": m.get("matchStart"), "source": "tournamentId"})
     # Winamax envoie parfois uniquement des deltas d'horloge sur la page d'accueil.
     # Dans ce cas, les clés du dictionnaire matches restent des IDs de matchs :
