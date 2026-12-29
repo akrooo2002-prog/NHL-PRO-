@@ -1,6 +1,12 @@
 name: refresh-winamax-odds
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/odds.yml'
+      - 'winamax_nhl.py'
+      - 'scripts/refresh.py'
   schedule: [{cron: "17 * * * *"}]
   workflow_dispatch:
 
