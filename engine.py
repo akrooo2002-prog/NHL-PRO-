@@ -1371,6 +1371,61 @@ def run(raw):
             "combos": combos,
         })
 
+    # ---------- cotes Winamax : rattachement au match/joueur + comparaison probabiliste ----------
+    wx = raw.get("winamaxOdds") or {}
+    wx_matches = wx.get("matches") or []
+    wx_rows = wx.get("outcomes") or []
+    def wx_norm(v):
+        import unicodedata as _ud, re as _re
+        return _re.sub(r"[^a-z0-9 ]", " ", _ud.normalize("NFKD", str(v or "")).encode("ascii", "ignore").decode().lower()).strip()
+    wx_abbr = {wx_norm(name): ab for name, ab in FR2ABBR.items()}
+    wx_by_pair = {}
+    for wm in wx_matches:
+        h = wx_abbr.get(wx_norm(wm.get("home")))
+        a = wx_abbr.get(wx_norm(wm.get("away")))
+        if h and a:
+            wx_by_pair[(h, a)] = str(wm.get("match_id"))
+    wx_by_id = {}
+    for row in wx_rows:
+        wx_by_id.setdefault(str(row.get("match_id")), []).append(row)
+    for game in games_out:
+        mid = wx_by_pair.get((game["home"], game["away"]))
+        if not mid:
+            continue
+        by_player = {}
+        for row in wx_by_id.get(mid, []):
+            by_player.setdefault(wx_norm(row.get("player")), []).append(row)
+        for player in game["players"]:
+            rows = by_player.get(wx_norm(player.get("name")), [])
+            enriched = []
+            lm = player.get("lambda") or {}
+            for row in rows:
+                target = row.get("target")
+                model_p = None
+                if target == "Buteur":
+                    model_p = 1 - math.exp(-max(0, lm.get("g") or 0))
+                elif target == "2 buts ou plus":
+                    model_p = poisson_geq(lm.get("g") or 0, 2)
+                elif target == "3 buts ou plus":
+                    model_p = poisson_geq(lm.get("g") or 0, 3)
+                elif target == "2 passes ou plus":
+                    model_p = poisson_geq(lm.get("a") or 0, 2)
+                elif target == "3 passes ou plus":
+                    model_p = poisson_geq(lm.get("a") or 0, 3)
+                elif target == "2 points ou plus":
+                    model_p = poisson_geq(lm.get("pts") or 0, 2)
+                elif target == "3 points ou plus":
+                    model_p = poisson_geq(lm.get("pts") or 0, 3)
+                elif target in ("1er tiers-temps - Buteur", "2e tiers-temps - Buteur", "3e tiers-temps - Buteur"):
+                    model_p = 1 - math.exp(-max(0, lm.get("g") or 0) / 3)
+                odd = row.get("odds")
+                implied = (1 / float(odd)) if isinstance(odd, (int, float)) and odd > 1 else None
+                enriched.append({**row, "impliedProbability": round(implied, 5) if implied is not None else None,
+                                 "modelProbability": round(model_p, 5) if model_p is not None else None,
+                                 "edge": round(model_p - implied, 5) if model_p is not None and implied is not None else None})
+            player["winamaxOdds"] = enriched
+        game["winamaxMatchId"] = mid
+
     out = {
         "generatedUtc": raw["generatedUtc"],
         "refSeason": ref, "activeSeason": active, "currentSeasonStarted": cur_started,
@@ -1390,6 +1445,17 @@ def main():
     t0 = time.time()
     with open(os.path.join(DATA, "pronos.json"), encoding="utf-8") as fh:
         raw = json.load(fh)
+    odds_path = os.path.join(DATA, "winamax_nhl_odds.json")
+    if os.path.isfile(odds_path):
+        try:
+            with open(odds_path, encoding="utf-8") as fh:
+                raw["winamaxOdds"] = json.load(fh)
+            print("Winamax: cotes chargées avant calculs —",
+                  len(raw["winamaxOdds"].get("outcomes") or []), "marchés", flush=True)
+        except Exception as exc:
+            raise RuntimeError("Cotes Winamax illisibles : moteur arrêté pour éviter une analyse sans cotes") from exc
+    else:
+        raise RuntimeError("data/winamax_nhl_odds.json absent : calculs annulés, cotes requises")
     out = run(raw)
     os.makedirs(DATA, exist_ok=True)
     path = os.path.join(DATA, "analyse.json")
