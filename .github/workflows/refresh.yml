@@ -45,6 +45,23 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Préparer le collecteur Winamax
+        run: |
+          python -m pip install playwright 'python-socketio[client]>=5.11,<6'
+          python -m playwright install --with-deps chromium
+
+      - name: Collecte Winamax avant les calculs
+        run: |
+          set -e
+          python3 scripts/refresh.py
+          python3 - <<'PY'
+          import json
+          p=json.load(open("data/winamax_nhl_odds.json",encoding="utf-8"))
+          n=len(p.get("outcomes") or [])
+          assert n > 0, "Aucune cote Winamax : calculs interdits"
+          print(f"{n} cotes Winamax prêtes avant le moteur.")
+          PY
+
       - name: Collecte des stats NHL puis moteur d'analyse
         run: |
           set -e
