@@ -136,7 +136,7 @@ class FakeEl {
   const reg = {}, store = {};
   const sb = {
     console: { log() {}, warn() {}, error() {} },
-    document: { body: new FakeEl("body"), createElement: t => new FakeEl(t),
+    document: { body: new FakeEl("body"), head: new FakeEl("head"), createElement: t => new FakeEl(t),
                 querySelector(s) { return reg[s] = reg[s] || new FakeEl(); },
                 querySelectorAll() { return []; },
                 getElementById(id) { return reg["#"+id] = reg["#"+id] || new FakeEl(); },
