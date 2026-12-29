@@ -117,15 +117,6 @@ jobs:
           test -f dist/app.html
           test -f dist/sw.js
 
-      # cotes du marché : la clé reste dans cette étape, jamais dans les fichiers publiés
-      - name: Cotes du marché
-        continue-on-error: true
-        env:
-          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
-        run: |
-          python3 test_cotes.py
-          python3 cotes.py dist
-
       # Le site est publié sur Cloudflare Pages. Aucune clé n'entre dans les fichiers publiés.
       - name: Publication Cloudflare Pages
         if: success()

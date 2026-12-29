@@ -842,7 +842,6 @@ async function chargerDonnees(){
   header(); render();
   S.direct=null; lireGardiens();
   S.compos=null; lireCompos();
-  S.cotes=null; lireCotes();
   return S.d;
 }
 
@@ -1113,22 +1112,6 @@ function corriger(t){
 if(typeof window!=="undefined"&&window.addEventListener){
   window.addEventListener("visibilitychange",()=>{ if(!document.hidden) lireCompos(); });
   if(typeof setInterval!=="undefined") setInterval(()=>{ if(!document.hidden) lireCompos(); },300000);
-}
-
-/* ---------- cotes du marché (data/cotes.json, écrit à la publication) ---------- */
-async function lireCotes(){
-  try{ S.cotes=await apiFetch("data/cotes.json",null,30000).then(r=>r.json()); render(); }
-  catch(e){ S.cotes=null; }
-}
-function coteDe(g,pid,mk){
-  const c=S.cotes; if(!c||!g||!(Date.parse(g.startUtc)>Date.now())||!(Date.now()-Date.parse(c.lu)<30*3600000)) return null;
-  return (((c.matchs||{})[g.id]||{})[pid]||{})[mk]||null;
-}
-/* « paie assez » : la cote dépasse la cote juste du modèle */
-function texteCote(c){ return (c.book==="winamax"?"Winamax ":"marché ≈")+f2(c.cote); }
-function pastilleCote(g,p,mk){
-  const c=coteDe(g,p.id,mk); if(!c) return "";
-  return ' <span class="pill '+(c.cote*p[mk].prob>1?"g":"")+'">'+texteCote(c)+'</span>';
 }
 
 /* ============ moteur client (recalcul si gardien corrigé / absent) ============ */
@@ -1490,8 +1473,7 @@ function ligneJambe(p){
   const d=el("button","leg");
   d.type="button";
   const compo=p.res?"":(p.pids||[]).map(id=>roles(compoDe(g,joueursDe(g).find(x=>x.id===id)))).filter(Boolean).join(" / ");
-  const c=!p.res&&(p.pids||[]).length===1?coteDe(g,p.pids[0],marcheDe(p.mk)):null;
-  d.innerHTML='<span class="leg-main"><b>'+esc(p.nom)+'</b><small>'+(compo?esc(compo)+" · ":"")+(c?texteCote(c)+" · ":"")+esc(MKN[p.mk]||p.mk)+" · "+esc(affiche(p.match))
+  d.innerHTML='<span class="leg-main"><b>'+esc(p.nom)+'</b><small>'+(compo?esc(compo)+" · ":"")+esc(MKN[p.mk]||p.mk)+" · "+esc(affiche(p.match))
     +(p.debut?" · "+heureFr(p.debut):"")+'</small></span><span class="leg-side">'+(ICONE[p.res]||(p.prob!=null?"<b>"+pcent(p.prob)+"</b>":""))+"</span>";
   if(g) d.onclick=()=>goDetail(g.id); else d.disabled=true;
   return d;
@@ -2219,7 +2201,7 @@ function ligne(p,g,mk,detail,etiquette){
     +'<span class="pill '+(away?"tA":"tH")+'">'+esc(p.abbr)+'</span>'
     +(p.recrue?' <span class="pill n">recrue</span>':"")
     +(etiquette?' <span class="pill">'+esc(etiquette)+'</span>':"")
-    +pastilleCompo(compoDe(g,p))+pastilleCote(g,p,mk)+vBadge(p[mk].valeur)+confBadge(p[mk])+evTags(p)
+    +pastilleCompo(compoDe(g,p))+vBadge(p[mk].valeur)+confBadge(p[mk])+evTags(p)
     +'<span class="pr">'+pcent(p[mk].prob)+"</span>";
   b.appendChild(t);
   b.appendChild(el("div","kv",court(p,mk)));
@@ -2240,7 +2222,7 @@ function ligneParis(p,g,mk,index){
   const main=el("div","bet-card-main"), who=el("div","bet-player");
   who.appendChild(photo(nom,p.headshot,"bet-player-photo"));
   const identity=el("div","bet-player-id");
-  identity.innerHTML='<strong>'+esc(nom)+'</strong><span>'+esc(p.pos||"Joueur")+' · '+esc(p.abbr)+(compoDe(g,p)?' · '+esc(roles(compoDe(g,p))):"")+pastilleCote(g,p,mk)+'</span>';
+  identity.innerHTML='<strong>'+esc(nom)+'</strong><span>'+esc(p.pos||"Joueur")+' · '+esc(p.abbr)+(compoDe(g,p)?' · '+esc(roles(compoDe(g,p))):"")+'</span>';
   who.appendChild(identity);
   const probability=el("div","bet-prob");
   probability.innerHTML='<strong>'+pcent(data.prob)+'</strong><span>Probabilité estimée</span>';
