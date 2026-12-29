@@ -16,7 +16,9 @@ def simple(s):
 
 index = lire("data/index.json")
 date = sorted(g["date"] for g in index["games"] if g["date"] >= "2026-12-29")[0]
-for g in lire(f"data/jour-{date}.json")["games"]:
+infos = {g["id"]: g for g in index["games"]}
+for j_ in lire(f"data/jour-{date}.json")["games"]:
+    g = {**infos[j_["id"]], **j_}
     compos = lire(f"api/compos?eq={g['home']},{g['away']}")["equipes"]
     for ab, c in compos.items():
         noms = {simple(j["n"]): j for j in c["joueurs"] if not j.get("out")}
