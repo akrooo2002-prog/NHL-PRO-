@@ -1481,8 +1481,10 @@ function ligneJambe(p){
   const d=el("button","leg");
   d.type="button";
   const compo=p.res?"":(p.pids||[]).map(id=>roles(compoDe(g,joueursDe(g).find(x=>x.id===id)))).filter(Boolean).join(" / ");
+  const wx=p.winamaxOdds||[];
+  const wxHtml=wx.length?'<small class="winamax-leg-odds">Winamax '+wx.map(o=>esc(o.selection||o.target)+': <b>'+Number(o.odds).toFixed(2)+'</b>'+(o.value?' 🔥 VALUE':"")).join(" · ")+'</small>':"";
   d.innerHTML='<span class="leg-main"><b>'+esc(p.nom)+'</b><small>'+(compo?esc(compo)+" · ":"")+esc(MKN[p.mk]||p.mk)+" · "+esc(affiche(p.match))
-    +(p.debut?" · "+heureFr(p.debut):"")+'</small></span><span class="leg-side">'+(ICONE[p.res]||(p.prob!=null?"<b>"+pcent(p.prob)+"</b>":""))+"</span>";
+    +(p.debut?" · "+heureFr(p.debut):"")+'</small>'+wxHtml+'</span><span class="leg-side">'+(ICONE[p.res]||(p.prob!=null?"<b>"+pcent(p.prob)+"</b>":""))+"</span>";
   if(g) d.onclick=()=>goDetail(g.id); else d.disabled=true;
   return d;
 }
