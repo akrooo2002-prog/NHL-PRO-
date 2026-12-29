@@ -3141,5 +3141,41 @@ if(typeof navigator!=="undefined"&&"serviceWorker" in navigator
   });
 }
 </script>
+<!-- WINAMAX_ODDS:START -->
+<div id="cotes-winamax" style="margin-top:24px"></div>
+<script>
+(async () => {
+  const zone = document.getElementById("cotes-winamax");
+  const sources = ["data/winamax_nhl_odds.json", "https://raw.githubusercontent.com/akrooo2002-prog/NHL-PRO-/main/data/winamax_nhl_odds.json"];
+  let data = null;
+  for (const s of sources) {
+    try {
+      const r = await fetch(s + "?t=" + Date.now());
+      if (r.ok) { data = await r.json(); break; }
+    } catch (e) {}
+  }
+  if (!data) { zone.innerHTML = "<p>Cotes indisponibles.</p>"; return; }
+  const rows = (data.outcomes || []).filter(o => o.odds != null);
+  if (!rows.length) { zone.innerHTML = "<p>Aucune cote.</p>"; return; }
+  const parMatch = {};
+  for (const o of rows) {
+    const m = (parMatch[o.match_id] ??= { titre: o.match, joueurs: {} });
+    (m.joueurs[o.player] ??= []).push(o);
+  }
+  let h = '<p style="font-size:12px;opacity:.6">Mis a jour : '
+        + new Date(data.updated_at).toLocaleString("fr-FR") + '</p>';
+  for (const m of Object.values(parMatch)) {
+    h += '<h3 style="margin:18px 0 6px">' + m.titre + '</h3>';
+    for (const [joueur, cotes] of Object.entries(m.joueurs)) {
+      h += '<div style="margin:6px 0"><b>' + joueur + '</b><ul style="margin:4px 0 0 18px">';
+      for (const c of cotes)
+        h += '<li>' + c.target + ' - ' + c.selection + ' : <b>' + c.odds + '</b></li>';
+      h += '</ul></div>';
+    }
+  }
+  zone.innerHTML = h;
+})();
+</script>
+<!-- WINAMAX_ODDS:END -->
 </body>
 </html>
