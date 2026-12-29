@@ -1,0 +1,17 @@
+name: Sonde des sources (ne publie rien)
+
+on:
+  push:
+    branches: [research/labo]
+    paths: ["research/sonde/**", ".github/workflows/sonde.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 research/sonde/compos.py
