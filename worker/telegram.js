@@ -1949,7 +1949,10 @@ export default {
         await ENV.GARDIENS.delete("cron:refresh");
         return proxyJson({ error: "GitHub injoignable" }, 502);
       }
-      if (gh.status === 204) return proxyJson({ etat: "lance", detail: "Régénération GitHub Actions lancée." }, 202);
+      if (gh.status === 204) {
+        await ENV.GARDIENS.put("maj:site", String(Date.now()), { expirationTtl: 3 * 3600 });
+        return proxyJson({ etat: "lance", detail: "Régénération GitHub Actions lancée." }, 202);
+      }
       await ENV.GARDIENS.delete("cron:refresh");
       return proxyJson({ error: "GitHub a refusé", code: gh.status, detail: (await gh.text()).slice(0, 300) }, gh.status);
     }
