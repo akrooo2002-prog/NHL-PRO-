@@ -1397,10 +1397,18 @@ def run(raw):
         imp = 1/float(odd)
         ev = prob*float(odd)-1
         edge = prob-imp
-        # Un seul côté du marché : probabilité implicite brute, pas désvigée.
+        fair = 1/prob if prob > 0 else None
+        # A huge model/market disagreement is a review alert, not proof of a typo.
+        # A long price is normal when the model probability is correspondingly low.
+        anomaly = bool(prob >= 0.10 and fair and float(odd) >= fair * 3.0
+                       and edge >= 0.15 and ev >= 1.0)
+        # One-sided Winamax quote: raw implied probability, not de-vigged.
         return {**row, "modelProbability":round(prob,5), "impliedProbability":round(imp,5),
+                "fairOdds":round(fair,3) if fair else None,
                 "edge":round(edge,5), "expectedValue":round(ev,5),
                 "value":bool(ev >= 0.05 and edge >= 0.02),
+                "oddsAnomaly":anomaly,
+                "oddsAlert":"ÉCART EXTRÊME — cote à vérifier" if anomaly else None,
                 "sourceMarket":source_market or row.get("market")}
     for game in games_out:
         mid = wx_by_pair.get((game["home"],game["away"]))
@@ -1428,7 +1436,7 @@ def run(raw):
                     prob = 1-math.exp(-max(0,lm.get("g") or 0)/3)
                 elif target == "Buteur et son equipe gagne":
                     team_side = "home" if player.get("abbr")==game["home"] else "away"
-                    prob = (player.get("buteur",{}).get("prob",0)/100) * (game.get("match",{}).get("ml",{}).get(team_side,0))
+                    prob = player.get("buteur",{}).get("prob",0) * (game.get("match",{}).get("ml",{}).get(team_side,0))
                 enriched.append(wx_price(row,prob))
             player["winamaxOdds"] = enriched
             player["winamaxByMarket"] = {r["target"]:r for r in enriched}
@@ -1468,10 +1476,13 @@ def run(raw):
                             lam=sum((p.get("lambda") or {}).get("g") or 0 for p in matched)
                             prob=poisson_geq(lam,threshold)
                     elif target=="Chaque joueur marque":
-                        prob=math.prod(p.get("buteur",{}).get("prob",0)/100 for p in matched)
+                        prob=math.prod(p.get("buteur",{}).get("prob",0) for p in matched)
                     cb.setdefault("winamaxOdds",[]).append(wx_price(row,prob))
         # La liste complète par match reste consultable même si une sélection n'est pas dans un pick.
         game["winamaxOddsCount"] = len(rows)
+        # Keep the complete raw match catalogue, including markets without a
+        # compatible model probability, for exact display and later calibration.
+        game["winamaxMarkets"] = rows
 
     out = {
         "generatedUtc": raw["generatedUtc"],
