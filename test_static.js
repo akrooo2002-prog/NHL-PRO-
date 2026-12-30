@@ -166,7 +166,11 @@ class FakeEl {
   vm.runInContext(js + "\nglobalThis.__x={S:S,effG:effG,podiumJour:podiumJour,rPodium:rPodium,"
     + "rMatchs:rMatchs,rDetail:rDetail,rLive:rLive,rMethode:rMethode,jeuComplet:jeuComplet,"
     + "dates:dates,palier:palier,jourDe:jourDe,rCombines:rCombines,rBilan:rBilan};", sb, { filename: "app-statique.js" });
-  await wait(4000);
+  // Le fichier Winamax est plus volumineux que l'index : attendre la fin
+  // effective de son chargement plutôt qu'un délai fixe trop court.
+  for (let i = 0; i < 30 && !(sb.__x && sb.__x.S && sb.__x.S.winamax); i++) {
+    await wait(500);
+  }
   const X = sb.__x, S = X.S;
   ok(!!S.d && S.d.games.length === idx.games.length, "index chargé",
      S.d ? S.d.games.length + " matchs" : "rien");
