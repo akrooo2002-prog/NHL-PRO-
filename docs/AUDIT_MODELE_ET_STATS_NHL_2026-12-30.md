@@ -23,6 +23,22 @@ Le schéma historique attendu par le moteur est conservé. Les alias NHL officie
 
 ## Statistiques officielles nouvelles à exploiter
 
+### Preuve réelle de disponibilité (run V2 du 30/12/2026)
+
+Le premier run officiel a retourné 837 patineurs (summary et realtime parfaitement alignés), 87 gardiens, 32 équipes, 32 classements, 100 game logs et 50 rapports V2 sur 50. Les rapports ont été conservés dans l'artefact GitHub Actions `nhl-official-reports-v2-52829466017`. Le contrôle PBP de ce run était encore désactivé par un branchement manquant dans le collecteur ; ce chemin a été réparé et est maintenant exigé par le workflow suivant.
+
+Exemples de champs effectivement présents dans les rapports :
+- `skater/timeonice` : `evTimeOnIcePerGame`, `ppTimeOnIcePerGame`, `shTimeOnIcePerGame`, `timeOnIcePerShift`.
+- `skater/powerplay` : `ppPointsPer60`, `ppGoalsPer60`, `ppShotsPer60`, `ppShootingPct`, `ppTimeOnIcePctPerGame`.
+- `skater/scoringRates` : `pointsPer605v5`, `primaryAssistsPer605v5`, `onIceShootingPct5v5`, `satPct`, `offensiveZoneStartPct5v5`.
+- `skater/puckPossessions` : `individualShotsForPer60`, `individualSatForPer60`, `goalsPct`, `offensiveZoneStartRatio`.
+- `goalie/daysrest` : `savePctDaysRest0/1/2/3/4Plus` et les volumes associés.
+- `goalie/savesByStrength` : `evSavePct`, `ppSavePct`, `shSavePct` et tirs/arrêts par situation.
+- `team/daysbetweengames` : lignes par nombre de jours de repos, avec `goalsForPerGame`, `goalsAgainstPerGame`, `powerPlayPct`, `penaltyKillPct`, `shotDifferentialPerGame`.
+- `team/goalsforbystrength` / `goalsagainstbystrength` : buts 5v5, 5v4, 4v5, 3v3 et buts cage vide.
+
+**Attention unités :** les rapports ne partagent pas tous la même unité de temps. Dans le snapshot vérifié, `evTimeOnIcePerGame` est en secondes, tandis que `ppTimeOnIcePerGame` est fourni sous une échelle en minutes pour certains rapports. Les ratios PP/PK sont de 0 à 1. Toute normalisation doit être explicite et testée avant d'ajouter ces variables au modèle.
+
 ### Priorité 1 — directement utiles aux marchés buteur / passeur / pointeur
 
 - `skater/timeonice` : temps à 5v5, PP et SH selon les champs retournés. Le modèle utilise actuellement le TOI total et les buts PP ; isoler le temps PP devrait mieux mesurer l'exposition aux situations de but.
