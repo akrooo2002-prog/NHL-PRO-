@@ -1453,7 +1453,14 @@ def run(raw):
                     prob = player.get("buteur",{}).get("prob",0) * (game.get("match",{}).get("ml",{}).get(team_side,0))
                 enriched.append(wx_price(row,prob))
             player["winamaxOdds"] = enriched
-            player["winamaxByMarket"] = {r["target"]:r for r in enriched}
+            grouped = {}
+            for price in enriched:
+                grouped.setdefault(price["target"], []).append(price)
+            # Une seule cote par joueur/marché : en cas de doublon, aucune
+            # association automatique n'est autorisée.
+            player["winamaxByMarket"] = {
+                target: prices[0] for target, prices in grouped.items() if len(prices) == 1
+            }
         # Marchés combinés : rattachement par initiale + nom, puis calcul de la probabilité.
         def resolve_short(name):
             return wx_resolve_player(name)
