@@ -86,7 +86,8 @@ class FakeEl {
     process.exit(1);
   }
   for (const f of ["index.html", "app.html", "manifest.webmanifest", "sw.js", "_headers",
-                   "data/index.json", "icons/icon-192.png", "icons/icon-512.png"]) {
+                   "data/index.json", "data/winamax_nhl_odds.json",
+                   "icons/icon-192.png", "icons/icon-512.png"]) {
     const p = path.join(DIST, f);
     ok(fs.existsSync(p) && fs.statSync(p).size > 0, "fichier " + f,
        fs.existsSync(p) ? Math.round(fs.statSync(p).size / 1024) + " Ko" : "absent");
@@ -170,6 +171,9 @@ class FakeEl {
   ok(!!S.d && S.d.games.length === idx.games.length, "index chargé",
      S.d ? S.d.games.length + " matchs" : "rien");
   ok(S.statique === true, "mode statique détecté");
+  ok(!!S.winamax && Array.isArray(S.winamax.outcomes) && S.winamax.outcomes.length > 0,
+     "cotes Winamax chargées dans l'app",
+     S.winamax ? S.winamax.outcomes.length + " sélections" : "fichier absent ou illisible");
   ok(!/\brTickets\b|\brOdds\b/.test(js), "onglets Cotes et Mes tickets retirés");
   for (const f of ["data/bilan.json", "data/combines.json"])
     ok(fs.existsSync(path.join(DIST, f)), "fichier " + f);
