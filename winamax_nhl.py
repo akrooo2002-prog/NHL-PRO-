@@ -370,10 +370,23 @@ def refresh_odds(progress=True):
     if not rows:
         raise RuntimeError("Winamax: aucune cote joueur exploitable; anciennes cotes conservées.")
     # A match with no priced player markets is a partial capture, not a valid refresh.
-    missing = [m["match_id"] for m in matches if counts.get(m["match_id"], 0) == 0]
-    if missing:
-        raise RuntimeError("Winamax: marchés absents pour %d/%d matchs (%s); publication annulée." %
-                           (len(missing), len(matches), ", ".join(missing)))
+    now = time.time()
+    # Winamax n'ouvre pas tous les marchés plusieurs heures/jours à l'avance.
+    # An empty catalogue far before puck drop is a valid "not released yet" state.
+    missing_soon = []
+    for m in matches:
+        count = counts.get(m["match_id"], 0)
+        start = m.get("start_ts")
+        if count:
+            m["markets_status"] = "available"
+        elif isinstance(start, (int, float)) and now <= start <= now + 6 * 3600:
+            missing_soon.append(m["match_id"])
+            m["markets_status"] = "missing_near_start"
+        else:
+            m["markets_status"] = "not_open_or_closed"
+    if missing_soon:
+        raise RuntimeError("Winamax: marchés absents à moins de 6 h du match (%s); publication annulée." %
+                           ", ".join(missing_soon))
     for r in rows:
         if r.get("start_ts"):
             r["start_iso"] = datetime.fromtimestamp(r["start_ts"], timezone.utc).isoformat()
