@@ -169,9 +169,95 @@ def _socketio_request(route, timeout=30):
         if client.connected:
             client.disconnect()
 
+async def _browser_socketio_request(route, timeout=30):
+    """Envoie la requête depuis le WebSocket réellement ouvert par Chromium."""
+    import uuid
+    from playwright.async_api import async_playwright
+
+    request_id = str(uuid.uuid4())
+    frames = []
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch(
+            headless=True,
+            args=["--no-sandbox", "--disable-blink-features=AutomationControlled"],
+        )
+        context = await browser.new_context(
+            locale="fr-FR", timezone_id="Europe/Paris", user_agent=UA,
+            viewport={"width": 1400, "height": 900},
+        )
+        context.add_init_script("""
+          window.__winamaxSockets = [];
+          const NativeWebSocket = window.WebSocket;
+          window.WebSocket = function(...args) {
+            const ws = new NativeWebSocket(...args);
+            window.__winamaxSockets.push(ws);
+            return ws;
+          };
+          window.__winamaxSocketsNative = NativeWebSocket;
+          window.WebSocket.prototype = NativeWebSocket.prototype;
+          for (const k of ['CONNECTING','OPEN','CLOSING','CLOSED']) {
+            window.WebSocket[k] = NativeWebSocket[k];
+          }
+        """)
+        page = await context.new_page()
+        page.on("websocket", lambda ws: ws.on(
+            "framereceived", lambda frame: frames.append(
+                frame.decode("utf-8", "ignore") if isinstance(frame, bytes) else str(frame)
+            )
+        ))
+        response = await page.goto(HOME_URL, wait_until="domcontentloaded", timeout=90000)
+        if response and response.status == 403:
+            await browser.close()
+            raise RuntimeError("Winamax refuse la page d'accueil (HTTP 403).")
+        await page.wait_for_timeout(5000)
+        sent = await page.evaluate("""({route, requestId}) => {
+          const sockets = window.__winamaxSockets || [];
+          const ws = sockets.find(s => s.readyState === WebSocket.OPEN);
+          if (!ws) return {ok:false, sockets:sockets.length};
+          ws.send('42' + JSON.stringify(['m', {
+            route, requestId, language:'FR'
+          }]));
+          return {ok:true, sockets:sockets.length};
+        }""", {"route": route, "requestId": request_id})
+        if not sent.get("ok"):
+            await browser.close()
+            raise RuntimeError("Aucun WebSocket Winamax ouvert dans Chromium.")
+        deadline = time.monotonic() + timeout
+        result = None
+        while time.monotonic() < deadline:
+            for frame in frames:
+                if request_id not in frame:
+                    continue
+                raw = frame
+                while raw and raw[0].isdigit():
+                    raw = raw[1:]
+                try:
+                    arr = json.loads(raw[raw.find("["):])
+                    if isinstance(arr, list) and len(arr) > 1 and isinstance(arr[1], dict):
+                        if arr[0] == "m" and arr[1].get("requestId") == request_id:
+                            result = arr[1]
+                            break
+                except Exception:
+                    pass
+            if result is not None:
+                break
+            await page.wait_for_timeout(250)
+        await browser.close()
+    if result is None:
+        raise TimeoutError("Aucune réponse Winamax corrélée pour " + route)
+    print("Winamax Chromium Socket.IO:", route,
+          "matches", len(result.get("matches") or {}),
+          "bets", len(result.get("bets") or {}),
+          "outcomes", len(result.get("outcomes") or {}),
+          "odds", len(result.get("odds") or {}), flush=True)
+    return result
+
+
 def _home_catalog():
-    # Winamax envoie souvent des deltas au navigateur. On demande ici le snapshot complet.
-    return _socketio_request("tournament:%s" % NHL_TOURNAMENT_ID, timeout=30)
+    # La connexion Python directe est bloquée en 403 sur les runners CI.
+    return _run(_browser_socketio_request(
+        "tournament:%s" % NHL_TOURNAMENT_ID, timeout=30
+    ))
 
 def list_nhl_matches():
     cat = _home_catalog()
