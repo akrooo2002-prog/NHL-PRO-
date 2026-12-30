@@ -1440,7 +1440,7 @@ def run(raw):
         def wx_resolve_player(label):
             # Les lignes combinées (A + B / A ou B) ne sont jamais des joueurs individuels.
             raw_label = str(label or "").strip()
-            if re.search(r"\s+(?:ou|et)\s+|\s*\\+\s*", raw_label, flags=re.I):
+            if re.search(r"\s+(?:ou|et)\s+|\s*\+\s*", raw_label, flags=re.I):
                 return None
             hits = [p for p in game["players"] if wx_short_match(raw_label, p.get("name",""))]
             if len(hits) == 1:
