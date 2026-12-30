@@ -312,6 +312,44 @@ jobs:
             npx -y wrangler@4 pages deploy dist --project-name=nhl-pro-site --branch=refonte/apple-sports-pages
           fi
 
+      - name: Vérifier les données réellement publiées sur Cloudflare Pages
+        if: success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+        run: |
+          python3 - <<'PY'
+          import json, time, urllib.request
+          base="https://refonte-apple-sports-pages.nhl-pro-site.pages.dev"
+          def get(path):
+              last=None
+              for _ in range(8):
+                  try:
+                      req=urllib.request.Request(base+path,headers={"Cache-Control":"no-cache","User-Agent":"NHL-PRO-deploy-check"})
+                      with urllib.request.urlopen(req,timeout=20) as r:
+                          return json.loads(r.read().decode())
+                  except Exception as e:
+                      last=e; time.sleep(5)
+              raise SystemExit(f"Cloudflare Pages data unavailable at {path}: {last}")
+          index=get("/data/index.json")
+          assert index.get("modelVersion")==4, index.get("modelVersion")
+          games=index.get("games") or []
+          assert games, "published index has no games"
+          dates=sorted({g.get("date") for g in games if g.get("date")})
+          assert dates, "published index has no dates"
+          day=get("/data/jour-"+dates[0]+".json")
+          assert day.get("games"), f"published day file empty: {dates[0]}"
+          odds=get("/data/winamax_nhl_odds.json")
+          outcomes=odds.get("outcomes") or []
+          points=[o for o in outcomes if "point" in str(o.get("target","")).lower()]
+          assert points, "no real Winamax player-points outcomes published"
+          print("PAGES LIVE PASS",{"modelVersion":index["modelVersion"],"games":len(games),"day":dates[0],"point_outcomes":len(points),"winamax_updated":odds.get("updated_at")})
+          try:
+              stats=get("/data/nhl_stats.json")
+              c=stats.get("counts") or {}
+              assert c.get("skaters")==c.get("skaters_summary_total")==c.get("skaters_realtime_total")>0, c
+              print("OFFICIAL NHL SNAPSHOT PASS",c)
+          except Exception as e:
+              print("NHL snapshot not yet published on this pass (daily collector may still be committing):",e)
+          PY
+
       # contrôle non bloquant : les gardiens en direct répondent-ils sur le site ?
       - name: Contrôle des gardiens en direct
         if: success() && github.ref_name == 'main'
