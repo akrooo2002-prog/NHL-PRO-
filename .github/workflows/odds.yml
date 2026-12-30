@@ -61,6 +61,8 @@ jobs:
           PY
       - name: Regression tests
         run: python test_winamax.py
+      - name: Three fresh-session live acceptance checks
+        run: python tests/live_winamax_props.py
       - name: Commit non-empty odds file
         id: commit
         run: |
