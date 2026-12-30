@@ -1916,6 +1916,7 @@ export default {
       githubDispatchConfigured: !!(ENV.GITHUB_PAT || ENV.GITHUB_TOKEN),
       webhookSecretConfigured: !!SECRET(),
       refreshRateLimitConfigured: !!ENV.GARDIENS,
+      sgoApiKeyConfigured: !!ENV.SGO_API_KEY,
       dataSource: DATA, ts: new Date().toISOString()
     });
     if (route === "/live" && request.method === "GET") {
