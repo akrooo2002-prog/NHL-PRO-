@@ -1934,7 +1934,7 @@ export default {
       if (!ENV.GARDIENS) return proxyJson({ error: "limiteur KV indisponible" }, 503);
       const last = await ENV.GARDIENS.get("maj:site");
       if (last && Date.now() - Number(last) < 3600000)
-        return proxyJson({ error: "Une actualisation a déjà été lancée dans les deux dernières heures. Le site se met à jour automatiquement." }, 429);
+        return proxyJson({ error: "Une actualisation a déjà été lancée dans la dernière heure. Le site se met à jour automatiquement." }, 429);
       const ghToken = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN;
       if (!ghToken) return proxyJson({ error: "GITHUB_PAT/GITHUB_TOKEN absent sur le Worker" }, 501);
       await ENV.GARDIENS.put("cron:refresh", String(Date.now()), { expirationTtl: 3 * 3600 });
@@ -1956,7 +1956,7 @@ export default {
     if (request.method === "GET") {
       const u = new URL(request.url);
       if (u.pathname === "/verifs" && ENV.GARDIENS) {
-        // le pipeline CI passe ici toutes les 2 h : on en profite pour vérifier
+        // le pipeline CI passe ici toutes les heures : on en profite pour vérifier
         // les résultats en arrière-plan (le cron CF peut sauter, pas la CI).
         if (ctx && ctx.waitUntil) { try { ctx.waitUntil(majBilan(null, true)); } catch (e) { /* tant pis */ } }
         const picks = [];
@@ -2046,7 +2046,7 @@ export default {
     try { await majBilan(); } catch (e) { /* le prochain tick retentera */ }
     const pat = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN || "";
     if (pat) {
-      // Rafraîchissement + publication toutes les 2 h, uniquement après
+      // Rafraîchissement + publication toutes les heures, uniquement après
       // validation complète du pipeline (tests, build et audit public).
       const last = Number(await ENV.GARDIENS.get("cron:refresh").catch(() => "0")) || 0;
       if (Date.now() - last >= 3600000) {
