@@ -1,5 +1,12 @@
 name: audit-official-nhl-reports-v2
 on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "nhl_stats_collector.py"
+      - ".github/workflows/nhl-reports-v2.yml"
   schedule:
     - cron: "30 11 * * 1"
   workflow_dispatch:
