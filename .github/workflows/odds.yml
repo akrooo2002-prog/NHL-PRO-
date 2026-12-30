@@ -1,12 +1,18 @@
 name: refresh-winamax-odds
 
 on:
-  # Scrape manuel uniquement : un simple commit de code ne doit pas
-  # déclencher une nouvelle collecte Winamax.
+  # Toutes les 15 minutes : détecter rapidement les nouveaux marchés/cotes,
+  # sans rafraîchir en boucle à chaque ouverture de l'application.
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: winamax-odds-refresh
+  cancel-in-progress: false
 
 jobs:
   refresh:
