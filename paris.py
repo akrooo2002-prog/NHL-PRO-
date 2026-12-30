@@ -126,14 +126,22 @@ def _meilleures(g):
 
 
 def tickets_jackpot(g):
-    """Les MyMatch jackpot d'un match, au format des combinés suivis."""
+    """Ne publie que les MyMatch dont chaque jambe possède une cote Winamax exacte."""
     base = {"gid": g["id"], "date": g["date"], "debut": g["startUtc"],
             "match": g["home"] + " - " + g["away"]}
-    return [{"k": f"{g['id']}:jp:{t['code']}", "date": g["date"], "code": t["code"],
-             "type": "jackpot", "titre": t["titre"], "note": t["note"], "prob": t["prob"],
-             "match": base["match"],
-             "legs": [dict(base, **leg) for leg in t["legs"]]}
-            for t in g.get("jackpots") or []]
+    out = []
+    for t in g.get("jackpots") or []:
+        legs = [dict(base, **leg) for leg in t.get("legs") or []]
+        if not legs or any(not leg.get("oddsVerified") or leg.get("winamaxOdd") is None for leg in legs):
+            continue
+        cote_totale = _cote_totale(legs)
+        if cote_totale is None:
+            continue
+        out.append({"k": f"{g['id']}:jp:{t['code']}", "date": g["date"], "code": t["code"],
+                    "type": "jackpot", "titre": t["titre"], "note": t["note"], "prob": t["prob"],
+                    "match": base["match"], "legs": legs, "coteWinamax": cote_totale,
+                    "oddsComplete": True})
+    return out
 
 
 # ------------------------------------------- jackpots sur plusieurs matchs
@@ -172,7 +180,7 @@ def _cote_winamax_jambe(g, mk, joueurs):
         for row in g.get("winamaxMarkets") or []:
             if row.get("target") != cible or not row.get("odds") or row.get("available") is False:
                 continue
-            parts = re.split(r"\\s+(?:ou|et)\\s+|\\s*\\+\\s*", str(row.get("player") or ""), flags=re.I)
+            parts = re.split(r"\s+(?:ou|et)\s+|\s*\+\s*", str(row.get("player") or ""), flags=re.I)
             if {x.casefold().strip() for x in parts if x.strip()} == noms:
                 candidats.append(row)
     return candidats[0] if len(candidats) == 1 else None
