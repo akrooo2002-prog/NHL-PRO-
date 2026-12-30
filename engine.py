@@ -1424,10 +1424,22 @@ def run(raw):
         # une cote que si cette forme désigne un seul joueur du match.
         def wx_resolve_player(label):
             # Les lignes combinées (A + B / A ou B) ne sont jamais des joueurs individuels.
-            if re.search(r"\s+(?:ou|et)\s+|\s*\+\s*", str(label or ""), flags=re.I):
+            raw_label = str(label or "").strip()
+            if re.search(r"\\s+(?:ou|et)\\s+|\\s*\\+\\s*", raw_label, flags=re.I):
                 return None
-            hits = [p for p in game["players"] if wx_short_match(label, p.get("name",""))]
-            return hits[0] if len(hits) == 1 else None
+            hits = [p for p in game["players"] if wx_short_match(raw_label, p.get("name",""))]
+            if len(hits) == 1:
+                return hits[0]
+            # Certains libellés Winamax n'exposent que le nom de famille.
+            # Accepté uniquement si ce nom désigne un seul joueur dans ce match.
+            parts = wx_norm(raw_label).split()
+            if len(parts) == 1:
+                surname_hits = [p for p in game["players"]
+                                if wx_norm(p.get("name","")).split()
+                                and wx_norm(p.get("name","")).split()[-1] == parts[0]]
+                if len(surname_hits) == 1:
+                    return surname_hits[0]
+            return None
         for player in game["players"]:
             pr = [r for r in rows if wx_resolve_player(r.get("player")) is player
                   and isinstance(r.get("odds"), (int, float)) and not isinstance(r.get("odds"), bool)
