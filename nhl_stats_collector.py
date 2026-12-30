@@ -240,7 +240,8 @@ def main():
     a.add_argument("--season",type=int); a.add_argument("--game-type",type=int,default=2); a.add_argument("--date")
     a.add_argument("--rosters",action="store_true"); a.add_argument("--all-reports",action="store_true")
     a.add_argument("--reports-dir",default="data/nhl_reports"); a.add_argument("--game-logs-top",type=int,default=0)
-    a.add_argument("--boxscores",action="store_true")\n    a.add_argument("--output",default="data/nhl_stats.json")
+    a.add_argument("--boxscores",action="store_true")
+    a.add_argument("--output",default="data/nhl_stats.json")
     x=a.parse_args(); p=collect(x.season,x.game_type,x.date,x.rosters,x.all_reports,x.reports_dir,x.game_logs_top,x.boxscores)
     atomic_write(x.output,p); print("OK",json.dumps(p["counts"],ensure_ascii=False)); return 0
 if __name__=="__main__": raise SystemExit(main())
