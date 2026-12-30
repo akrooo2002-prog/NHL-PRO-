@@ -110,14 +110,29 @@ def news_par_abbr(raw):
 
 
 def poisson_geq(lam, k):
-    """P(X >= k) pour une loi de Poisson de paramètre lam (somme partielle)."""
+    """P(X >= k), stable aussi pour les événements extrêmement rares."""
+    if k <= 0:
+        return 1.0
     if lam <= 0:
         return 0.0
-    s, t = 0.0, math.exp(-lam)
-    for i in range(k):
-        s += t
-        t *= lam / (i + 1)
-    return max(0.0, 1.0 - s)
+    if lam < k:
+        # Somme directe de la queue : évite 1-CDF, qui annule les petites valeurs.
+        term = math.exp(-lam + k * math.log(lam) - math.lgamma(k + 1))
+        total = term
+        i = k
+        for _ in range(100000):
+            i += 1
+            term *= lam / i
+            total += term
+            if term <= total * 1e-15:
+                break
+        return min(1.0, max(0.0, total))
+    # Ici la queue n'est pas minuscule : le complément de la CDF est stable.
+    cdf = term = math.exp(-lam)
+    for i in range(1, k):
+        term *= lam / i
+        cdf += term
+    return min(1.0, max(0.0, 1.0 - cdf))
 
 
 # ---------- modèle de MATCH : vainqueur, garantie Winamax, total de buts ----------
