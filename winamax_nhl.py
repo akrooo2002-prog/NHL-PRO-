@@ -436,7 +436,21 @@ def refresh_odds(progress=True):
         old = {}
 
     routes = ["match:%s" % m["match_id"] for m in matches]
-    payloads = _browser_socketio_requests(routes, timeout_ms=45000, raw_dir=raw_dir)
+    try:
+        payloads = _browser_socketio_requests(routes, timeout_ms=45000, raw_dir=raw_dir)
+    except Exception as exc:
+        # A page-level failure (for example HTTP 403) must still leave a
+        # per-match diagnostic artifact and must not silently erase snapshots.
+        import os
+        os.makedirs(raw_dir, exist_ok=True)
+        error = {"_collection_error": "%s: %s" % (type(exc).__name__, exc)}
+        payloads = {}
+        for route in routes:
+            mid = route.split(":", 1)[1]
+            payloads[route] = error
+            with open(os.path.join(raw_dir, "raw_match_" + mid + ".json"), "w", encoding="utf-8") as fh:
+                json.dump(error, fh, ensure_ascii=False)
+        print("Winamax page-level collection failure:", error["_collection_error"], flush=True)
     now = time.time()
     rows, match_results = [], []
     six = ("1 passe ou plus", "2 passes ou plus", "3 passes ou plus",
