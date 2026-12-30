@@ -1,5 +1,5 @@
 /**
- * Test de la version STATIQUE (dossier à déposer sur Netlify Drop).
+ * Test de la version STATIQUE destinée à Cloudflare Pages.
  *
  * Rien à voir avec test_app.js : ici on vérifie que l'app tient debout SANS
  * serveur Python, servie par un simple serveur de fichiers statiques.
@@ -147,7 +147,7 @@ class FakeEl {
                 getElementById(id) { return reg["#"+id] = reg["#"+id] || new FakeEl(); },
                 addEventListener() {} },
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
-    location: { protocol: "https:", hostname: "nhl-pronos.netlify.app" },
+    location: { protocol: "https:", hostname: "nhl-pro-site.pages.dev" },
     fetch(u, o) {
       const url = u.startsWith("http") ? u : BASE + "/" + u.replace(/^\//, "");
       return new Promise((res, rej) => {
@@ -286,10 +286,10 @@ class FakeEl {
   ok(chk.status === 0, "service worker syntaxiquement valide", chk.status === 0 ? "" : chk.stderr.toString().split("\n")[0]);
   ok(/caches\.open/.test(fs.readFileSync(path.join(DIST, "sw.js"), "utf-8")),
      "le service worker met bien en cache");
-  ok(fs.existsSync(path.join(DIST, "_headers")), "_headers présent (Netlify applique les en-têtes)");
+  ok(fs.existsSync(path.join(DIST, "_headers")), "_headers présent (Cloudflare Pages applique les en-têtes)");
 
   srv.kill();
   console.log("\nRESULTAT VERSION STATIQUE : " + (fails.length ? fails.length + " ECHEC(S) : " + fails.join(" | ")
-    : "TOUT EST OK — le dossier peut être déposé sur Netlify Drop"));
+    : "TOUT EST OK — le dossier prêt pour Cloudflare Pages"));
   process.exit(fails.length ? 1 : 0);
 })();
