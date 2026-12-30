@@ -130,15 +130,25 @@ class Collector:
             try:
                 raw=self.request("match:"+mid)
                 with open(os.path.join(raw_dir,"raw_match_"+mid+".json"),"w",encoding="utf-8") as f: json.dump(raw,f,ensure_ascii=False)
-                rows=parse(raw,meta); counts={t:sum(r["target"]==t for r in rows) for t in TARGETS}
+                six_rows=parse(raw,meta)
+                # Le parseur historique reste la source des autres marchés joueurs
+                # (Buteur, 2+/3+ buts, périodes, etc.). On ne doit pas les faire
+                # disparaître en corrigeant les six marchés passes/points.
+                from winamax_nhl import _rows_from_catalog
+                rows=_rows_from_catalog(mid,raw)
+                keys={(r.get("market_id"),r.get("bet_id"),r.get("target"),r.get("player"),r.get("selection")) for r in rows}
+                for r in six_rows:
+                    k=(r.get("market_id"),r.get("bet_id"),r.get("target"),r.get("player"),r.get("selection"))
+                    if k not in keys: rows.append(r); keys.add(k)
+                counts={t:sum(r["target"]==t for r in six_rows) for t in TARGETS}
                 e.update(raw_bets=len(raw.get("bets") or {}),raw_frames_correlated=raw.get("_frames_correlated"),counts=counts)
                 missing=[t for t,n in counts.items() if not n]; start=meta.get("start_ts")
                 if not missing: e.update(markets_status="available",outcomes=rows)
                 elif isinstance(start,(int,float)) and start<=now:
-                    e["markets_status"]="live_props_removed"
+                    e["markets_status"]="live_props_removed"; e["outcomes"]=rows
                     if prev and prev.get("outcomes"): e.update(outcomes=prev["outcomes"],kept_previous_fetched_at=prev.get("fetched_at"))
                 elif isinstance(start,(int,float)) and start-now>86400:
-                    e["markets_status"]="props_not_published_yet"
+                    e["markets_status"]="props_not_published_yet"; e["outcomes"]=rows
                     if prev and prev.get("outcomes"): e.update(outcomes=prev["outcomes"],kept_previous_fetched_at=prev.get("fetched_at"))
                 else:
                     e["markets_status"]="partial_missing:"+",".join(missing); e["outcomes"]=rows
