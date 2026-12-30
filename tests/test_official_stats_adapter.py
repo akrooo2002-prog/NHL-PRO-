@@ -19,6 +19,11 @@ class FakeNHLClient:
         raise AssertionError(endpoint)
 
 class OfficialStatsAdapterTests(unittest.TestCase):
+    def test_model_history_covers_last_ten_seasons(self):
+        self.assertEqual(len(fetch_pronos.SEASONS),10)
+        self.assertEqual(fetch_pronos.SEASONS[0],"20172018")
+        self.assertEqual(fetch_pronos.SEASONS[-1],"20262027")
+
     def test_stats_rest_fields_are_adapted_without_loss(self):
         fetch_pronos._CLUB_STATS_CACHE.clear()
         with patch.object(nhl_stats_collector,"NHLClient",FakeNHLClient):
