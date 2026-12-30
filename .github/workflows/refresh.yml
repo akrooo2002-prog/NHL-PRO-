@@ -260,6 +260,35 @@ jobs:
           fi
           npx -y wrangler@4 deploy --config worker/wrangler.toml
 
+      - name: Contrôle des secrets non sensibles du Worker
+        if: success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+        continue-on-error: true
+        run: |
+          set +e
+          for i in $(seq 1 8); do
+            curl -fsS https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz -o /tmp/worker-health.json
+            [ $? -eq 0 ] && break
+            sleep 5
+          done
+          if [ ! -s /tmp/worker-health.json ]; then
+            echo "::warning::Worker healthz unreachable after deployment."
+            echo "- ⚠️ Worker healthz unreachable; verify deployment and Cloudflare routes." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json,sys
+          p=json.load(open("/tmp/worker-health.json"))
+          missing=[k for k in ("bot","ownerAllowlistConfigured","refreshTokenConfigured") if not p.get(k)]
+          if missing:
+              print("Worker deployed but missing required secret(s):",", ".join(missing))
+              with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
+                  f.write("- ⚠️ Worker deployed, but missing secret configuration: "+", ".join(missing)+".\n")
+          else:
+              print("Worker health PASS:",p.get("dataSource"))
+              with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
+                  f.write("- ✅ Worker token, owner allowlist and refresh token configured.\n")
+          PY
+
       # Le site est publié sur Cloudflare Pages. Aucune clé n'entre dans les fichiers publiés.
       - name: Publication Cloudflare Pages
         if: success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
