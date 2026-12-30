@@ -13,23 +13,33 @@ os.makedirs(RAW,exist_ok=True)
 
 def main():
     proof={"started_at":datetime.now(timezone.utc).isoformat(),"trials":[]}
-    listing=Collector()
     try:
-        now=int(time.time())
-        metas=[m for m in listing.list_matches() if int(m.get("start_ts") or 0)>now+600]
-    finally:
-        listing.close()
+        listing=Collector()
+        try:
+            now=int(time.time())
+            metas=[m for m in listing.list_matches() if int(m.get("start_ts") or 0)>now+600]
+        finally:
+            listing.close()
+    except Exception as exc:
+        proof.update(all_ok=False,stage="initial_catalogue",error=type(exc).__name__+": "+str(exc))
+        with open(PROOF,"w",encoding="utf-8") as fh: json.dump(proof,fh,ensure_ascii=False,indent=2)
+        print("LIVE ACCEPTANCE BLOCKED:",proof["error"]); return 3
     if not metas:
         proof.update(all_ok=False,error="Aucun match prématch avec début dans plus de 10 minutes.")
         json.dump(proof,open(PROOF,"w",encoding="utf-8"),ensure_ascii=False,indent=2)
         print(proof["error"]); return 2
 
     # Sonde indépendante : choisir une rencontre où les six marchés sont réellement publiés.
-    probe=Collector()
     try:
-        probed=probe.collect(metas,{},os.path.join(RAW,"probe"))
-    finally:
-        probe.close()
+        probe=Collector()
+        try:
+            probed=probe.collect(metas,{},os.path.join(RAW,"probe"))
+        finally:
+            probe.close()
+    except Exception as exc:
+        proof.update(all_ok=False,stage="prematch_probe",error=type(exc).__name__+": "+str(exc))
+        with open(PROOF,"w",encoding="utf-8") as fh: json.dump(proof,fh,ensure_ascii=False,indent=2)
+        print("LIVE ACCEPTANCE BLOCKED:",proof["error"]); return 4
     candidates=[]
     for entry in probed:
         counts=entry.get("counts") or {}
