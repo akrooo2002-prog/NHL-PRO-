@@ -24,4 +24,5 @@ if(surname.length!==1) throw new Error("Unique surname lookup failed");
 context.S.winamax.outcomes=saved;
 const wrongMatch=context.lookup("Matthew Schaefer","72910126",["Matthew Schaefer"]);
 if(wrongMatch.length!==0) throw new Error("Cross-match odds leak");
-console.log("Winamax UI player/points odds lookup PASS");
+if(!html.includes('wx.collection_status==="stale"') || !html.includes("cotes Winamax en cache")) throw new Error("stale Winamax snapshot is not visibly flagged");
+console.log("Winamax UI player/points odds lookup + stale-state warning PASS");
