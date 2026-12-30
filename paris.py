@@ -72,7 +72,7 @@ def propositions(g):
             ajoute(mk, p["id"], p["name"], p[mk]["prob"], pid=p["id"], eq=p["abbr"],
                    palier=p[mk].get("palier"), winamaxOdds=cotes,
                    winamaxOdd=(cotes[0].get("odds") if len(cotes) == 1 else None),
-                   oddsVerified=(len(cotes) == 1)))
+                   oddsVerified=(len(cotes) == 1))
     for mk, champ, cible in (("outsiderButeur", "outsidersButeur", "Buteur"),
                               ("outsiderPointeur", "outsidersPointeur", "1 point ou plus"),
                               ("outsiderPasseur", "outsidersPasseur", "1 passe ou plus")):
