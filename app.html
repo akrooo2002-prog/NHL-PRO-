@@ -2249,7 +2249,8 @@ function ligneParis(p,g,mk,index){
   metrics.innerHTML='<div><span>Indice</span><b>'+f1(data.confidence)+'</b></div><div><span>Palier</span><b>'+esc(data.palier||"—")+'</b></div><div><span>Équipe</span><b>'+esc(p.abbr)+'</b></div>';
   card.appendChild(metrics);
   card.appendChild(el("div","bet-summary",esc(court(p,mk))));
-  const wx=Array.isArray(p.winamaxOdds)?p.winamaxOdds:cotesWinamaxPour(nom,g.winamaxMatchId);
+  const wx=Array.isArray(p.winamaxOdds)&&p.winamaxOdds.length
+    ?p.winamaxOdds:cotesWinamaxPour(nom,g.winamaxMatchId);
   const targetPick={buteur:"Buteur",pointeur:"1 point ou plus",passeur:"1 passe ou plus"}[mk]||mk;
   const exact=wx.filter(o=>o.target===targetPick);
   const shown=exact.length?exact:wx.filter(o=>mk==="pointeur"?/points ou plus/.test(o.target):mk==="passeur"?/passes ou plus/.test(o.target):o.target==="Buteur");
