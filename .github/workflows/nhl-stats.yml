@@ -35,6 +35,8 @@ jobs:
           assert c["teams"] == c["teams_total"] == 32, c
           assert c["standings"] >= 30, c
           assert len(p["app_map"]) == c["skaters"], (len(p["app_map"]),c)
+          assert len(p.get("rosters",{})) == 32, len(p.get("rosters",{}))
+          assert not [team for team, roster in p["rosters"].items() if isinstance(roster,dict) and "error" in roster], p["rosters"]
           assert p["source"].startswith("NHL official"), p["source"]
           print("VALIDATED",c)
           PY
