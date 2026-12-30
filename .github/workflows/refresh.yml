@@ -274,7 +274,7 @@ jobs:
           python3 - <<'PY'
           import json,sys
           p=json.load(open("/tmp/worker-health.json"))
-          missing=[k for k in ("bot","ownerAllowlistConfigured","githubDispatchConfigured","webhookSecretConfigured","refreshRateLimitConfigured") if not p.get(k)]
+          missing=[k for k in ("bot","ownerAllowlistConfigured","githubDispatchConfigured","webhookSecretConfigured","refreshRateLimitConfigured","sgoApiKeyConfigured") if not p.get(k)]
           if missing:
               print("Worker deployed but missing required secret(s):",", ".join(missing))
               with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
@@ -282,7 +282,7 @@ jobs:
           else:
               print("Worker health PASS:",p.get("dataSource"))
               with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
-                  f.write("- ✅ Worker token, owner allowlist and refresh token configured.\n")
+                  f.write("- ✅ Worker token, owner allowlist, webhook, refresh cooldown and SGO API key configured.\n")
           PY
 
       # Le site est publié sur Cloudflare Pages. Aucune clé n'entre dans les fichiers publiés.
