@@ -2015,7 +2015,7 @@ export default {
     }
   },
 
-  // Cron Cloudflare (fiable, lui) : régénère le site toutes les 30 min — le cron
+  // Cron Cloudflare (fiable, lui) : tente les bilans toutes les 15 min — le cron
   // de GitHub saute des passages aux heures de pointe, les confirmations de
   // gardiens arrivaient donc en retard sur le site.
   async scheduled(event, env) {
@@ -2050,6 +2050,7 @@ export default {
       const key = "telegram:daily-brief:" + date;
       if (!await ENV.GARDIENS.get(key).catch(() => null)) {
         const d = await index();
+        await majBilan(d, true); // vérification fraîche de la veille avant l'envoi quotidien
         const targetDate = jourDefaut(d);
         const picks = fluxPick(targetDate, await jourAdapte(targetDate, d));
         const recap = await bilanJour(decJour(targetDate, -1));
