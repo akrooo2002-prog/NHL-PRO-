@@ -1,6 +1,6 @@
 # Bot NHL PRO : automatisation des picks et bilans.
 # Le cron tourne toutes les 15 min ; envoi unique dans le créneau 09:00-09:59
-# Europe/Paris et refresh/publication du site au maximum toutes les 2 h.
+# Europe/Paris et refresh/publication du site au maximum toutes les heures.
 # Les secrets se posent après le premier déploiement :
 #   wrangler secret put GITHUB_PAT       ->  jeton GitHub (Actions: write + Contents: read)
 #   wrangler secret put TELEGRAM_BOT_TOKEN
