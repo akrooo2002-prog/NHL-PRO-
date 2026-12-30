@@ -38,8 +38,10 @@ permissions:
   contents: write               # branche « historique » : mémoire des paris
 
 concurrency:
-  group: rafraichissement
-  cancel-in-progress: false     # des demandes répétées ne peuvent pas bloquer la publication
+  # Les validations d'une PR remplacent les anciennes validations de la même PR.
+  # Les publications main gardent leur propre file et ne sont jamais annulées.
+  group: rafraichissement-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   rafraichir:
