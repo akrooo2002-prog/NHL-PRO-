@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from winamax_collector import parse, decode, TARGETS, merge_six_markets
+from winamax_collector import parse, decode, TARGETS, merge_six_markets, classify_market_status
 from winamax_nhl import _rows_from_catalog, dedupe
 
 def test_six_markets():
@@ -104,6 +104,25 @@ def test_duo_trio_and_one_plus_markets_are_preserved():
     assert sum(r["target"]=="Buteur" for r in merged)==1
     print("[OK] Duo/Trio et marchés historiques conservés par la fusion")
 
+
+def test_premarket_catalog_near_24h_is_not_partial_failure():
+    now=1000000
+    empty={t:0 for t in TARGETS}
+    # A 42-bet catalogue means the player props have not been published yet,
+    # even when the match is only minutes inside the old 24h cutoff.
+    status,missing=classify_market_status(empty,42,now+23.96*3600,now)
+    assert status=="props_not_published_yet",(status,missing)
+    # A full player-market catalogue with missing thresholds is a real partial.
+    status,missing=classify_market_status(empty,106,now+23.96*3600,now)
+    assert status.startswith("partial_missing:"),(status,missing)
+    # Once the match has started, removed props are not a pre-publication state.
+    status,missing=classify_market_status(empty,62,now-1,now)
+    assert status=="live_props_removed",(status,missing)
+    # Complete six-market coverage is always available.
+    complete={t:36 for t in TARGETS}
+    assert classify_market_status(complete,106,now+3600,now)[0]=="available"
+    print("[OK] pré-publication 42 bets correctement classée même juste sous 24h")
+
 if __name__=="__main__":
-    test_six_markets(); test_no_price_no_fake(); test_decode(); test_existing_markets_are_preserved(); test_duo_trio_and_one_plus_markets_are_preserved()
+    test_six_markets(); test_no_price_no_fake(); test_decode(); test_existing_markets_are_preserved(); test_duo_trio_and_one_plus_markets_are_preserved(); test_premarket_catalog_near_24h_is_not_partial_failure()
     print("[TOUS LES TESTS OFFLINE PASSENT]")
