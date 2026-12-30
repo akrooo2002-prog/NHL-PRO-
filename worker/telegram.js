@@ -1942,11 +1942,11 @@ export default {
           body: JSON.stringify({ ref: "main" }),
         });
       } catch (_) {
-        await ENV.GARDIENS.delete("maj:site");
+        await ENV.GARDIENS.delete("cron:refresh");
         return proxyJson({ error: "GitHub injoignable" }, 502);
       }
       if (gh.status === 204) return proxyJson({ etat: "lance", detail: "Régénération GitHub Actions lancée." }, 202);
-      await ENV.GARDIENS.delete("maj:site");
+      await ENV.GARDIENS.delete("cron:refresh");
       return proxyJson({ error: "GitHub a refusé", code: gh.status, detail: (await gh.text()).slice(0, 300) }, gh.status);
     }
     if (request.method === "GET") {
