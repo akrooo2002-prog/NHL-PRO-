@@ -48,6 +48,19 @@ def _target_of(title):
     for label, pat in TARGETS:
         if re.search(pat, n):
             return label
+    # Winamax varie parfois entre singulier/pluriel et "passes du joueur".
+    m = re.fullmatch(r"(?:passes? decisives? du joueur|passes? du joueur)\s*:\s*([123])\s*(?:ou plus|\+)", n)
+    if m:
+        return {"1": "1 passe ou plus", "2": "2 passes ou plus", "3": "3 passes ou plus"}[m.group(1)]
+    m = re.fullmatch(r"([123])\s+passes?(?:\s+decisive)?s?\s+ou plus", n)
+    if m:
+        return {"1": "1 passe ou plus", "2": "2 passes ou plus", "3": "3 passes ou plus"}[m.group(1)]
+    m = re.fullmatch(r"points? du joueur\s*:\s*([123])\s*(?:ou plus|\+)", n)
+    if m:
+        return {"1": "1 point ou plus", "2": "2 points ou plus", "3": "3 points ou plus"}[m.group(1)]
+    m = re.fullmatch(r"([123])\s+points?\s+ou plus", n)
+    if m:
+        return {"1": "1 point ou plus", "2": "2 points ou plus", "3": "3 points ou plus"}[m.group(1)]
     return None
 
 _MULTI = re.compile(r"^(Duo|Trio) Buteurs\s*-\s*(.+)$", re.I)
