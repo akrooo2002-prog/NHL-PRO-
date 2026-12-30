@@ -96,6 +96,7 @@ class NHLClient:
                 if ab:
                     try: payload["rosters"][ab]=self.web(f"roster/{ab}/current")
                     except Exception as e: payload["rosters"][ab]={"error":str(e)}
+                    time.sleep(self.delay_s)
         return payload
     def reports(self,season,game_type=2):
         out={}; index={}
