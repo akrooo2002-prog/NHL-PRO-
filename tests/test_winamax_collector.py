@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from winamax_collector import parse, decode, TARGETS
+from winamax_collector import parse, decode, TARGETS, merge_six_markets
 from winamax_nhl import _rows_from_catalog, dedupe
 
 def test_six_markets():
@@ -62,11 +62,7 @@ def test_existing_markets_are_preserved():
     for bet in bets.values():
         bet["marketId"]=str(bet["marketId"]); bet["betId"]=str(bet["betId"])
     six=parse(raw,{"match_id":"123"})
-    rows=dedupe(_rows_from_catalog("123",raw))
-    keys={(r.get("market_id"),r.get("bet_id"),r.get("target"),r.get("player")) for r in rows}
-    for r in six:
-        k=(r.get("market_id"),r.get("bet_id"),r.get("target"),r.get("player"))
-        if k not in keys: rows.append(r); keys.add(k)
+    rows=merge_six_markets(dedupe(_rows_from_catalog("123",raw)),six)
     assert len(rows)==7,[(r.get("target"),r.get("player")) for r in rows]
     assert sum(r["target"]=="Buteur" for r in rows)==1
     assert all(sum(r["target"]==t for r in rows)==1 for t in TARGETS)
