@@ -1,6 +1,6 @@
-# Winamax NHL — récupération des props joueurs
+# Winamax NHL — récupération des marchés joueurs et buteurs
 
-Ce document est la référence d'intégration pour les six marchés de passes et de points joueurs. Il accompagne `winamax_collector.py`, `scripts/refresh.py` et `tests/test_winamax_collector.py`.
+Ce document couvre les six seuils de passes/points ainsi que les marchés de buteurs individuels, combinés et par période. Il accompagne `winamax_collector.py`, `scripts/refresh.py` et `tests/test_winamax_collector.py`.
 
 ## Marchés à récupérer
 
@@ -13,7 +13,25 @@ Ce document est la référence d'intégration pour les six marchés de passes et
 | 2 points ou plus | 969 | 3174 | total=2 |
 | 3 points ou plus | 969 | 3174 | total=3 |
 
-La source de vérité est le couple `marketId + specialBetValue`. Les libellés `betTypeName` / `betTitle` servent de secours. Le marché Buteur (`marketId=968`) ne doit jamais être converti en passe ou en point.
+La source de vérité des seuils passe/point est le couple `marketId + specialBetValue`. Les libellés `betTypeName` / `betTitle` servent de secours. Le marché Buteur (`marketId=968`) ne doit jamais être converti en passe ou en point.
+
+## Autres marchés joueurs à conserver
+
+Le parseur historique `_rows_from_catalog` doit continuer à récupérer les marchés ci-dessous en plus des six seuils dédiés. Ils ne doivent pas être perdus lors de la fusion avec `winamax_collector.parse` :
+
+| Marché Winamax | Données attendues |
+|---|---|
+| Buteur | Joueur et cote individuelle |
+| Duo buteurs | Combinaison de deux joueurs et chacune des lignes de cote proposées |
+| Trio buteurs | Combinaison de trois joueurs et chacune des lignes de cote proposées |
+| Double chance buteur | Combinaison « joueur A ou joueur B » et cote |
+| Triple chance buteur | Combinaison de trois joueurs et cote |
+| Chaque joueur marque | Combinaison de joueurs et cote |
+| Buteur et son équipe gagne | Joueur et cote |
+| Buteur lors d'un tiers-temps | Joueur, équipe, tiers-temps et cote |
+| 2 buts ou plus / 3 buts ou plus | Joueur et seuil correspondant |
+
+Les libellés de seuils 1+, 2+ et 3+ passes et points sont tous obligatoires. Les seuils 1+ sont déjà inclus dans les six marchés canoniques ci-dessus. Pour les duos/trios, ne pas réduire les lignes proposées à une seule cote : conserver chaque outcome et son `bet_id`, son `market_id`, sa sélection et son prix.
 
 Une sélection doit être reliée à son issue Winamax et à sa cote dans `odds`. Si la cote est absente ou non numérique, la sélection est exclue ; aucune cote n'est estimée. Les identifiants peuvent arriver en chaîne ou en nombre : normaliser avant toute comparaison ou fusion.
 
@@ -60,7 +78,7 @@ Ne pas multiplier les retries sur la même route sans preuve d'un nouveau probl�
 ```bash
 python tests/test_winamax_collector.py
 ```
-Le test de fusion doit couvrir les identifiants `marketId` / `betId` sous forme numérique et textuelle. Une même sélection présente dans le parseur historique et dans le parseur dédié ne doit apparaître qu'une fois.
+Le test de fusion doit couvrir les identifiants `marketId` / `betId` sous forme numérique et textuelle. Une même sélection présente dans le parseur historique et dans le parseur dédié ne doit apparaître qu'une fois. Ajouter une fixture de catalogue contenant un Buteur, un Duo Buteurs, un Trio Buteurs et les six seuils passe/point ; vérifier que les lignes historiques Duo/Trio survivent à la fusion.
 
 Le dossier de diagnostic fourni contient aussi des fixtures Winamax réelles prématch et live, ainsi qu'un test offline de référence : les deux fixtures prématch donnent 36 sélections pour chacun des six marchés ; la fixture live donne zéro prop passe/point sans inventer de sélection. Le test offline de ce dossier a été exécuté localement et a passé ses cinq contrôles.
 
@@ -70,7 +88,7 @@ Le dossier de diagnostic fourni contient aussi des fixtures Winamax réelles pr�
 - Vérifier les compteurs dans `data/winamax_nhl_odds.json`, pas seulement dans les logs.
 - Vérifier que les artefacts Actions contiennent les bruts de tous les matchs tentés.
 - Vérifier le JSON commité puis servi, avec des `fetched_at` récents.
-- Vérifier que l'application affiche les six marchés avec les libellés exacts.
+- Vérifier que l'application affiche les six seuils passe/point, les duos/trios buteurs et les autres marchés historiques présents dans le catalogue, sans perte à la fusion.
 - Vérifier qu'un passage ultérieur en live conserve le snapshot prématch.
 - N'autoriser Cloudflare Pages qu'après réussite des tests, de la construction statique et des contrôles de données.
 
