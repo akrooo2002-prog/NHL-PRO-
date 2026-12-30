@@ -248,7 +248,7 @@ jobs:
       # Le Worker Telegram et son cron doivent être déployés avec le site :
       # sans cette étape, le code automatique reste uniquement dans GitHub.
       - name: Publication du Worker Telegram et activation du cron
-        if: success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+        if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -261,7 +261,7 @@ jobs:
           npx -y wrangler@4 deploy --config worker/wrangler.toml
 
       - name: Contrôle des secrets non sensibles du Worker
-        if: success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+        if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
         continue-on-error: true
         run: |
           set +e
@@ -291,7 +291,7 @@ jobs:
 
       # Le site est publié sur Cloudflare Pages. Aucune clé n'entre dans les fichiers publiés.
       - name: Publication Cloudflare Pages
-        if: success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+        if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
