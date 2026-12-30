@@ -109,4 +109,5 @@ if __name__ == "__main__":
     test_full_player_identity_for_combo()
     test_jackpot_without_all_prices_is_hidden()
     test_duplicate_prices_are_not_verified()
-    print("5/5 tests Winamax prix joueurs/combinés OK")
+    test_combines_require_every_exact_price()
+    print("6/6 tests Winamax prix joueurs/combinés OK")
