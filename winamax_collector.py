@@ -75,14 +75,20 @@ class Collector:
     def wait_open(self):
         end=time.monotonic()+30
         while time.monotonic()<end:
-            if self.page.evaluate("()=>window.__wsList.some(w=>w.readyState===1)"): return
+            if self.page.evaluate("()=>window.__wsList.some(w=>w.readyState===1)"):
+                # OPEN ne garantit pas que la couche Socket.IO de Winamax soit
+                # déjà prête à traiter les routes : on laisse finir son init.
+                self.page.wait_for_timeout(8000)
+                return
             self.page.wait_for_timeout(500)
         # Le socket peut avoir été fermé par le site : recharge unique,
         # puis nouvelle attente bornée (pas de retry infini).
         self.page.goto(URL,wait_until="domcontentloaded",timeout=90000)
         end=time.monotonic()+30
         while time.monotonic()<end:
-            if self.page.evaluate("()=>window.__wsList.some(w=>w.readyState===1)"): return
+            if self.page.evaluate("()=>window.__wsList.some(w=>w.readyState===1)"):
+                self.page.wait_for_timeout(8000)
+                return
             self.page.wait_for_timeout(500)
         raise TimeoutError("WebSocket Winamax non ouvert après rechargement unique")
     def request(self,route):
