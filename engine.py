@@ -1410,14 +1410,23 @@ def run(raw):
                 "oddsAnomaly":anomaly,
                 "oddsAlert":"ÉCART EXTRÊME — cote à vérifier" if anomaly else None,
                 "sourceMarket":source_market or row.get("market")}
+    def wx_short_match(short, full):
+        a, b = wx_norm(short).split(), wx_norm(full).split()
+        return bool(a and b and a[-1] == b[-1]
+                    and ((len(a[0]) == 1 and b[0].startswith(a[0])) or a[0] == b[0]))
+
     for game in games_out:
         mid = wx_by_pair.get((game["home"],game["away"]))
         if not mid: continue
         rows = wx_by_id.get(mid, [])
         game["winamaxMatchId"] = mid
-        # Cotes des marchés simples : seules les correspondances exactes sont affectées.
+        # Le libellé Winamax peut être abrégé (initiale + nom). On ne rattache
+        # une cote que si cette forme désigne un seul joueur du match.
+        def wx_resolve_player(label):
+            hits = [p for p in game["players"] if wx_short_match(label, p.get("name",""))]
+            return hits[0] if len(hits) == 1 else None
         for player in game["players"]:
-            pr = [r for r in rows if wx_norm(r.get("player")) == wx_norm(player.get("name"))]
+            pr = [r for r in rows if wx_resolve_player(r.get("player")) is player]
             enriched = []
             lm = player.get("lambda") or {}
             for row in pr:
@@ -1442,8 +1451,7 @@ def run(raw):
             player["winamaxByMarket"] = {r["target"]:r for r in enriched}
         # Marchés combinés : rattachement par initiale + nom, puis calcul de la probabilité.
         def resolve_short(name):
-            hits=[p for p in game["players"] if wx_short_match(name,p.get("name",""))]
-            return hits[0] if len(hits)==1 else None
+            return wx_resolve_player(name)
         for side in ("home","away"):
             cbset=game.get("combos",{}).get(side,{})
             for key, target in (("double","Double chance buteur"),("triple","Triple chance buteur"),
