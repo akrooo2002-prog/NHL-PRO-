@@ -246,7 +246,7 @@ Les deux sont mémorisés dans le navigateur (localStorage), match par match.
 | `test_app.js` | harnais de test : justesse du calcul et de l'interface |
 | `test_env.js` | harnais de test : tenue dans chaque environnement |
 | `test_static.js` | harnais de test : version statique servie sans serveur |
-| `build_static.py` | construit le dossier `dist/` à déposer sur Netlify Drop |
+| `build_static.py` | construit le dossier `dist/` destiné à Cloudflare Pages |
 | `worker/` | proxy Cloudflare Worker (Live + Rafraîchir), gratuit |
 | `.github/workflows/refresh.yml` | régénère les données et redéploie, gratuit |
 | `test_proxy_stub.py` | proxy de test, appelle la vraie API NHL |
