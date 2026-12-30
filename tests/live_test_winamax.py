@@ -26,9 +26,33 @@ def main():
         proof.update(all_ok=False,error="Aucun match prématch avec début dans plus de 10 minutes.")
         json.dump(proof,open(PROOF,"w",encoding="utf-8"),ensure_ascii=False,indent=2)
         print(proof["error"]); return 2
-    meta=metas[0]
+
+    # Sonde indépendante : choisir une rencontre où les six marchés sont réellement publiés.
+    probe=Collector()
+    try:
+        probed=probe.collect(metas,{},os.path.join(RAW,"probe"))
+    finally:
+        probe.close()
+    candidates=[]
+    for entry in probed:
+        counts=entry.get("counts") or {}
+        if entry.get("markets_status")=="available" and all(int(counts.get(k,0) or 0)>=20 for k in TARGETS):
+            candidates.append(entry)
+    if not candidates:
+        proof.update(all_ok=False,error="Aucun match prématch ne fournit les six marchés avec au moins 20 joueurs.",
+                     probe=[{"match_id":e.get("match_id"),"status":e.get("markets_status"),"counts":e.get("counts")} for e in probed])
+        json.dump(proof,open(PROOF,"w",encoding="utf-8"),ensure_ascii=False,indent=2)
+        print(proof["error"]); return 2
+    selected=candidates[0]
+    meta=next((m for m in metas if str(m.get("match_id"))==str(selected.get("match_id"))),None)
+    if not meta:
+        proof.update(all_ok=False,error="Métadonnées du match sélectionné introuvables.")
+        json.dump(proof,open(PROOF,"w",encoding="utf-8"),ensure_ascii=False,indent=2)
+        return 2
     proof["match"]=meta
+    proof["probe"]={"status":selected.get("markets_status"),"counts":selected.get("counts")}
     print("Match testé:",meta.get("match_id"),meta.get("title"),flush=True)
+
     for trial in range(1,4):
         c=Collector()
         try:
@@ -50,6 +74,5 @@ def main():
     with open(PROOF,"w",encoding="utf-8") as f: json.dump(proof,f,ensure_ascii=False,indent=2)
     print("3 sessions fraîches:",sum(t["status"]=="available" for t in proof["trials"]),"/3")
     return 0 if proof["all_ok"] else 1
-
 if __name__=="__main__":
     raise SystemExit(main())
