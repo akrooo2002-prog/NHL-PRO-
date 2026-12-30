@@ -1,8 +1,7 @@
 # Héberger Pronos NHL proprement et en privé
 
 L'app a besoin d'un **processus qui tourne** : le Live et le bouton Rafraîchir passent par
-`server.py`. Un simple hébergement statique (Netlify, GitHub Pages, OVH mutualisé) ne suffit
-donc pas. Trois options, de la plus privée à la plus accessible.
+`server.py`. Un hébergement statique Cloudflare Pages ne suffit donc pas pour ces fonctions serveur. Trois options, de la plus privée à la plus accessible.
 
 | Option | Exposition Internet | Difficulté | Pour qui |
 |---|---|---|---|
