@@ -209,6 +209,19 @@ jobs:
         run: |
           python3 build_static.py dist
           node test_static.js dist
+          # Audit fonctionnel complet de l'app servie en HTTP (comparaison Python/JS,
+          # podiums, gardiens, absences, données gzip et routes serveur).
+          python3 server.py 8000 >/tmp/nhl-pro-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/api/health >/dev/null
+          node test_app.js http://127.0.0.1:8000 --skip-refresh
+          kill "$SERVER_PID" 2>/dev/null || true
+          trap - EXIT
           # service worker : version unique par dépôt → les installs installées
           # purgent leur ancien cache et chargent la nouvelle interface
           sed -i "s|__SW_VERSION__|nhl-$(date +%s)|" dist/sw.js
