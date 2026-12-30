@@ -1423,6 +1423,9 @@ def run(raw):
         # Le libellé Winamax peut être abrégé (initiale + nom). On ne rattache
         # une cote que si cette forme désigne un seul joueur du match.
         def wx_resolve_player(label):
+            # Les lignes combinées (A + B / A ou B) ne sont jamais des joueurs individuels.
+            if re.search(r"\s+(?:ou|et)\s+|\s*\+\s*", str(label or ""), flags=re.I):
+                return None
             hits = [p for p in game["players"] if wx_short_match(label, p.get("name",""))]
             return hits[0] if len(hits) == 1 else None
         for player in game["players"]:
