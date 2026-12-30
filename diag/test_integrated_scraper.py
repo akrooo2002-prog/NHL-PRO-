@@ -2,6 +2,9 @@
 """Read-only end-to-end check of the browser-backed NHL scraper."""
 import json
 import time
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from collections import Counter
 import winamax_nhl as scraper
 
