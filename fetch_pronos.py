@@ -233,11 +233,12 @@ def _club_stats_for_season(season):
             })
             for key in ("goals","assists","points","shots","gamesPlayed"):
                 if isinstance(src.get(key),(int,float)):
-                    if key == "powerPlayGoals": dst["ppGoals"] += src[key]
-                    elif key == "powerPlayPoints": dst["ppPoints"] += src[key]
-                    elif key == "shorthandedGoals": dst["evGoals"] += 0
-                    else: dst[key] += src[key]
-            dst["evGoals"] += max(0, _num(src,"goals") - _num(src,"powerPlayGoals") - _num(src,"shorthandedGoals"))
+                    dst[key] += src[key]
+            dst["ppGoals"] += _num(src,"ppGoals","powerPlayGoals")
+            dst["ppPoints"] += _num(src,"ppPoints","powerPlayPoints")
+            dst["evGoals"] += _num(src,"evGoals") or max(
+                0, _num(src,"goals") - _num(src,"ppGoals","powerPlayGoals")
+                - _num(src,"shGoals","shorthandedGoals"))
             for key in ("hits","blockedShots","giveaways","takeaways"):
                 dst[key] += _num(rt,key)
             toi = _num(src,"timeOnIcePerGame","avgTimeOnIcePerGame")
