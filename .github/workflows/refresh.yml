@@ -46,6 +46,10 @@ concurrency:
 jobs:
   rafraichir:
     runs-on: ubuntu-latest
+    # Une seule session Winamax à la fois, entre rafraîchissement et tests live.
+    concurrency:
+      group: winamax-live-collector
+      cancel-in-progress: false
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
