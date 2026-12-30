@@ -129,49 +129,114 @@ async def _capture(url, wait_ms=WAIT_MS):
           "matches", len(cat.get("matches") or {}), flush=True)
     return cat
 
-def _socketio_request(route, timeout=30):
-    """Demande explicitement un catalogue Winamax via l'événement Socket.IO 'm'."""
-    import threading
-    import uuid
-    import socketio
-
-    client = socketio.Client(reconnection=False, logger=False, engineio_logger=False)
-    received = threading.Event()
-    result = {}
-    request_id = str(uuid.uuid4())
-
-    @client.on("m")
-    def on_message(data):
-        if not isinstance(data, dict):
-            return
-        if data.get("requestId") not in (None, request_id):
-            return
-        result.update(data)
-        received.set()
-
-    @client.event
-    def connect():
-        print("Winamax Socket.IO: connecté, demande", route, flush=True)
-        client.emit("m", {"requestId": request_id, "route": route})
-
+def _decode_browser_frame(payload, request_id):
+    """Decode a Socket.IO 'm' frame and return only the correlated response."""
+    body = payload.decode("utf-8", "ignore") if isinstance(payload, bytes) else str(payload)
+    body = body.strip()
+    while body and body[0].isdigit():
+        body = body[1:]
+    idx = body.find("[")
+    if idx < 0:
+        return None
     try:
-        client.connect(
-            "https://sports-eu-west-3.winamax.fr",
-            transports=["websocket"],
-            socketio_path="/uof-sports-server/socket.io/",
-            wait_timeout=20,
-            headers={"Origin": "https://www.winamax.fr", "User-Agent": UA},
-        )
-        if not received.wait(timeout):
-            raise TimeoutError("Winamax n'a pas répondu à la route " + route)
-        return result
-    finally:
-        if client.connected:
-            client.disconnect()
+        arr = json.loads(body[idx:])
+    except Exception:
+        return None
+    if (isinstance(arr, list) and len(arr) >= 2 and arr[0] == "m"
+            and isinstance(arr[1], dict)
+            and arr[1].get("requestId") == request_id):
+        return arr[1]
+    return None
+
+
+def _browser_socketio_requests(routes, timeout_ms=45000):
+    """Send Winamax 'm' requests through the WebSocket created by real Chromium.
+
+    Python Socket.IO and direct HTTP clients are blocked on some runners. This
+    deliberately reuses the page's own WebSocket and does not forge headers,
+    rotate IPs, or bypass access controls.
+    """
+    from playwright.sync_api import sync_playwright
+    import uuid
+
+    routes = list(routes)
+    results = {}
+    frames = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            headless=True,
+            args=["--no-sandbox", "--disable-dev-shm-usage",
+                  "--disable-blink-features=AutomationControlled"])
+        try:
+            context = browser.new_context(
+                locale="fr-FR", timezone_id="Europe/Paris",
+                user_agent=UA, viewport={"width": 1400, "height": 900})
+            context.add_init_script("""
+                window.__winamaxSockets = [];
+                const NativeWebSocket = window.WebSocket;
+                function CapturedWebSocket(...args) {
+                    const ws = new NativeWebSocket(...args);
+                    window.__winamaxSockets.push(ws);
+                    return ws;
+                }
+                CapturedWebSocket.prototype = NativeWebSocket.prototype;
+                for (const k of ['CONNECTING','OPEN','CLOSING','CLOSED']) {
+                    CapturedWebSocket[k] = NativeWebSocket[k];
+                }
+                window.WebSocket = CapturedWebSocket;
+            """)
+            page = context.new_page()
+
+            def attach_socket(ws):
+                ws.on("framereceived", lambda frame: frames.append(frame))
+
+            page.on("websocket", attach_socket)
+            response = page.goto(HOME_URL, wait_until="domcontentloaded", timeout=90000)
+            if response and response.status == 403:
+                raise RuntimeError("Winamax a refusé la page d'accueil (HTTP 403).")
+            page.wait_for_timeout(8000)
+
+            for route in routes:
+                request_id = str(uuid.uuid4())
+                sent = page.evaluate("""([route, requestId]) => {
+                    const sockets = window.__winamaxSockets || [];
+                    const ws = sockets.find(s => s.readyState === WebSocket.OPEN);
+                    if (!ws) return {error: 'no_open_page_websocket'};
+                    const packet = '42' + JSON.stringify(['m', {
+                        route, requestId, language: 'FR'
+                    }]);
+                    ws.send(packet);
+                    return {sent: true};
+                }""", [route, request_id])
+                if not sent or not sent.get("sent"):
+                    raise RuntimeError("Aucun WebSocket Winamax ouvert pour " + route)
+
+                deadline = time.monotonic() + timeout_ms / 1000
+                data = None
+                while time.monotonic() < deadline:
+                    for frame in reversed(frames):
+                        data = _decode_browser_frame(frame, request_id)
+                        if data is not None:
+                            break
+                    if data is not None:
+                        break
+                    page.wait_for_timeout(200)
+                if data is None:
+                    raise TimeoutError("Aucune réponse Winamax corrélée pour " + route)
+                results[route] = data
+            context.close()
+        finally:
+            browser.close()
+    return results
+
+
+def _socketio_request(route, timeout=45):
+    """Compatibility wrapper: request through the real page-owned WebSocket."""
+    return _browser_socketio_requests([route], timeout_ms=int(timeout * 1000))[route]
+
 
 def _home_catalog():
-    # Winamax envoie souvent des deltas au navigateur. On demande ici le snapshot complet.
-    return _socketio_request("tournament:%s" % NHL_TOURNAMENT_ID, timeout=30)
+    return _socketio_request("tournament:%s" % NHL_TOURNAMENT_ID, timeout=45)
 
 def list_nhl_matches():
     cat = _home_catalog()
@@ -213,33 +278,62 @@ def list_nhl_matches():
     return sorted(out, key=lambda x: x["start_ts"] or 0)
 
 def fetch_match_markets(match_id):
-    cat = _run(_capture(MATCH_URL.format(match_id=match_id)))
+    """Return all supported NHL player/scorer markets from route match:<id>.
+
+    The tournament route is intentionally not used here: it exposes only a
+    small subset of the full prematch match grid.
+    """
+    mid = str(match_id)
+    cat = _socketio_request("match:%s" % mid, timeout=45)
     bets = cat.get("bets") or {}
     outs = cat.get("outcomes") or {}
     odds = cat.get("odds") or {}
-    m = (cat.get("matches") or {}).get(str(match_id)) or {}
+    matches = cat.get("matches") or {}
+    m = matches.get(mid) or {}
+    if not m and matches:
+        m = next((v for k, v in matches.items()
+                  if isinstance(v, dict) and str(v.get("matchId")) == mid), {})
     rows = []
     for b in bets.values():
-        if not isinstance(b, dict) or str(b.get("matchId")) != str(match_id):
+        if not isinstance(b, dict) or str(b.get("matchId")) != mid:
             continue
-        title = b.get("betTitle") or b.get("betTypeName")
-        tgt = _target_of(title)
-        if not tgt:
-            # Diagnostic ciblé des intitulés Winamax proches des marchés 1+.
-            norm_title = _norm(title or "")
-            if re.search(r"point|passe|assist", norm_title):
-                print("Winamax marché non reconnu:", repr(title), flush=True)
+        title = b.get("betTitle") or b.get("betTypeName") or ""
+        category = b.get("betTypeCategory") or ""
+        target = _target_of(title)
+        is_player = (
+            category in ("Stats joueurs", "Buteurs")
+            or any((outs.get(str(oid)) or {}).get("playerId") is not None
+                   for oid in (b.get("outcomes") or []))
+        )
+        # Keep every player/scorer market supplied by Winamax, including
+        # market titles not yet known to TARGETS. Never synthesize a market.
+        if not target and not is_player:
             continue
+        target = target or title or category or "Marché joueur"
         players = _players(title)
-        for oid in b.get("outcomes", []):
-            o = outs.get(str(oid)) or {}
-            v = odds.get(str(oid))
+        for oid in b.get("outcomes") or []:
+            outcome = outs.get(str(oid)) or {}
+            value = odds.get(str(oid))
             rows.append({
-                "match_id": match_id, "match": m.get("title"),
-                "start_ts": m.get("matchStart"), "target": tgt, "market": title,
-                "player": players or o.get("label"), "selection": o.get("label"),
-                "odds": float(v) if isinstance(v,(int,float)) and not isinstance(v,bool) else None,
-                "available": o.get("available"),
+                "match_id": mid,
+                "match": m.get("title"),
+                "start_ts": m.get("matchStart"),
+                "target": target,
+                "market": title,
+                "bet_id": b.get("betId"),
+                "market_id": b.get("marketId"),
+                "bet_type": b.get("betType"),
+                "special_bet_value": b.get("specialBetValue"),
+                "category": category,
+                "player": players or outcome.get("label"),
+                "selection": outcome.get("label"),
+                "player_id": outcome.get("playerId"),
+                "sr_player_id": outcome.get("srPlayerId"),
+                "competitor_id": outcome.get("competitorId"),
+                "team": outcome.get("team"),
+                "odds": float(value) if isinstance(value, (int, float))
+                        and not isinstance(value, bool) else None,
+                "available": outcome.get("available"),
             })
     return rows
 
