@@ -115,9 +115,6 @@ class Collector:
         end=time.monotonic()+30
         while time.monotonic()<end:
             if self.page.evaluate("()=>window.__wsList.some(w=>w.readyState===1)"):
-                # OPEN ne garantit pas que la couche Socket.IO de Winamax soit
-                # déjà prête à traiter les routes : on laisse finir son init.
-                self.page.wait_for_timeout(8000)
                 return
             self.page.wait_for_timeout(500)
         # Le socket peut avoir été fermé par le site : recharge unique,
@@ -126,34 +123,53 @@ class Collector:
         end=time.monotonic()+30
         while time.monotonic()<end:
             if self.page.evaluate("()=>window.__wsList.some(w=>w.readyState===1)"):
-                self.page.wait_for_timeout(8000)
                 return
             self.page.wait_for_timeout(500)
         raise TimeoutError("WebSocket Winamax non ouvert après rechargement unique")
     def request(self,route):
-        if not self.page.evaluate("()=>window.__wsList.some(w=>w.readyState===1)"): self.wait_open()
-        rid=str(uuid.uuid4()); start=len(self.frames)
-        sent=self.page.evaluate("""([route,rid])=>{const w=window.__wsList.find(x=>x.readyState===1);if(!w)return false;
-          w.send('42'+JSON.stringify(['m',{route,requestId:rid,language:'FR'}]));return true}""",[route,rid])
-        if not sent: raise RuntimeError("WebSocket fermé avant envoi "+route)
-        merged={k:{} for k in ("bets","outcomes","odds","matches","competitors","players","tournaments")}
-        seen=0; last=0; pos=start; deadline=time.monotonic()+45
-        while time.monotonic()<deadline:
-            new=self.frames[pos:]; pos=len(self.frames)
-            for frame in new:
-                d=decode(frame)
-                if not d or d.get("requestId")!=rid: continue
-                seen+=1; last=time.monotonic()
-                for k in merged:
-                    if isinstance(d.get(k),dict): merged[k].update(d[k])
-            if seen and time.monotonic()-last>=2: break
-            self.page.wait_for_timeout(250)
-        if not seen:
+        # Le site peut conserver un ancien socket ouvert pendant qu'un nouveau
+        # prend le relais. On envoie toujours sur le socket ouvert le plus récent.
+        for attempt in range(1,4):
+            if not self.page.evaluate("()=>window.__wsList.some(w=>w.readyState===1)"):
+                self.wait_open()
+            rid=str(uuid.uuid4()); start=len(self.frames)
+            sent=self.page.evaluate("""([route,rid])=>{
+              const open=window.__wsList.filter(x=>x.readyState===1);
+              const w=open.length?open[open.length-1]:null;
+              if(!w)return false;
+              w.send('42'+JSON.stringify(['m',{route,requestId:rid,language:'FR'}]));
+              return true
+            }""",[route,rid])
+            if not sent:
+                if attempt<3:
+                    self.page.goto(URL,wait_until="domcontentloaded",timeout=90000)
+                    self.wait_open()
+                    continue
+                raise RuntimeError("WebSocket fermé avant envoi "+route)
+            merged={k:{} for k in ("bets","outcomes","odds","matches","competitors","players","tournaments")}
+            seen=0; last=0; pos=start; deadline=time.monotonic()+20
+            while time.monotonic()<deadline:
+                new=self.frames[pos:]; pos=len(self.frames)
+                for frame in new:
+                    d=decode(frame)
+                    if not d or d.get("requestId")!=rid: continue
+                    seen+=1; last=time.monotonic()
+                    for k in merged:
+                        if isinstance(d.get(k),dict): merged[k].update(d[k])
+                if seen and time.monotonic()-last>=2: break
+                self.page.wait_for_timeout(250)
+            if seen:
+                merged["_frames_correlated"]=seen
+                merged["_attempts"]=attempt
+                return merged
             samples=[str(x)[:1200] for x in self.frames[-8:]]
-            print(f"[WS-DIAG] route={route} urls={self.ws_urls} frames_total={len(self.frames)} samples={samples}",flush=True)
-            raise TimeoutError("Aucune trame corrélée pour "+route)
-        merged["_frames_correlated"]=seen
-        return merged
+            print(f"[WS-DIAG] route={route} attempt={attempt}/3 urls={self.ws_urls} frames_total={len(self.frames)} samples={samples}",flush=True)
+            if attempt<3:
+                # Renouveler la session Socket.IO avant une nouvelle demande ;
+                # chaque essai utilise un requestId neuf pour éviter les réponses tardives.
+                self.page.goto(URL,wait_until="domcontentloaded",timeout=90000)
+                self.wait_open()
+        raise TimeoutError("Aucune trame corrélée pour "+route+" après 3 tentatives")
     def list_matches(self):
         d=self.request("tournament:142"); out=[]
         for key,m in (d.get("matches") or {}).items():
