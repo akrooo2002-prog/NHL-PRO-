@@ -1404,7 +1404,7 @@ def run(raw):
                        and edge >= 0.15 and ev >= 1.0)
         # One-sided Winamax quote: raw implied probability, not de-vigged.
         return {**row, "modelProbability":round(prob,5), "impliedProbability":round(imp,5),
-                "fairOdds":round(fair,3) if fair else None,
+                "fairPrice":round(fair,3) if fair else None,
                 "edge":round(edge,5), "expectedValue":round(ev,5),
                 "value":bool(ev >= 0.05 and edge >= 0.02),
                 "oddsAnomaly":anomaly,
