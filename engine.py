@@ -1479,7 +1479,10 @@ def run(raw):
                 wanted={wx_norm(p["name"]) for p in matched}
                 candidates=[]
                 for row in rows:
-                    if row.get("target")!=target: continue
+                    odd=row.get("odds")
+                    if (row.get("target")!=target or not isinstance(odd,(int,float))
+                            or isinstance(odd,bool) or odd<=1 or row.get("available") is False):
+                        continue
                     raw_names=re.split(r"\s+(?:ou|et)\s+|\s*\+\s*",str(row.get("player") or ""),flags=re.I)
                     found=[resolve_short(n.strip()) for n in raw_names if n.strip()]
                     if len(found)==len(members) and all(found) and {wx_norm(p["name"]) for p in found}==wanted:
