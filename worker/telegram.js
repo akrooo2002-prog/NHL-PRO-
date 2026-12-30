@@ -1494,16 +1494,17 @@ async function envoie(chatId, morceaux, clavier) {
 // dépendre d'un cron extérieur (les crons GitHub/CF sautent des passages).
 async function majSiPerime(ENV) {
   try {
-    const marqueur = await ENV.GARDIENS.get("maj:site");
-    if (marqueur && Date.now() - Number(marqueur) < 15 * 60000) return;
-    await ENV.GARDIENS.put("maj:site", String(Date.now()));
-    if (!ENV.GITHUB_PAT) return;
-    await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
+    const pat = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN;
+    if (!pat || !ENV.GARDIENS) return;
+    const marqueur = await ENV.GARDIENS.get("cron:refresh");
+    if (marqueur && Date.now() - Number(marqueur) < 2 * 3600000) return;
+    const response = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
       method: "POST",
-      headers: { "Authorization": "Bearer " + ENV.GITHUB_PAT,
+      headers: { "Authorization": "Bearer " + pat,
                  "Accept": "application/vnd.github+json", "User-Agent": "nhl-bot-usage" },
-      body: JSON.stringify({ ref: "main", inputs: { deploy_netlify: false } }),
+      body: JSON.stringify({ ref: "main", inputs: { deploy: true } }),
     });
+    if (response.ok) await ENV.GARDIENS.put("cron:refresh", String(Date.now()), { expirationTtl: 3 * 3600 });
     await majBilan();                                   // photo des pronos + vérification des résultats
   } catch (e) { /* tant pis : le cron GitHub reste en secours */ }
 }
@@ -1928,11 +1929,11 @@ export default {
       if (origin !== DATA) return proxyJson({ error: "origine non autorisée" }, 403);
       if (!ENV.GARDIENS) return proxyJson({ error: "limiteur KV indisponible" }, 503);
       const last = await ENV.GARDIENS.get("maj:site");
-      if (last && Date.now() - Number(last) < 15 * 60000)
-        return proxyJson({ error: "Une actualisation a déjà été lancée récemment. Réessaie dans quelques minutes." }, 429);
+      if (last && Date.now() - Number(last) < 2 * 3600000)
+        return proxyJson({ error: "Une actualisation a déjà été lancée dans les deux dernières heures. Le site se met à jour automatiquement." }, 429);
       const ghToken = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN;
       if (!ghToken) return proxyJson({ error: "GITHUB_PAT/GITHUB_TOKEN absent sur le Worker" }, 501);
-      await ENV.GARDIENS.put("maj:site", String(Date.now()), { expirationTtl: 3600 });
+      await ENV.GARDIENS.put("cron:refresh", String(Date.now()), { expirationTtl: 3 * 3600 });
       let gh;
       try {
         gh = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
