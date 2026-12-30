@@ -19,3 +19,8 @@ if(!src.includes('get("maj:site")') || !src.includes("15 * 60000"))
   throw new Error("refresh endpoint must share a 15-minute KV cooldown with the cron");
 if(!src.includes("ownerAllowlistConfigured") || !src.includes("githubDispatchConfigured") || !src.includes("refreshRateLimitConfigured"))
   throw new Error("health endpoint must expose non-secret configuration status");
+
+if(!src.includes('if (!SECRET() || sec !== SECRET())'))
+  throw new Error("Telegram webhook must reject requests without a configured secret");
+if(!src.includes("webhookSecretConfigured"))
+  throw new Error("health endpoint must report webhook secret configuration");
