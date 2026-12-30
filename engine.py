@@ -334,8 +334,8 @@ def traits_joueur(cur, prec, dix, lam_eq, domicile, defenseur, sv, b2b, adv_b2b)
 
 # ---------- labo 2 (27/12/2026) : modèle joueurs, vainqueur enrichi, combinés ----------
 # Appris sur 94 456 performances et 2 624 matchs de 2024-26, jugé sur 2026-27.
-# labo 3 : les 6 derniers coefficients portent sur le temps de jeu et le powerplay
-VERSION_MODELE = 3
+# labo 3 : temps de jeu et powerplay ; labo 4 : source NHL Stats REST + EV Winamax alignée sur les seuils
+VERSION_MODELE = 4
 MODELE_JOUEUR = {
     "buteur": [-1.23577, 0.22542, 0.15559, 0.71905, -0.01861, 0.01654, 0.14766, 0.40917, 0.03745, -0.87872, 0.04129, 0.16619, 0.69301, -0.04059, 0.00568, 0.41714, 1.57395, 0.0837, 0.03269, 0.51154, -0.30123],
     "passeur": [-0.33163, 0.0598, 0.52243, 0.12585, 0.04733, -0.27057, -0.13494, 0.46039, 0.02934, -0.14682, 0.0122, 0.15279, 0.68657, -0.03546, 0.04496, 1.20759, 1.65598, 0.0873, 0.12635, -0.31923, 0.77071, 0.03939, 0.00844, 0.07829, 0.22332, 0.01437, -0.06691],
@@ -1588,6 +1588,7 @@ def run(raw):
 
     out = {
         "generatedUtc": raw["generatedUtc"],
+        "modelVersion": VERSION_MODELE,
         "refSeason": ref, "activeSeason": active, "currentSeasonStarted": cur_started,
         "league": {"savePctAvg": round(sv_avg, 4), "shootingPctAvg": round(lg_sh_pct, 4),
                    "gaPerGame": round(ga_avg, 2), "shotsAgainst": round(sa_avg, 1),
