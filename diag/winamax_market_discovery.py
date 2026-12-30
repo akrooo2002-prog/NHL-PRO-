@@ -43,7 +43,7 @@ def main():
         target = next((x for x in links if MATCH_ID in x["href"]), None)
         if target:
             print("CLICK_TARGET", json.dumps(target, ensure_ascii=False), flush=True)
-            page.locator("a[href]").filter(has=page.locator("text=" + target["text"])).first.click(timeout=10000)
+            page.locator("a[href*=\""+MATCH_ID+"\"]").first.click(timeout=10000)
         else:
             print("NO_MATCH_LINK_FOUND", flush=True)
         page.wait_for_timeout(12000)
