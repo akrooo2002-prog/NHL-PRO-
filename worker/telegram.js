@@ -1,8 +1,8 @@
 // Bot Telegram sur Cloudflare Worker — 100 % gratuit, sans crédits Netlify.
-// Mêmes données (GitHub Pages), mêmes filtres, mêmes claviers que le site.
+// Les données viennent du même Cloudflare Pages que l'application web.
 // Secrets (env du Worker) : TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET,
 // TELEGRAM_OWNER_ID (identifiants autorisés, séparés par des virgules).
-const DATA = "https://akrooo2002-prog.github.io/NHL-PRO-";
+const DATA = "https://refonte-apple-sports-pages.nhl-pro-site.pages.dev";
 let ENV = {};
 const TOKEN = () => ENV.TELEGRAM_BOT_TOKEN || "";
 const SECRET = () => ENV.TELEGRAM_WEBHOOK_SECRET || "";
