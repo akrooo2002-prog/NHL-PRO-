@@ -1518,7 +1518,9 @@ def run(raw):
                             candidates = [row]
                     elif target == "Double chance buteur":
                         for row in rows:
-                            if row.get("target") != target or not row.get("odds") or row.get("available") is False:
+                            if (row.get("target") != target or not isinstance(row.get("odds"), (int, float))
+                                    or isinstance(row.get("odds"), bool) or row.get("odds") <= 1
+                                    or row.get("available") is False):
                                 continue
                             parts = re.split(r"\s+(?:ou|et)\s+|\s*\+\s*", str(row.get("player") or ""), flags=re.I)
                             found = [resolve_short(x.strip()) for x in parts if x.strip()]
