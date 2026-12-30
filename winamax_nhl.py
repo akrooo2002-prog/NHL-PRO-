@@ -162,28 +162,27 @@ def _decode_browser_frame(payload, request_id):
     return None
 
 
-def _browser_socketio_requests(routes, timeout_ms=45000):
-    """Send Winamax 'm' requests through the WebSocket created by real Chromium.
+def _browser_socketio_requests(routes, timeout_ms=45000, raw_dir=None):
+    """Collect each route independently through the page-owned Winamax WebSocket.
 
-    Python Socket.IO and direct HTTP clients are blocked on some runners. This
-    deliberately reuses the page's own WebSocket and does not forge headers,
-    rotate IPs, or bypass access controls.
+    One failed match is recorded and never aborts the remaining matches.
+    Raw correlated payloads (or a small error record) are saved per route.
     """
     from playwright.sync_api import sync_playwright
     import uuid
 
     routes = list(routes)
-    results = {}
-    frames = []
+    results, frames = {}, []
+    if raw_dir:
+        import os
+        os.makedirs(raw_dir, exist_ok=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
             headless=True,
-            args=["--no-sandbox", "--disable-dev-shm-usage",
-                  "--disable-blink-features=AutomationControlled"])
+            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"])
         try:
-            context = browser.new_context(
-                locale="fr-FR", timezone_id="Europe/Paris",
-                user_agent=UA, viewport={"width": 1400, "height": 900})
+            context = browser.new_context(locale="fr-FR", timezone_id="Europe/Paris",
+                                          viewport={"width": 1400, "height": 900})
             context.add_init_script("""
                 window.__winamaxSockets = [];
                 const NativeWebSocket = window.WebSocket;
@@ -199,49 +198,77 @@ def _browser_socketio_requests(routes, timeout_ms=45000):
                 window.WebSocket = CapturedWebSocket;
             """)
             page = context.new_page()
-
-            def attach_socket(ws):
-                ws.on("framereceived", lambda frame: frames.append(frame))
-
-            page.on("websocket", attach_socket)
+            page.on("websocket", lambda ws: ws.on("framereceived", lambda frame: frames.append(frame)))
             response = page.goto(HOME_URL, wait_until="domcontentloaded", timeout=90000)
             if response and response.status == 403:
-                raise RuntimeError("Winamax a refusé la page d'accueil (HTTP 403).")
-            page.wait_for_timeout(8000)
+                raise RuntimeError("Winamax/CloudFront HTTP 403 sur la page d'accueil")
 
-            for route in routes:
-                request_id = str(uuid.uuid4())
-                sent = page.evaluate("""([route, requestId]) => {
-                    const sockets = window.__winamaxSockets || [];
-                    const ws = sockets.find(s => s.readyState === WebSocket.OPEN);
-                    if (!ws) return {error: 'no_open_page_websocket'};
-                    const packet = '42' + JSON.stringify(['m', {
-                        route, requestId, language: 'FR'
-                    }]);
-                    ws.send(packet);
-                    return {sent: true};
-                }""", [route, request_id])
-                if not sent or not sent.get("sent"):
-                    raise RuntimeError("Aucun WebSocket Winamax ouvert pour " + route)
-
-                deadline = time.monotonic() + timeout_ms / 1000
-                data = None
+            def wait_open():
+                deadline = time.monotonic() + 30
                 while time.monotonic() < deadline:
-                    for frame in reversed(frames):
-                        data = _decode_browser_frame(frame, request_id)
-                        if data is not None:
+                    if page.evaluate("() => (window.__winamaxSockets||[]).some(s=>s.readyState===1)"):
+                        return
+                    page.wait_for_timeout(500)
+                raise TimeoutError("Aucun WebSocket Winamax OPEN après 30 s")
+
+            wait_open()
+            for route in routes:
+                try:
+                    if not page.evaluate("() => (window.__winamaxSockets||[]).some(s=>s.readyState===1)"):
+                        wait_open()
+                    request_id = str(uuid.uuid4())
+                    start_index = len(frames)
+                    sent = page.evaluate("""([route, requestId]) => {
+                        const ws=(window.__winamaxSockets||[]).find(s=>s.readyState===1);
+                        if(!ws) return {error:'no_open_websocket'};
+                        ws.send('42'+JSON.stringify(['m',{route,requestId,language:'FR'}]));
+                        return {sent:true};
+                    }""", [route, request_id])
+                    if not sent or not sent.get("sent"):
+                        raise RuntimeError("envoi impossible: " + str(sent))
+                    deadline = time.monotonic() + timeout_ms / 1000
+                    last_seen = None
+                    processed = start_index
+                    merged = {}
+                    correlated = 0
+                    while time.monotonic() < deadline:
+                        new_frames = frames[processed:]
+                        processed = len(frames)
+                        for frame in new_frames:
+                            data = _decode_browser_frame(frame, request_id)
+                            if not data:
+                                continue
+                            correlated += 1
+                            last_seen = time.monotonic()
+                            for key, value in data.items():
+                                if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                                    merged[key].update(value)
+                                else:
+                                    merged[key] = value
+                        if correlated and last_seen and time.monotonic()-last_seen >= 2.0:
                             break
-                    if data is not None:
-                        break
-                    page.wait_for_timeout(200)
-                if data is None:
-                    raise TimeoutError("Aucune réponse Winamax corrélée pour " + route)
-                results[route] = data
+                        page.wait_for_timeout(250)
+                    if not correlated:
+                        raise TimeoutError("aucune trame corrélée pour " + route)
+                    merged["_frames_correlated"] = correlated
+                    results[route] = merged
+                    if raw_dir:
+                        import json, os
+                        mid = route.split(":",1)[1]
+                        with open(os.path.join(raw_dir, "raw_match_"+mid+".json"),"w",encoding="utf-8") as fh:
+                            json.dump(merged, fh, ensure_ascii=False)
+                except Exception as exc:
+                    results[route] = {"_collection_error": f"{type(exc).__name__}: {exc}"}
+                    if raw_dir:
+                        import json, os
+                        mid = route.split(":",1)[1] if ":" in route else "catalog"
+                        with open(os.path.join(raw_dir, "raw_match_"+mid+".json"),"w",encoding="utf-8") as fh:
+                            json.dump(results[route], fh, ensure_ascii=False)
+                    print("Winamax route failed independently:", route, results[route]["_collection_error"], flush=True)
             context.close()
         finally:
             browser.close()
     return results
-
 
 def _socketio_request(route, timeout=45):
     """Compatibility wrapper: request through the real page-owned WebSocket."""
@@ -382,86 +409,109 @@ def dedupe(rows):
         x["match_id"], x["target"], str(x.get("player")), str(x.get("selection"))
     ))
 def refresh_odds(progress=True):
-    """Refresh all listed NHL matches in one persistent browser session."""
+    """Refresh Winamax markets independently and retain previous match snapshots."""
     from datetime import datetime, timezone
+    import os
+    raw_dir = os.environ.get("WINAMAX_RAW_DIR", "raw_runs")
     matches = list_nhl_matches()
     if not matches:
         raise RuntimeError("Winamax: aucun match NHL détecté; anciennes cotes conservées.")
+
+    previous = {}
+    previous_path = "data/winamax_nhl_odds.json"
+    try:
+        with open(previous_path, encoding="utf-8") as fh:
+            old = json.load(fh)
+        for row in old.get("matches") or []:
+            if isinstance(row, dict) and row.get("match_id"):
+                previous[str(row["match_id"])] = dict(row)
+        # Backward compatibility: older production JSON stored all selections
+        # only in the top-level outcomes array, not inside each match entry.
+        for outcome in old.get("outcomes") or []:
+            if isinstance(outcome, dict) and outcome.get("match_id"):
+                mid = str(outcome["match_id"])
+                previous.setdefault(mid, {"match_id": mid, "outcomes": []})
+                previous[mid].setdefault("outcomes", []).append(outcome)
+    except (OSError, ValueError, TypeError):
+        old = {}
+
     routes = ["match:%s" % m["match_id"] for m in matches]
-    payloads = _browser_socketio_requests(routes, timeout_ms=45000)
-    rows = []
-    counts = {}
-    for i, m in enumerate(matches):
-        route = "match:%s" % m["match_id"]
-        match_rows = _rows_from_catalog(m["match_id"], payloads[route])
-        # Les catalogues Winamax arrivent parfois incomplets au premier appel :
-        # on refait une capture indépendante pour les marchés passeur/pointeur
-        # des matchs proches, sans réutiliser un snapshot partiel.
-        start = m.get("start_ts")
-        near = isinstance(start, (int, float)) and 0 <= start - time.time() <= 18 * 3600
-        def core_counts(items):
-            return {
-                "passeur": sum(1 for x in items if x.get("target") == "1 passe ou plus"),
-                "pointeur": sum(1 for x in items if x.get("target") == "1 point ou plus"),
-            }
-        core = core_counts(match_rows)
-        attempts = 0
-        while near and (core["passeur"] == 0 or core["pointeur"] == 0) and attempts < 2:
-            attempts += 1
-            print("  RETRY Winamax %s (%d/2) — marchés joueur incomplets : passeur=%d, pointeur=%d" % (
-                m.get("title") or m["match_id"], attempts, core["passeur"], core["pointeur"]
-            ), flush=True)
-            try:
-                retry_payload = _socketio_request(route, timeout=45)
-                retry_rows = _rows_from_catalog(m["match_id"], retry_payload)
-                retry_core = core_counts(retry_rows)
-                # Remplace le snapshot seulement s'il apporte plus de marchés
-                # ciblés ; dedupe() conservera les IDs de marchés distincts.
-                if (retry_core["passeur"] + retry_core["pointeur"]) > (core["passeur"] + core["pointeur"]):
-                    match_rows = retry_rows
-                    core = retry_core
-            except Exception as exc:
-                print("  RETRY Winamax échoué %s : %s" % (m["match_id"], exc), flush=True)
-        counts[m["match_id"]] = len(match_rows)
-        if progress:
-            targets = {}
-            for row in match_rows:
-                targets[row.get("target")] = targets.get(row.get("target"), 0) + 1
-            print("  [%d/%d] %s — %d lignes | 1+ passe: %d | 1+ point: %d | buteur: %d" % (
-                i + 1, len(matches), m.get("title") or m["match_id"], len(match_rows),
-                targets.get("1 passe ou plus", 0), targets.get("1 point ou plus", 0),
-                targets.get("Buteur", 0)
-            ), flush=True)
-            if near and (core["passeur"] == 0 or core["pointeur"] == 0):
-                print("  ALERTE marchés encore absents après 2 reprises : passeur=%d, pointeur=%d" %
-                      (core["passeur"], core["pointeur"]), flush=True)
+    try:
+        payloads = _browser_socketio_requests(routes, timeout_ms=45000, raw_dir=raw_dir)
+    except Exception as exc:
+        # A page-level failure (for example HTTP 403) must still leave a
+        # per-match diagnostic artifact and must not silently erase snapshots.
+        import os
+        os.makedirs(raw_dir, exist_ok=True)
+        error = {"_collection_error": "%s: %s" % (type(exc).__name__, exc)}
+        payloads = {}
+        for route in routes:
+            mid = route.split(":", 1)[1]
+            payloads[route] = error
+            with open(os.path.join(raw_dir, "raw_match_" + mid + ".json"), "w", encoding="utf-8") as fh:
+                json.dump(error, fh, ensure_ascii=False)
+        print("Winamax page-level collection failure:", error["_collection_error"], flush=True)
+    now = time.time()
+    rows, match_results = [], []
+    six = ("1 passe ou plus", "2 passes ou plus", "3 passes ou plus",
+           "1 point ou plus", "2 points ou plus", "3 points ou plus")
+    for i, meta in enumerate(matches):
+        mid = str(meta["match_id"])
+        prev = previous.get(mid) or {}
+        payload = payloads.get("match:" + mid) or {"_collection_error": "missing route result"}
+        entry = dict(meta)
+        entry["fetched_at"] = datetime.now(timezone.utc).isoformat()
+        entry["counts"] = {name: 0 for name in six}
+        entry["raw_bets"] = len(payload.get("bets") or {})
+        entry["raw_frames_correlated"] = payload.get("_frames_correlated")
+        if payload.get("_collection_error"):
+            entry["error"] = payload["_collection_error"]
+            entry["markets_status"] = ("collection_failed_kept_previous" if prev.get("outcomes")
+                                       else "collection_failed_no_previous")
+            match_rows = list(prev.get("outcomes") or [])
+            if prev.get("fetched_at"):
+                entry["kept_previous_fetched_at"] = prev["fetched_at"]
+        else:
+            match_rows = _rows_from_catalog(mid, payload)
+            for name in six:
+                entry["counts"][name] = sum(1 for row in match_rows if row.get("target") == name)
+            missing = [name for name in six if entry["counts"][name] == 0]
+            start = meta.get("start_ts")
+            if not missing:
+                entry["markets_status"] = "available"
+            elif isinstance(start, (int,float)) and start <= now:
+                entry["markets_status"] = "live_props_removed"
+                if prev.get("outcomes"):
+                    match_rows = list(prev["outcomes"])
+                    entry["kept_previous_fetched_at"] = prev.get("fetched_at")
+            elif isinstance(start, (int,float)) and start-now > 24*3600:
+                entry["markets_status"] = "props_not_published_yet"
+                if prev.get("outcomes"):
+                    match_rows = list(prev["outcomes"])
+                    entry["kept_previous_fetched_at"] = prev.get("fetched_at")
+            else:
+                entry["markets_status"] = "partial_missing:" + ",".join(missing)
+                if prev.get("outcomes") and not match_rows:
+                    match_rows = list(prev["outcomes"])
+                    entry["markets_status"] = "collection_failed_kept_previous"
+                    entry["kept_previous_fetched_at"] = prev.get("fetched_at")
+        entry["outcomes"] = match_rows
+        for row in match_rows:
+            row.setdefault("match_id", mid)
+            if meta.get("start_ts"):
+                row.setdefault("start_iso", datetime.fromtimestamp(meta["start_ts"], timezone.utc).isoformat())
         rows.extend(match_rows)
+        match_results.append(entry)
+        if progress:
+            print("[Winamax %d/%d] %s raw_bets=%s counts=%s status=%s" %
+                  (i+1, len(matches), mid, entry["raw_bets"], entry["counts"],
+                   entry["markets_status"]), flush=True)
+
     rows = dedupe(rows)
     if not rows:
-        raise RuntimeError("Winamax: aucune cote joueur exploitable; anciennes cotes conservées.")
-    # A match with no priced player markets is a partial capture, not a valid refresh.
-    now = time.time()
-    # Winamax n'ouvre pas tous les marchés plusieurs heures/jours à l'avance.
-    # An empty catalogue far before puck drop is a valid "not released yet" state.
-    missing_soon = []
-    for m in matches:
-        count = counts.get(m["match_id"], 0)
-        start = m.get("start_ts")
-        if count:
-            m["markets_status"] = "available"
-        elif isinstance(start, (int, float)) and now <= start <= now + 6 * 3600:
-            missing_soon.append(m["match_id"])
-            m["markets_status"] = "missing_near_start"
-        else:
-            m["markets_status"] = "not_open_or_closed"
-    if missing_soon:
-        raise RuntimeError("Winamax: marchés absents à moins de 6 h du match (%s); publication annulée." %
-                           ", ".join(missing_soon))
-    for r in rows:
-        if r.get("start_ts"):
-            r["start_iso"] = datetime.fromtimestamp(r["start_ts"], timezone.utc).isoformat()
-    print("Winamax: %d matchs, %d résultats tarifés, %d marchés distincts." % (
-        len(matches), len(rows), len({r.get("market") for r in rows})
-    ), flush=True)
+        raise RuntimeError("Winamax: aucune cote joueur exploitable; ancien JSON conservé.")
+    summary = {name: sum(1 for row in rows if row.get("target") == name) for name in six}
+    print("Winamax: %d matchs, %d résultats tarifés, compteurs six marchés=%s" %
+          (len(match_results), len(rows), summary), flush=True)
     return {"updated_at": datetime.now(timezone.utc).isoformat(),
-            "matches": matches, "outcomes": rows}
+            "matches": match_results, "outcomes": rows, "summary": summary}

@@ -1,11 +1,18 @@
 name: refresh-winamax-odds
 
 on:
-  # Toutes les 15 minutes : détecter rapidement les nouveaux marchés/cotes,
-  # sans rafraîchir en boucle à chaque ouverture de l'application.
+  push:
+    branches:
+      - fix/winamax-player-props-diagnostics
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Publier sur Cloudflare (laisser désactivé pour un run de diagnostic)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -17,27 +24,49 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install playwright 'python-socketio[client]>=5.11,<6'
-      - run: playwright install --with-deps chromium
-      - name: Scrape Winamax player odds
-        run: python scripts/refresh.py
-      - name: Commit non-empty odds file
-        id: commit
+      - name: Install Playwright
         run: |
-          test -s data/winamax_nhl_odds.json
+          python -m pip install playwright 'python-socketio[client]>=5.11,<6'
+          python -m playwright install --with-deps chromium
+      - name: Collect Winamax odds and raw diagnostics
+        env:
+          WINAMAX_RAW_DIR: raw_runs
+        run: |
+          set -o pipefail
+          mkdir -p raw_runs
+          python scripts/refresh.py 2>&1 | tee winamax-run.log
+      - name: Validate published JSON counters
+        run: |
           python - <<'PY'
           import json
           p=json.load(open("data/winamax_nhl_odds.json",encoding="utf-8"))
           rows=p.get("outcomes") or []
+          matches=p.get("matches") or []
+          targets=("1 passe ou plus","2 passes ou plus","3 passes ou plus",
+                   "1 point ou plus","2 points ou plus","3 points ou plus")
+          print("JSON:",len(rows),"selections;",len(matches),"matches")
+          for m in matches:
+              print(m.get("match_id"),m.get("markets_status"),
+                    "raw_bets=",m.get("raw_bets"),"counts=",m.get("counts"))
           if not rows:
-              raise SystemExit("Refus de publier un fichier sans cotes.")
-          print(f"Validation OK : {len(rows)} cotes / {len(p.get('matches') or [])} matchs")
+              raise SystemExit("FAIL: aucun outcome tarifé; JSON précédent conservé.")
+          if not all(t in p.get("summary",{}) for t in targets):
+              raise SystemExit("FAIL: summary des six marchés absent du JSON.")
           PY
+      - name: Regression tests
+        run: python test_winamax.py
+      - name: Three fresh-session live acceptance checks
+        run: python tests/live_winamax_props.py
+      - name: Commit non-empty odds file
+        id: commit
+        run: |
+          test -s data/winamax_nhl_odds.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f data/winamax_nhl_odds.json
@@ -45,19 +74,30 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Aucune modification de cotes."
           else
-            git commit -m "odds: refresh Winamax player odds"
+            git commit -m "odds: refresh Winamax player odds with diagnostics"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Construire et publier les cotes sur Cloudflare Pages
-        if: steps.commit.outputs.changed == 'true'
+      - name: Upload diagnostic artefacts (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winamax-diagnostics-run-${{ github.run_id }}
+          path: |
+            raw_runs/**
+            data/winamax_nhl_odds.json
+            winamax-run.log
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Deploy Cloudflare Pages
+        if: steps.commit.outputs.changed == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true && github.ref == 'refs/heads/main'))
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -e
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Secrets Cloudflare absents : les cotes seraient committees mais non publiees."
+            echo "::error::Secrets Cloudflare absents : publication impossible."
             exit 1
           fi
           python3 build_static.py dist
