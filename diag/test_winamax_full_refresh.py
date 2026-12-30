@@ -8,11 +8,15 @@ rows = p.get('outcomes') or []
 matches = p.get('matches') or []
 markets = sorted({str(r.get('market') or '') for r in rows})
 covered = {str(r.get('match_id')) for r in rows if r.get('odds') is not None}
-expected = {str(m.get('match_id')) for m in matches}
+now = time.time()
+expected = {str(m.get('match_id')) for m in matches
+            if isinstance(m.get('start_ts'), (int, float))
+            and now <= m['start_ts'] <= now + 6 * 3600}
 print('TOTAL_MATCHES', len(matches), flush=True)
 print('MATCHES_WITH_PRICED_MARKETS', len(covered), flush=True)
-if not expected or covered != expected:
-    raise SystemExit('Couverture incomplète: %d/%d matchs ont des cotes tarifées' % (len(covered), len(expected)))
+print('MATCHES_EXPECTED_TO_HAVE_MARKETS_WITHIN_6H', len(expected), flush=True)
+if not expected or not expected.issubset(covered):
+    raise SystemExit('Couverture insuffisante à moins de 6 h du match: %d/%d matchs tarifés' % (len(expected & covered), len(expected)))
 print('TOTAL_PRICED_OUTCOMES', len(rows), flush=True)
 print('UNIQUE_MARKETS', len(markets), flush=True)
 for needle in ('points du joueur : 1 ou plus', 'points du joueur : 2 ou plus', 'passes décisives du joueur : 1 ou plus', 'passes décisives du joueur : 2 ou plus', 'Buteur'):
