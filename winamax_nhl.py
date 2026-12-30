@@ -373,6 +373,34 @@ def refresh_odds(progress=True):
     for i, m in enumerate(matches):
         route = "match:%s" % m["match_id"]
         match_rows = _rows_from_catalog(m["match_id"], payloads[route])
+        # Les catalogues Winamax arrivent parfois incomplets au premier appel :
+        # on refait une capture indépendante pour les marchés passeur/pointeur
+        # des matchs proches, sans réutiliser un snapshot partiel.
+        start = m.get("start_ts")
+        near = isinstance(start, (int, float)) and 0 <= start - time.time() <= 18 * 3600
+        def core_counts(items):
+            return {
+                "passeur": sum(1 for x in items if x.get("target") == "1 passe ou plus"),
+                "pointeur": sum(1 for x in items if x.get("target") == "1 point ou plus"),
+            }
+        core = core_counts(match_rows)
+        attempts = 0
+        while near and (core["passeur"] == 0 or core["pointeur"] == 0) and attempts < 2:
+            attempts += 1
+            print("  RETRY Winamax %s (%d/2) — marchés joueur incomplets : passeur=%d, pointeur=%d" % (
+                m.get("title") or m["match_id"], attempts, core["passeur"], core["pointeur"]
+            ), flush=True)
+            try:
+                retry_payload = _socketio_request(route, timeout=45)
+                retry_rows = _rows_from_catalog(m["match_id"], retry_payload)
+                retry_core = core_counts(retry_rows)
+                # Remplace le snapshot seulement s'il apporte plus de marchés
+                # ciblés ; dedupe() conservera les IDs de marchés distincts.
+                if (retry_core["passeur"] + retry_core["pointeur"]) > (core["passeur"] + core["pointeur"]):
+                    match_rows = retry_rows
+                    core = retry_core
+            except Exception as exc:
+                print("  RETRY Winamax échoué %s : %s" % (m["match_id"], exc), flush=True)
         counts[m["match_id"]] = len(match_rows)
         if progress:
             targets = {}
@@ -383,6 +411,9 @@ def refresh_odds(progress=True):
                 targets.get("1 passe ou plus", 0), targets.get("1 point ou plus", 0),
                 targets.get("Buteur", 0)
             ), flush=True)
+            if near and (core["passeur"] == 0 or core["pointeur"] == 0):
+                print("  ALERTE marchés encore absents après 2 reprises : passeur=%d, pointeur=%d" %
+                      (core["passeur"], core["pointeur"]), flush=True)
         rows.extend(match_rows)
     rows = dedupe(rows)
     if not rows:
