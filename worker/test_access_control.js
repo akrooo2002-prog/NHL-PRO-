@@ -13,7 +13,9 @@ assert.strictEqual(context.allowed("456"),true,"second configured owner must be 
 assert.strictEqual(context.allowed("789"),false,"unlisted user must be denied");
 console.log("Telegram owner allowlist fail-closed PASS");
 
-if(!src.includes('if (!ENV.REFRESH_TOKEN || caller !== ENV.REFRESH_TOKEN)'))
-  throw new Error("refresh endpoint must fail closed when REFRESH_TOKEN is missing");
-if(!src.includes("ownerAllowlistConfigured") || !src.includes("refreshTokenConfigured"))
+if(!src.includes('if (origin !== DATA)'))
+  throw new Error("refresh endpoint must reject requests outside the production site origin");
+if(!src.includes('get("maj:site")') || !src.includes("15 * 60000"))
+  throw new Error("refresh endpoint must share a 15-minute KV cooldown with the cron");
+if(!src.includes("ownerAllowlistConfigured") || !src.includes("githubDispatchConfigured") || !src.includes("refreshRateLimitConfigured"))
   throw new Error("health endpoint must expose non-secret configuration status");
