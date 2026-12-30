@@ -1426,7 +1426,9 @@ def run(raw):
             hits = [p for p in game["players"] if wx_short_match(label, p.get("name",""))]
             return hits[0] if len(hits) == 1 else None
         for player in game["players"]:
-            pr = [r for r in rows if wx_resolve_player(r.get("player")) is player]
+            pr = [r for r in rows if wx_resolve_player(r.get("player")) is player
+                  and isinstance(r.get("odds"), (int, float)) and not isinstance(r.get("odds"), bool)
+                  and r.get("odds") > 1 and r.get("available") is not False]
             enriched = []
             lm = player.get("lambda") or {}
             for row in pr:

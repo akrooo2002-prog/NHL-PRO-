@@ -2229,7 +2229,7 @@ function cotesWinamaxPour(nom,matchId){
   if(!S.winamax||!Array.isArray(S.winamax.outcomes)) return [];
   const n=norm(nom);
   if(!n) return [];
-  return S.winamax.outcomes.filter(o=>o.odds!=null && norm(o.player)===n
+  return S.winamax.outcomes.filter(o=>o.odds!=null && Number(o.odds)>1 && o.available!==false && norm(o.player)===n
     &&(!matchId||String(o.match_id)===String(matchId))).slice(0,30);
 }
 function ligneParis(p,g,mk,index){
