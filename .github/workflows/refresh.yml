@@ -209,6 +209,7 @@ jobs:
         run: |
           python3 build_static.py dist
           node test_static.js dist
+          python3 audit_public_artifact.py dist
           # Audit fonctionnel complet de l'app servie en HTTP (comparaison Python/JS,
           # podiums, gardiens, absences, données gzip et routes serveur).
           python3 server.py 8000 >/tmp/nhl-pro-server.log 2>&1 &
