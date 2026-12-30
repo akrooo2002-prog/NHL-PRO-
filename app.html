@@ -2257,7 +2257,7 @@ function ligneParis(p,g,mk,index){
   const exactLabel=exact.length?"COTE DU PARI ANALYSÉ":"COTES ALTERNATIVES DISPONIBLES";
   oddsBox.innerHTML='<div class="winamax-odds-title">'+exactLabel+' <span>MAJ '+esc(S.winamax&&S.winamax.updated_at?new Date(S.winamax.updated_at).toLocaleString("fr-FR"):"")+'</span></div>'
     +(shown.length?shown.map(o=>'<div class="winamax-odd-row"><span>'+esc(o.target)+' · '+esc(o.selection||"")+(o.value?' · 🔥 VALUE':"")+(o.oddsAnomaly?' · ⚠️ COTE À VÉRIFIER':"")
-      +(o.modelProbability!=null?'<small class="note">P modèle '+pcent(o.modelProbability)+' · cote juste '+(o.fairOdds||"—")+(o.expectedValue!=null?' · EV '+(o.expectedValue*100).toFixed(1)+'%':"")+'</small>':"")+'</span><b>'+Number(o.odds).toFixed(2)+'</b></div>').join("")
+      +(o.modelProbability!=null?'<small class="note">P modèle '+pcent(o.modelProbability)+' · cote juste '+(o.fairPrice||"—")+(o.expectedValue!=null?' · EV '+(o.expectedValue*100).toFixed(1)+'%':"")+'</small>':"")+'</span><b>'+Number(o.odds).toFixed(2)+'</b></div>').join("")
     :'<div class="winamax-no-odds">Aucune cote Winamax exacte pour ce marché. Aucune cote de substitution n’est utilisée.</div>');
   if(shown.some(o=>o.oddsAnomaly)) oddsBox.appendChild(el("div","note","⚠️ Écart extrême entre le modèle et la cote : vérification nécessaire, ce n'est pas une preuve d'erreur Winamax."));
   card.appendChild(oddsBox);
@@ -2655,7 +2655,7 @@ async function rDetail(m){
           &&String(x.selection||"")===String(o.selection||"")&&String(x.player||"")===String(o.player||""));
         const row=el("div","winamax-odd-row");
         row.innerHTML='<span>'+esc(o.player||o.selection||"Sélection")+(match&&match.oddsAnomaly?' · ⚠️ COTE À VÉRIFIER':"")+(match&&match.value?' · 🔥 VALUE':"")
-          +(match&&match.modelProbability!=null?'<small class="note">P modèle '+pcent(match.modelProbability)+' · cote juste '+(match.fairOdds||"—")+'</small>':"")+'</span><b>'+Number(o.odds).toFixed(2)+'</b>';
+          +(match&&match.modelProbability!=null?'<small class="note">P modèle '+pcent(match.modelProbability)+' · cote juste '+(match.fairPrice||"—")+'</small>':"")+'</span><b>'+Number(o.odds).toFixed(2)+'</b>';
         group.appendChild(row);
       });
       wxBox.appendChild(group);
