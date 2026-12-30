@@ -1914,6 +1914,7 @@ export default {
       ok: true, service: "nhl-telegram-bot", bot: !!TOKEN(),
       ownerAllowlistConfigured: OWNER().split(",").some((x) => x.trim()),
       githubDispatchConfigured: !!(ENV.GITHUB_PAT || ENV.GITHUB_TOKEN),
+      webhookSecretConfigured: !!SECRET(),
       refreshRateLimitConfigured: !!ENV.GARDIENS,
       dataSource: DATA, ts: new Date().toISOString()
     });
@@ -1972,7 +1973,7 @@ export default {
     if (request.method !== "POST") return j(405, { ok: false });
     if (!TOKEN()) return j(200, { ok: false, erreur: "TELEGRAM_BOT_TOKEN non configuré" });
     const sec = request.headers.get("x-telegram-bot-api-secret-token");
-    if (SECRET() && sec !== SECRET()) return j(401, { ok: false });
+    if (!SECRET() || sec !== SECRET()) return j(401, { ok: false });
     let up;
     try { up = JSON.parse((await request.text()) || "{}"); } catch (e) { return j(200, { ok: false }); }
     if (ctx && ctx.waitUntil) ctx.waitUntil(majSiPerime(ENV)); // rafraîchit le site en arrière-plan
