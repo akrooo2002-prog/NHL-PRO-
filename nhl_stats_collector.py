@@ -182,15 +182,17 @@ def aggregate_boxscore(pbp):
         return {"abbrev":team.get("abbrev"),"id":tid,"score_official":team.get("score"),"sog_official":team.get("sog"),"goals_agreges":goals.get(tid,0),"sog_agreges":sog.get(tid,0)}
     return {"game_id":pbp.get("id"),"away":side(away),"home":side(home),"plays_total":len(pbp.get("plays") or []),"players":sorted(players.values(),key=lambda x:(-x["points"],-x["shots"],str(x.get("name")))),"validation":{"goals_match":goals.get(away.get("id"))==away.get("score") and goals.get(home.get("id"))==home.get("score"),"sog_match":sog.get(away.get("id"))==away.get("sog") and sog.get(home.get("id"))==home.get("sog")}}
 
-def collect_boxscores(client,date_str):
+def collect_boxscores(client,date_str,games):
     out=[]
-    for g in client.core(current_season_id(),2,date_str)["schedule"]["games"]:
+    for g in games:
         rec={"game_id":g["id"],"date":g["date"],"away":g["away"],"home":g["home"],"game_state":g["game_state"]}
         if str(g["game_state"]).upper() in ("FINAL","OFF"):
             try:
                 pbp=client.web(f"gamecenter/{g['id']}/play-by-play")
                 agg=aggregate_boxscore(pbp)
                 rec.update(status="ok",boxscore=agg)
+                if not all(agg["validation"].values()):
+                    rec["status"]="validation_error"
             except Exception as e: rec.update(status="error",error=str(e))
         else: rec["status"]="not_started_or_live"
         out.append(rec); time.sleep(client.delay_s)
