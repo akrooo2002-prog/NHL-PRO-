@@ -7,10 +7,11 @@ let ENV = {};
 const TOKEN = () => ENV.TELEGRAM_BOT_TOKEN || "";
 const SECRET = () => ENV.TELEGRAM_WEBHOOK_SECRET || "";
 const OWNER = () => ENV.TELEGRAM_OWNER_ID || "";
-// Liste d'accès : identifiants Telegram séparés par des virgules. Vide = ouvert.
+// Liste d'accès : identifiants Telegram séparés par des virgules.
+// Fail-closed : sans propriétaire configuré, aucun compte n'est autorisé.
 const autorise = (id) => {
   const liste = OWNER().split(",").map((x) => x.trim()).filter(Boolean);
-  return !liste.length || liste.includes(String(id));
+  return liste.length > 0 && liste.includes(String(id));
 };
 
 // Cloudflare attend de vraies Response (pas le format Netlify).
