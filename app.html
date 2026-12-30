@@ -964,9 +964,12 @@ function header(){
   const a=age(S.d.generatedUtc), ba=$("#bAge");
   ba.textContent="analyse "+a;
   ba.className="badge"+(fresh()?"" :" f");
+  const wx=S.winamax;
+  const wxStatus=!wx?" · ⚠️ cotes Winamax indisponibles":
+    wx.collection_status==="stale"?" · ⚠️ cotes Winamax en cache (dernière collecte "+esc(wx.updated_at||"date inconnue")+")":"";
   $("#hdrSub").innerHTML=S.d.games.length+" matchs à venir · "+nbf().toLocaleString("fr-FR")
     +" analyses joueur · ARR % moyen "+pcx(L.savePctAvg)+" · "+f2(L.gaPerGame)+" but/match"
-    +" · efficacité de tir "+pcx(L.shootingPctAvg);
+    +" · efficacité de tir "+pcx(L.shootingPctAvg)+wxStatus;
 }
 function fresh(){ return (Date.now()-Date.parse(S.d.generatedUtc))/3600000 < 12; }
 const dates=()=>[...new Set(S.d.games.map(g=>g.date))].sort();
