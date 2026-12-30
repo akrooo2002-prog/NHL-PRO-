@@ -76,12 +76,32 @@ jobs:
           rows=p.get("outcomes") or []
           if not rows:
               raise SystemExit("Fichier Winamax vide : calculs annulés.")
+          targets=["1 passe ou plus","2 passes ou plus","3 passes ou plus",
+                   "1 point ou plus","2 points ou plus","3 points ou plus"]
+          for m in p.get("matches") or []:
+              counts=m.get("counts") or {}
+              if m.get("markets_status")=="available" and any(counts.get(t,0)<1 for t in targets):
+                  raise SystemExit(f"Match {m.get('match_id')} marqué available avec des marchés absents: {counts}")
+              print(f"Winamax {m.get('match_id')} {m.get('markets_status')} raw_bets={m.get('raw_bets')} counts={counts}")
+          for t in targets:
+              print(f"TOTAL {t}: {sum(1 for r in rows if r.get('target')==t)}")
           updated=datetime.fromisoformat(p["updated_at"].replace("Z","+00:00"))
           age=(datetime.now(timezone.utc)-updated).total_seconds()
           if age > 10800:
               raise SystemExit(f"Cotes Winamax trop anciennes ({age/60:.0f} min) : calculs annulés.")
           print(f"{len(rows)} cotes Winamax prêtes avant le moteur; âge {age/60:.0f} min.")
           PY
+
+      - name: Archiver les réponses brutes Winamax du run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winamax-raw-main-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            raw_runs/
+            data/winamax_nhl_odds.json
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Collecte des stats NHL puis moteur d'analyse
         run: |
