@@ -312,10 +312,16 @@ def _rows_from_catalog(match_id, cat):
         # Identifiants confirmes par les captures reelles du ZIP de diagnostic :
         # 969 = points joueur, 9267 = passes decisives joueur.
         # Ce fallback evite de perdre ces marches si Winamax modifie le libelle.
-        market_id = b.get("marketId")
+        market_id_raw = b.get("marketId")
+        try:
+            market_id = int(market_id_raw)
+        except (TypeError, ValueError):
+            market_id = None
         special = str(b.get("specialBetValue") or "")
         tier = re.search(r"(?:total|value)\s*=\s*([123])", special, re.I)
-        if not target and market_id in (9267, 969) and tier:
+        # Pour ces deux familles, l'identifiant + le seuil sont la source
+        # de vérité : le texte peut varier selon la langue / version Winamax.
+        if market_id in (9267, 969) and tier:
             n = tier.group(1)
             target = ({"1": "1 passe ou plus", "2": "2 passes ou plus",
                        "3": "3 passes ou plus"}[n] if market_id == 9267 else
@@ -341,7 +347,7 @@ def _rows_from_catalog(match_id, cat):
                 "target": target,
                 "market": title,
                 "bet_id": b.get("betId"),
-                "market_id": b.get("marketId"),
+                "market_id": market_id_raw,
                 "bet_type": b.get("betType"),
                 "special_bet_value": b.get("specialBetValue"),
                 "category": category,
