@@ -350,6 +350,9 @@ jobs:
           missing=[k for k in required if not health.get(k)]
           assert not missing, f"Telegram Worker health/configuration incomplete: {missing} :: {health}"
           print("TELEGRAM WORKER HEALTH PASS",health)
+          sgo=get("/odds")
+          assert sgo.get("configured") and sgo.get("success") and sgo.get("events"), f"SportsGameOdds live endpoint unavailable: {sgo}"
+          print("SPORTSGAMEODDS LIVE PASS",{"events":len(sgo["events"]),"fetchedAt":sgo.get("fetchedAt")})
           index=get("/data/index.json")
           assert index.get("modelVersion")==4, index.get("modelVersion")
           games=index.get("games") or []
