@@ -4,7 +4,7 @@ on:
   # Toutes les 15 minutes : détecter rapidement les nouveaux marchés/cotes,
   # sans rafraîchir en boucle à chaque ouverture de l'application.
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
