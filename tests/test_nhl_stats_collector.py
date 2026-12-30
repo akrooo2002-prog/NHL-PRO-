@@ -11,6 +11,28 @@ class OfficialNHLCollectorTests(unittest.TestCase):
     def test_report_catalog_size(self):
         self.assertEqual(sum(map(len,REPORT_CATALOG.values())),50)
 
+    def test_shootout_counts_only_winning_goal_in_official_score(self):
+        plays=[]
+        for owner in (18,14):
+            for i in range(4):
+                plays.append({"typeDescKey":"goal","periodDescriptor":{"periodType":"REG"},
+                              "details":{"eventOwnerTeamId":owner,"scoringPlayerId":1000+owner+i}})
+        for _ in range(32):
+            plays.append({"typeDescKey":"shot-on-goal","periodDescriptor":{"periodType":"REG"},
+                          "details":{"eventOwnerTeamId":18}})
+        for _ in range(25):
+            plays.append({"typeDescKey":"shot-on-goal","periodDescriptor":{"periodType":"REG"},
+                          "details":{"eventOwnerTeamId":14}})
+        for owner in (14,18):
+            plays.append({"typeDescKey":"goal","periodDescriptor":{"periodType":"SO"},
+                          "details":{"eventOwnerTeamId":owner,"scoringPlayerId":2000+owner}})
+        pbp={"id":2026020628,"awayTeam":{"id":18,"abbrev":"NSH","score":5,"sog":36},
+             "homeTeam":{"id":14,"abbrev":"TBL","score":4,"sog":29},"plays":plays}
+        result=aggregate_boxscore(pbp)
+        self.assertEqual(result["validation"],{"goals_match":True,"sog_match":True})
+        self.assertEqual(result["away"]["goals_agreges"],5)
+        self.assertEqual(result["home"]["goals_agreges"],4)
+
     def test_play_by_play_aggregation(self):
         pbp={
           "id":123,"awayTeam":{"id":1,"abbrev":"AAA","score":1,"sog":2},
