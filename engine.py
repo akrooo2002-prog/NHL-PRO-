@@ -1487,6 +1487,43 @@ def run(raw):
                         prob=math.prod(p.get("buteur",{}).get("prob",0) for p in matched)
                     cb.setdefault("winamaxOdds",[]).append(wx_price(row,prob))
         # La liste complète par match reste consultable même si une sélection n'est pas dans un pick.
+        # Enrichir les tickets MyMatch avec les prix exacts de chaque jambe.
+        # Les jambes ML/total restent non vérifiées tant que leurs marchés ne sont
+        # pas présents dans le catalogue Winamax collecté.
+        by_player_id = {str(p.get("id")): p for p in game["players"]}
+        for ticket in game.get("jackpots") or []:
+            prices = []
+            for leg in ticket.get("legs") or []:
+                ids = [str(x) for x in leg.get("pids") or []]
+                members = [by_player_id.get(x) for x in ids]
+                target = {"buteur": "Buteur", "pointeur": "1 point ou plus",
+                          "passeur": "1 passe ou plus", "multi": "Double chance buteur"}.get(leg.get("mk"))
+                candidates = []
+                if target and members and all(members):
+                    if len(members) == 1:
+                        row = (members[0].get("winamaxByMarket") or {}).get(target)
+                        if row and row.get("odds") and row.get("available") is not False:
+                            candidates = [row]
+                    elif target == "Double chance buteur":
+                        for row in rows:
+                            if row.get("target") != target or not row.get("odds") or row.get("available") is False:
+                                continue
+                            parts = re.split(r"\s+(?:ou|et)\s+|\s*\+\s*", str(row.get("player") or ""), flags=re.I)
+                            found = [resolve_short(x.strip()) for x in parts if x.strip()]
+                            if len(found) == len(members) and all(found) and {
+                                    str(p.get("id")) for p in found} == set(ids):
+                                candidates.append(row)
+                price = candidates[0] if len(candidates) == 1 else None
+                leg["winamaxOdds"] = [price] if price else []
+                leg["winamaxOdd"] = price.get("odds") if price else None
+                leg["oddsVerified"] = bool(price)
+                if price:
+                    prices.append(float(price["odds"]))
+            complete = bool(ticket.get("legs")) and all(
+                leg.get("oddsVerified") and leg.get("winamaxOdd") for leg in ticket["legs"])
+            ticket["oddsComplete"] = complete
+            ticket["coteWinamax"] = round(math.prod(prices), 4) if complete else None
+
         game["winamaxOddsCount"] = len(rows)
         # Keep the complete raw match catalogue, including markets without a
         # compatible model probability, for exact display and later calibration.
