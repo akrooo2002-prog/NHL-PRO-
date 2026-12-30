@@ -2075,7 +2075,7 @@ export default {
         await majBilan(d, true); // vérification fraîche de la veille avant l'envoi quotidien
         const targetDate = jourDefaut(d);
         const picks = fluxPick(targetDate, await jourAdapte(targetDate, d));
-        const recap = await bilanJour(decJour(targetDate, -1));
+        const recap = await bilanJour(decJour(date, -1));
         const chats = OWNER().split(",").map(x => x.trim()).filter(Boolean);
         if (!chats.length) throw new Error("TELEGRAM_OWNER_ID absent : envoi automatique impossible");
         for (const chat of chats) {
