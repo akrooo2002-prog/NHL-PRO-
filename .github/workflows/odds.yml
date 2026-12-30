@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: winamax-odds-refresh
+  group: rafraichissement
   cancel-in-progress: false
 
 jobs:
