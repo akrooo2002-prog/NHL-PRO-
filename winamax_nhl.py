@@ -179,13 +179,13 @@ async def _browser_socketio_request(route, timeout=30):
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(
             headless=True,
-            args=["--no-sandbox", "--disable-blink-features=AutomationControlled"],
+            args=["--no-sandbox", "--disable-dev-shm-usage"],
         )
         context = await browser.new_context(
-            locale="fr-FR", timezone_id="Europe/Paris", user_agent=UA,
+            locale="fr-FR", timezone_id="Europe/Paris",
             viewport={"width": 1400, "height": 900},
         )
-        context.add_init_script("""
+        await context.add_init_script("""
           window.__winamaxSockets = [];
           const NativeWebSocket = window.WebSocket;
           window.WebSocket = function(...args) {
@@ -209,7 +209,7 @@ async def _browser_socketio_request(route, timeout=30):
         if response and response.status == 403:
             await browser.close()
             raise RuntimeError("Winamax refuse la page d'accueil (HTTP 403).")
-        await page.wait_for_timeout(5000)
+        await page.wait_for_timeout(8000)
         sent = await page.evaluate("""({route, requestId}) => {
           const sockets = window.__winamaxSockets || [];
           const ws = sockets.find(s => s.readyState === WebSocket.OPEN);
