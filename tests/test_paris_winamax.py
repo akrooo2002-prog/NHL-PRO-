@@ -4,7 +4,25 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from paris import _cote_totale, _cote_winamax_jambe, propositions, tickets_jackpot
+from datetime import datetime, timezone
+from paris import _cote_totale, _cote_winamax_jambe, combines, propositions, tickets_jackpot
+
+
+def test_combines_require_every_exact_price():
+    now = datetime(2026, 12, 30, 18, 0, tzinfo=timezone.utc)
+    games = []
+    for gid, odd in ((1, 2.0), (2, 2.5), (3, 1.0)):
+        player = {"id": gid, "name": f"Player {gid}", "abbr": "MTL", "flags": [],
+                  "pointeur": {"rank": 1, "prob": 0.6, "palier": 2},
+                  "winamaxOdds": [{"target": "1 point ou plus", "odds": odd, "available": True}]}
+        games.append({"id": gid, "date": "2026-12-30", "startUtc": "2026-12-30T20:00:00Z",
+                      "home": "MTL", "away": "BOS", "players": [player], "combos": {},
+                      "match": {"ml": {"home": 0.5, "away": 0.5},
+                                "wmx": {"home": 0.5, "away": 0.5},
+                                "total": {"plus55": 0.5, "barres": 6.0}}})
+    assert combines({"games": games}, now) == []
+    print("[OK] aucun combiné publié si une jambe n’a pas une cote exacte valide")
+
 
 
 def test_cote_totale():
