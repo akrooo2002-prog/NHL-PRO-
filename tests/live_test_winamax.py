@@ -1,3 +1,6 @@
+import os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 #!/usr/bin/env python3
 """Live acceptance test: 3 independent Playwright sessions against production collector."""
 import json, os, sys, time
