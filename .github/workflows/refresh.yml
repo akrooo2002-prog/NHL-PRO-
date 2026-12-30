@@ -211,6 +211,9 @@ jobs:
         run: |
           python3 build_static.py dist
           node test_static.js dist
+          node test_telegram.js
+          node test_worker.js
+          node worker/test_worker.js
           python3 audit_public_artifact.py dist
           # Audit fonctionnel complet de l'app servie en HTTP (comparaison Python/JS,
           # podiums, gardiens, absences, données gzip et routes serveur).
