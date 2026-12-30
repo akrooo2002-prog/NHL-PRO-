@@ -1912,7 +1912,8 @@ export default {
     if (route === "/healthz") return proxyJson({
       ok: true, service: "nhl-telegram-bot", bot: !!TOKEN(),
       ownerAllowlistConfigured: OWNER().split(",").some((x) => x.trim()),
-      refreshTokenConfigured: !!ENV.REFRESH_TOKEN,
+      githubDispatchConfigured: !!(ENV.GITHUB_PAT || ENV.GITHUB_TOKEN),
+      refreshRateLimitConfigured: !!ENV.GARDIENS,
       dataSource: DATA, ts: new Date().toISOString()
     });
     if (route === "/live" && request.method === "GET") {
@@ -1921,10 +1922,17 @@ export default {
     }
     if (route === "/odds" && request.method === "GET") return proxyOdds(ENV);
     if (route === "/refresh" && request.method === "GET") {
-      const caller = routeUrl.searchParams.get("token") || "";
-      if (!ENV.REFRESH_TOKEN || caller !== ENV.REFRESH_TOKEN) return proxyJson({ error: "jeton absent ou incorrect" }, 403);
-      const ghToken = ENV.GITHUB_TOKEN || ENV.GITHUB_PAT;
-      if (!ghToken) return proxyJson({ error: "GITHUB_TOKEN/GITHUB_PAT absent sur le Worker" }, 501);
+      // Appel du site officiel uniquement + limite partagée avec le cron (15 min).
+      // Le bouton public ne reçoit jamais le PAT GitHub : il reste côté Worker.
+      const origin = request.headers.get("Origin") || "";
+      if (origin !== DATA) return proxyJson({ error: "origine non autorisée" }, 403);
+      if (!ENV.GARDIENS) return proxyJson({ error: "limiteur KV indisponible" }, 503);
+      const last = await ENV.GARDIENS.get("maj:site");
+      if (last && Date.now() - Number(last) < 15 * 60000)
+        return proxyJson({ error: "Une actualisation a déjà été lancée récemment. Réessaie dans quelques minutes." }, 429);
+      const ghToken = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN;
+      if (!ghToken) return proxyJson({ error: "GITHUB_PAT/GITHUB_TOKEN absent sur le Worker" }, 501);
+      await ENV.GARDIENS.put("maj:site", String(Date.now()), { expirationTtl: 3600 });
       let gh;
       try {
         gh = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
@@ -1932,8 +1940,12 @@ export default {
             "User-Agent": "nhl-pronos", "X-GitHub-Api-Version": "2022-11-28" },
           body: JSON.stringify({ ref: "main" }),
         });
-      } catch (_) { return proxyJson({ error: "GitHub injoignable" }, 502); }
+      } catch (_) {
+        await ENV.GARDIENS.delete("maj:site");
+        return proxyJson({ error: "GitHub injoignable" }, 502);
+      }
       if (gh.status === 204) return proxyJson({ etat: "lance", detail: "Régénération GitHub Actions lancée." }, 202);
+      await ENV.GARDIENS.delete("maj:site");
       return proxyJson({ error: "GitHub a refusé", code: gh.status, detail: (await gh.text()).slice(0, 300) }, gh.status);
     }
     if (request.method === "GET") {
