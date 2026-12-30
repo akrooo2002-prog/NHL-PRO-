@@ -65,6 +65,10 @@ class NHLClient:
         sk,st,_=self.stats_all("skater/summary",season,game_type)
         rt,rt_total,_=self.stats_all("skater/realtime",season,game_type)
         rtmap={r.get("playerId"):r for r in rt}
+        sk_ids={r.get("playerId") for r in sk}
+        rt_ids=set(rtmap)
+        if sk_ids != rt_ids:
+            raise RuntimeError(f"PlayerId mismatch between NHL summary/realtime: summary={len(sk_ids)} realtime={len(rt_ids)} missing_realtime={len(sk_ids-rt_ids)} extra_realtime={len(rt_ids-sk_ids)}")
         for r in sk:
             x=rtmap.get(r.get("playerId"),{})
             for k in ("hits","hitsPer60","blockedShots","blockedShotsPer60","giveaways","giveawaysPer60","takeaways","takeawaysPer60"):
