@@ -274,7 +274,7 @@ jobs:
           python3 - <<'PY'
           import json,sys
           p=json.load(open("/tmp/worker-health.json"))
-          missing=[k for k in ("bot","ownerAllowlistConfigured","githubDispatchConfigured","refreshRateLimitConfigured") if not p.get(k)]
+          missing=[k for k in ("bot","ownerAllowlistConfigured","githubDispatchConfigured","webhookSecretConfigured","refreshRateLimitConfigured") if not p.get(k)]
           if missing:
               print("Worker deployed but missing required secret(s):",", ".join(missing))
               with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
