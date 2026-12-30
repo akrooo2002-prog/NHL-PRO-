@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-Construit le dossier statique à déposer sur Netlify Drop (ou n'importe quel
-hébergement statique gratuit).
+Construit le dossier statique destiné à Cloudflare Pages.
 
   python3 build_static.py [dossier-sortie]      (défaut : dist)
 
@@ -17,8 +16,8 @@ sur mobile en 4G :
                          l'onglet Analyse (~20-50 Ko par match).
 
 Copie aussi app.html, le manifeste, le service worker, les icônes et les
-en-têtes Netlify. Le dossier obtenu se dépose tel quel sur
-https://app.netlify.com/drop
+en-têtes compatibles Cloudflare Pages. Le dossier obtenu est le contenu à
+publier sur le projet Cloudflare Pages NHL PRO.
 
 Code retour : 0 succès, 1 données manquantes ou incohérentes.
 """
@@ -132,7 +131,7 @@ def main(argv):
     # le navigateur (Pyodide) — exactement le même code que le serveur
     shutil.copy2(os.path.join(RACINE, "engine.py"),
                  os.path.join(out, "data", "engine.py"))
-    # Netlify sert index.html à la racine : on renvoie vers l'app
+    # Cloudflare Pages sert index.html à la racine : on renvoie vers l'app
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as fh:
         fh.write('<!doctype html><html lang="fr"><head><meta charset="utf-8">'
                  '<title>NHL Pronos</title>'
@@ -156,17 +155,6 @@ def main(argv):
     print(f"{out} : index {brut // 1024} Ko, {nj} fichiers jour, {len(fiches)} fiches "
           f"match (max {plus_grosse // 1024} Ko), {len(index['games'])} matchs")
     return 0
-
-    ico = os.path.join(RACINE, "icons")
-    if os.path.isdir(ico):
-        shutil.copytree(ico, os.path.join(out, "icons"))
-    # fonctions Netlify (Live + Rafraîchir sans compte Cloudflare)
-    nf = os.path.join(RACINE, "netlify")
-    if os.path.isdir(nf):
-        shutil.copytree(nf, os.path.join(out, "netlify"))
-    nft = os.path.join(RACINE, "netlify.toml")
-    if os.path.exists(nft):
-        shutil.copy2(nft, os.path.join(out, "netlify.toml"))
 
 
 
