@@ -2223,13 +2223,13 @@ function nomJoueur(p){
   const n=String((p&&(p.name||p.fullName||p.playerName))||"").trim();
   return n || (p&&p.id ? "Joueur NHL #"+p.id : "Nom indisponible");
 }
-function cotesWinamaxPour(nom){
+function cotesWinamaxPour(nom,matchId){
   const norm=s=>String(s||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z ]/g," ").replace(/\\s+/g," ").trim();
   if(!S.winamax||!Array.isArray(S.winamax.outcomes)) return [];
   const n=norm(nom);
   if(!n) return [];
-  // Correspondance stricte : le nom seul pouvait attribuer la cote au mauvais joueur.
-  return S.winamax.outcomes.filter(o=>o.odds!=null && norm(o.player)===n).slice(0,12);
+  return S.winamax.outcomes.filter(o=>o.odds!=null && norm(o.player)===n
+    &&(!matchId||String(o.match_id)===String(matchId))).slice(0,30);
 }
 function ligneParis(p,g,mk,index){
   const away=p.abbr===g.away, data=p[mk], nom=nomJoueur(p);
@@ -2249,7 +2249,7 @@ function ligneParis(p,g,mk,index){
   metrics.innerHTML='<div><span>Indice</span><b>'+f1(data.confidence)+'</b></div><div><span>Palier</span><b>'+esc(data.palier||"—")+'</b></div><div><span>Équipe</span><b>'+esc(p.abbr)+'</b></div>';
   card.appendChild(metrics);
   card.appendChild(el("div","bet-summary",esc(court(p,mk))));
-  const wx=Array.isArray(p.winamaxOdds)?p.winamaxOdds:cotesWinamaxPour(nom);
+  const wx=Array.isArray(p.winamaxOdds)?p.winamaxOdds:cotesWinamaxPour(nom,g.winamaxMatchId);
   const targetPick={buteur:"Buteur",pointeur:"1 point ou plus",passeur:"1 passe ou plus"}[mk]||mk;
   const exact=wx.filter(o=>o.target===targetPick);
   const shown=exact.length?exact:wx.filter(o=>mk==="pointeur"?/points ou plus/.test(o.target):mk==="passeur"?/passes ou plus/.test(o.target):o.target==="Buteur");
@@ -2258,6 +2258,7 @@ function ligneParis(p,g,mk,index){
   oddsBox.innerHTML='<div class="winamax-odds-title">'+exactLabel+' <span>MAJ '+esc(S.winamax&&S.winamax.updated_at?new Date(S.winamax.updated_at).toLocaleString("fr-FR"):"")+'</span></div>'
     +(shown.length?shown.map(o=>'<div class="winamax-odd-row"><span>'+esc(o.target)+' · '+esc(o.selection||"")+(o.value?' · 🔥 VALUE':"")+'</span><b>'+Number(o.odds).toFixed(2)+'</b></div>').join("")
     :'<div class="winamax-no-odds">Aucune cote Winamax exacte pour ce marché. Aucune cote de substitution n’est utilisée.</div>');
+  if(shown.some(o=>o.oddsAnomaly)) oddsBox.appendChild(el("div","note","⚠️ Écart extrême entre le modèle et la cote : vérification nécessaire, ce n'est pas une preuve d'erreur Winamax."));
   card.appendChild(oddsBox);
   const why=el("div","bet-why",esc(data.why||"Aucune justification disponible."));
   why.hidden=true;card.appendChild(why);
@@ -2625,13 +2626,41 @@ async function rDetail(m){
   const marketNav=el("div","sports-market-nav");
   marketNav.innerHTML='<div class="sports-market-nav-title">EXPLORER LES MARCHÉS</div><div class="sports-market-nav-items"></div>';
   const marketItems=marketNav.querySelector(".sports-market-nav-items");
-  [["all","Tous les marchés"],["outsiders","🎯 Outsiders"],["jackpot","💰 Jackpot"],...MK7].forEach(([mk,lab])=>{
+  [["all","Tous les marchés"],["outsiders","🎯 Outsiders"],["jackpot","💰 Jackpot"],["winamax","💸 Cotes Winamax"],...MK7].forEach(([mk,lab])=>{
     const b=el("button","sports-market-tab"+((S.detailMarket||"all")===mk?" active":""));
     b.textContent=lab;
     b.onclick=()=>{S.detailMarket=mk;render();setTimeout(()=>document.getElementById(mk==="all"?"market-buteur":"market-"+mk)?.scrollIntoView({behavior:"smooth",block:"start"}),120);};
     marketItems.appendChild(b);
   });
   m.appendChild(marketNav);
+
+  /* --- catalogue Winamax complet, sans marché inventé ni substitution --- */
+  if((S.detailMarket||"all")==="winamax"){
+    const wxBox=el("section","card mk-sec");
+    wxBox.id="market-winamax";
+    const wxRows=(S.winamax&&Array.isArray(S.winamax.outcomes)?S.winamax.outcomes:[])
+      .filter(o=>String(o.match_id)===String(g.winamaxMatchId||""));
+    const wxEnriched=(g.players||[]).flatMap(p=>p.winamaxOdds||[]);
+    wxBox.appendChild(el("h3",null,"Cotes Winamax · "+wxRows.length+" résultats"));
+    wxBox.appendChild(el("p","note","Dernière collecte : "+(S.winamax&&S.winamax.updated_at?new Date(S.winamax.updated_at).toLocaleString("fr-FR"):"indisponible")+". Les probabilités et cotes justes ne sont affichées que lorsqu'une correspondance exacte avec le modèle existe."));
+    const wxGroups=new Map();
+    wxRows.forEach(o=>{const k=o.market||o.target||"Marché joueur";if(!wxGroups.has(k))wxGroups.set(k,[]);wxGroups.get(k).push(o);});
+    if(!wxRows.length) wxBox.appendChild(el("p","note","Aucune cote Winamax chargée pour ce match."));
+    for(const [market,items] of wxGroups){
+      const group=el("details","winamax-market-group");
+      group.appendChild(el("summary",null,market+" · "+items.length+" sélections"));
+      items.forEach(o=>{
+        const match=wxEnriched.find(x=>String(x.bet_id||"")===String(o.bet_id||"")
+          &&String(x.selection||"")===String(o.selection||"")&&String(x.player||"")===String(o.player||""));
+        const row=el("div","winamax-odd-row");
+        row.innerHTML='<span>'+esc(o.player||o.selection||"Sélection")+(match&&match.oddsAnomaly?' · ⚠️ COTE À VÉRIFIER':"")+(match&&match.value?' · 🔥 VALUE':"")
+          +(match&&match.modelProbability!=null?'<small class="note">P modèle '+pcent(match.modelProbability)+' · cote juste '+(match.fairOdds||"—")+'</small>':"")+'</span><b>'+Number(o.odds).toFixed(2)+'</b>';
+        group.appendChild(row);
+      });
+      wxBox.appendChild(group);
+    }
+    m.appendChild(wxBox);
+  }
 
   /* --- le choix par marché (7 marchés, filtres appliqués) --- */
   m.appendChild(el("h2","sec","Tes sélections"));
