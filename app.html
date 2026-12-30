@@ -2641,7 +2641,8 @@ async function rDetail(m){
     const wxBox=el("section","card mk-sec");
     wxBox.id="market-winamax";
     const wxRows=(S.winamax&&Array.isArray(S.winamax.outcomes)?S.winamax.outcomes:[])
-      .filter(o=>String(o.match_id)===String(g.winamaxMatchId||""));
+      .filter(o=>String(o.match_id)===String(g.winamaxMatchId||"")
+        &&o.odds!=null&&Number(o.odds)>1&&o.available!==false);
     const wxEnriched=(g.players||[]).flatMap(p=>p.winamaxOdds||[]);
     wxBox.appendChild(el("h3",null,"Cotes Winamax · "+wxRows.length+" résultats"));
     wxBox.appendChild(el("p","note","Dernière collecte : "+(S.winamax&&S.winamax.updated_at?new Date(S.winamax.updated_at).toLocaleString("fr-FR"):"indisponible")+". Les probabilités et cotes justes ne sont affichées que lorsqu'une correspondance exacte avec le modèle existe."));
