@@ -2027,14 +2027,16 @@ export default {
       // validation complète du pipeline (tests, build et audit public).
       const last = Number(await ENV.GARDIENS.get("cron:refresh").catch(() => "0")) || 0;
       if (Date.now() - last >= 2 * 3600000) {
-        const response = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
-          method: "POST",
-          headers: { "Authorization": "Bearer " + pat,
-                     "Accept": "application/vnd.github+json", "User-Agent": "nhl-bot-cron" },
-          body: JSON.stringify({ ref: "main", inputs: { deploy: true } }),
-        });
-        if (response.ok) await ENV.GARDIENS.put("cron:refresh", String(Date.now()));
-        else throw new Error("GitHub workflow dispatch HTTP " + response.status);
+        try {
+          const response = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + pat,
+                       "Accept": "application/vnd.github+json", "User-Agent": "nhl-bot-cron" },
+            body: JSON.stringify({ ref: "main", inputs: { deploy: true } }),
+          });
+          if (response.ok) await ENV.GARDIENS.put("cron:refresh", String(Date.now()));
+          // En cas d'échec, le prochain tick retente ; ne bloque jamais l'envoi Telegram.
+        } catch (e) { /* le prochain tick retentera le déploiement */ }
       }
     }
     // Une tentative toutes les 15 min entre 09:00 et 09:59, heure de Paris.
