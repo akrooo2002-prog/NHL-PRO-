@@ -2020,7 +2020,7 @@ export default {
   // gardiens arrivaient donc en retard sur le site.
   async scheduled(event, env) {
     ENV = env || {};
-    try { await majBilan(null, true); } catch (e) { /* tant pis */ }
+    try { await majBilan(); } catch (e) { /* le prochain tick retentera */ }
     const pat = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN || "";
     if (pat) {
       // Rafraîchissement + publication toutes les 2 h, uniquement après
