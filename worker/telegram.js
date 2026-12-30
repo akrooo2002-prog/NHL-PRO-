@@ -1909,7 +1909,12 @@ export default {
     const routeUrl = new URL(request.url);
     const route = routeUrl.pathname.replace(/\/+$/, "") || "/";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: PROXY_CORS });
-    if (route === "/healthz") return proxyJson({ ok: true, service: "nhl-telegram-bot", bot: !!TOKEN(), ts: new Date().toISOString() });
+    if (route === "/healthz") return proxyJson({
+      ok: true, service: "nhl-telegram-bot", bot: !!TOKEN(),
+      ownerAllowlistConfigured: OWNER().split(",").some((x) => x.trim()),
+      refreshTokenConfigured: !!ENV.REFRESH_TOKEN,
+      dataSource: DATA, ts: new Date().toISOString()
+    });
     if (route === "/live" && request.method === "GET") {
       const date = routeUrl.searchParams.get("date") || new Date().toISOString().slice(0, 10);
       return proxyLive(date);
@@ -1917,7 +1922,7 @@ export default {
     if (route === "/odds" && request.method === "GET") return proxyOdds(ENV);
     if (route === "/refresh" && request.method === "GET") {
       const caller = routeUrl.searchParams.get("token") || "";
-      if (ENV.REFRESH_TOKEN && caller !== ENV.REFRESH_TOKEN) return proxyJson({ error: "jeton absent ou incorrect" }, 403);
+      if (!ENV.REFRESH_TOKEN || caller !== ENV.REFRESH_TOKEN) return proxyJson({ error: "jeton absent ou incorrect" }, 403);
       const ghToken = ENV.GITHUB_TOKEN || ENV.GITHUB_PAT;
       if (!ghToken) return proxyJson({ error: "GITHUB_TOKEN/GITHUB_PAT absent sur le Worker" }, 501);
       let gh;
