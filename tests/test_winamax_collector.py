@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from winamax_collector import parse, decode, TARGETS
+from winamax_nhl import _rows_from_catalog
 
 def test_six_markets():
     bets={}; outcomes={}; odds={}; oid=100
@@ -41,6 +42,28 @@ def test_decode():
     assert decode("2probe") is None
     print("[OK] décodage WebSocket")
 
+
+def test_existing_markets_are_preserved():
+    bets={}; outcomes={}; odds={}; oid=10
+    for market,base,phrase in ((9267,6366,"Passes décisives du joueur"),(969,3174,"Points du joueur")):
+        for n in (1,2,3):
+            bets[str(oid)]={"matchId":"123","marketId":market,"betType":base,"betId":oid,
+                "betTypeName":f"{phrase} : {n} ou plus","specialBetValue":f"total={n}",
+                "betTypeCategory":"Stats joueurs","outcomes":[oid]}
+            outcomes[str(oid)]={"label":f"Joueur {oid}","playerId":oid,"available":True}
+            odds[str(oid)]=2.2
+            oid+=1
+    bets["99"]={"matchId":"123","marketId":968,"betTypeName":"Buteur","betId":99,
+        "betTypeCategory":"Buteurs","outcomes":[99]}
+    outcomes["99"]={"label":"Buteur conservé","playerId":99,"available":True}; odds["99"]=3.4
+    raw={"matches":{"123":{"matchId":"123","title":"Match test"}},"bets":bets,
+         "outcomes":outcomes,"odds":odds}
+    rows=_rows_from_catalog("123",raw)
+    assert len(rows)==7,[(r.get("target"),r.get("player")) for r in rows]
+    assert sum(r["target"]=="Buteur" for r in rows)==1
+    assert all(sum(r["target"]==t for r in rows)==1 for t in TARGETS)
+    print("[OK] les six marchés réparés coexistent avec Buteur")
+
 if __name__=="__main__":
-    test_six_markets(); test_no_price_no_fake(); test_decode()
+    test_six_markets(); test_no_price_no_fake(); test_decode(); test_existing_markets_are_preserved()
     print("[TOUS LES TESTS OFFLINE PASSENT]")
