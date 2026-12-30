@@ -134,8 +134,8 @@ class Collector:
                 # Le parseur historique reste la source des autres marchés joueurs
                 # (Buteur, 2+/3+ buts, périodes, etc.). On ne doit pas les faire
                 # disparaître en corrigeant les six marchés passes/points.
-                from winamax_nhl import _rows_from_catalog
-                rows=_rows_from_catalog(mid,raw)
+                from winamax_nhl import _rows_from_catalog, dedupe
+                rows=dedupe(_rows_from_catalog(mid,raw))
                 keys={(r.get("market_id"),r.get("bet_id"),r.get("target"),r.get("player"),r.get("selection")) for r in rows}
                 for r in six_rows:
                     k=(r.get("market_id"),r.get("bet_id"),r.get("target"),r.get("player"),r.get("selection"))
