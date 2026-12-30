@@ -15,8 +15,8 @@ console.log("Telegram owner allowlist fail-closed PASS");
 
 if(!src.includes('if (origin !== DATA)'))
   throw new Error("refresh endpoint must reject requests outside the production site origin");
-if(!src.includes('get("maj:site")') || !src.includes("15 * 60000"))
-  throw new Error("refresh endpoint must share a 15-minute KV cooldown with the cron");
+if(!src.includes('get("cron:refresh")') || !src.includes("2 * 3600000"))
+  throw new Error("refresh endpoint must share a two-hour KV cooldown with the cron");
 if(!src.includes("ownerAllowlistConfigured") || !src.includes("githubDispatchConfigured") || !src.includes("refreshRateLimitConfigured"))
   throw new Error("health endpoint must expose non-secret configuration status");
 
