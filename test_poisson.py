@@ -3,7 +3,7 @@ import engine
 
 def test_rare_poisson_tail():
     lam=1e-8
-    expected=math.exp(-lam+2*math.log(lam)-math.lgamma(3))
+    expected=math.exp(-lam)*sum(lam**i/math.factorial(i) for i in range(2,12))
     got=engine.poisson_geq(lam,2)
     assert got > 0
     assert abs(got-expected)/expected < 1e-12, (got,expected)
