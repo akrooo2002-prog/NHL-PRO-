@@ -63,13 +63,16 @@ def propositions(g):
                 and "absent" not in p["flags"]]
         for p in sorted(rows, key=lambda p: p[mk]["rank"])[:n]:
             wx = p.get("winamaxOdds") or []
-            cible = {"buteur": {"Buteur"}, "pointeur": {"1 point ou plus", "2 points ou plus", "3 points ou plus"},
-                     "passeur": {"1 passe ou plus", "2 passes ou plus", "3 passes ou plus"},
-                     "doubleButeur": {"2 buts ou plus"}, "tripleButeur": {"3 buts ou plus"},
-                     "doublePointeur": {"2 points ou plus"}, "triplePointeur": {"3 points ou plus"}}.get(mk, set())
-            cotes = [o for o in wx if o.get("target") in cible]
+            cible = {"buteur": "Buteur", "pointeur": "1 point ou plus",
+                     "passeur": "1 passe ou plus", "doubleButeur": "2 buts ou plus",
+                     "tripleButeur": "3 buts ou plus", "doublePointeur": "2 points ou plus",
+                     "triplePointeur": "3 points ou plus"}.get(mk)
+            cotes = [o for o in wx if cible and o.get("target") == cible
+                     and o.get("odds") is not None and o.get("available") is not False]
             ajoute(mk, p["id"], p["name"], p[mk]["prob"], pid=p["id"], eq=p["abbr"],
-                   palier=p[mk].get("palier"), winamaxOdds=cotes)
+                   palier=p[mk].get("palier"), winamaxOdds=cotes,
+                   winamaxOdd=(cotes[0].get("odds") if len(cotes) == 1 else None),
+                   oddsVerified=(len(cotes) == 1)))
     for mk, champ in (("outsiderButeur", "outsidersButeur"),
                       ("outsiderPointeur", "outsidersPointeur"),
                       ("outsiderPasseur", "outsidersPasseur")):
@@ -96,11 +99,24 @@ def propositions(g):
 
 
 # ------------------------------------------------------------------- combinés
+def _cote_totale(legs):
+    """Produit des cotes Winamax individuelles exactes ; None si une jambe manque."""
+    odds = [leg.get("winamaxOdd") for leg in legs]
+    if not odds or any(not isinstance(x, (int, float)) or isinstance(x, bool) or x <= 1 for x in odds):
+        return None
+    total = 1.0
+    for odd in odds:
+        total *= float(odd)
+    return round(total, 4)
+
+
 def _meilleures(g):
     """Les jambes candidates d'un match pour un combiné (marchés jouables)."""
     props = propositions(g)
     vus, out = set(), []
     for p in sorted(props, key=lambda p: -p["prob"]):
+        if p["mk"] in ("buteur", "passeur", "pointeur") and not p.get("oddsVerified"):
+            continue
         if p["mk"] in ("buteur", "passeur", "pointeur", "ml", "wmx", "total", "double"):
             if p["mk"] not in vus:
                 vus.add(p["mk"])
@@ -138,12 +154,37 @@ def _vivier(g):
     return ok, classes, outsiders
 
 
+def _cote_winamax_jambe(g, mk, joueurs):
+    """Retourne uniquement une cote exacte pour le marché et les joueurs de la jambe."""
+    cible = {"buteur": "Buteur", "pointeur": "1 point ou plus",
+             "passeur": "1 passe ou plus", "multi": "Double chance buteur"}.get(mk)
+    if not cible or not joueurs:
+        return None
+    candidats = []
+    if len(joueurs) == 1:
+        for row in joueurs[0].get("winamaxOdds") or []:
+            if row.get("target") == cible and row.get("odds") and row.get("available") is not False:
+                candidats.append(row)
+    else:
+        import re
+        noms = {str(p.get("name", "")).casefold().strip() for p in joueurs}
+        for row in g.get("winamaxMarkets") or []:
+            if row.get("target") != cible or not row.get("odds") or row.get("available") is False:
+                continue
+            parts = re.split(r"\\s+(?:ou|et)\\s+|\\s*\\+\\s*", str(row.get("player") or ""), flags=re.I)
+            if {x.casefold().strip() for x in parts if x.strip()} == noms:
+                candidats.append(row)
+    return candidats[0] if len(candidats) == 1 else None
+
+
 def _jambe(g, mk, joueurs, outsider=False):
     nom = " ou ".join(p["name"] for p in joueurs)
     suffixe = {"multi": " buteur (multichance)", "buteur": " buteur", "pointeur": " marque un point"}[mk]
+    cote = _cote_winamax_jambe(g, mk, joueurs)
     return {"mk": mk, "pids": [p["id"] for p in joueurs], "eq": joueurs[0]["abbr"], "nom": nom + suffixe,
             "outsider": outsider, "gid": g["id"], "date": g["date"], "debut": g["startUtc"],
-            "match": g["home"] + " - " + g["away"],
+            "match": g["home"] + " - " + g["away"], "winamaxOdds": [cote] if cote else [],
+            "winamaxOdd": cote.get("odds") if cote else None, "oddsVerified": bool(cote),
             "buts": round(g["match"]["lamHome"] + g["match"]["lamAway"], 1)}
 
 
@@ -213,8 +254,10 @@ def jackpots_soiree(analyse, maintenant=None):
                 continue
             prob = _probabilite(jeux, legs)
             if prob > 0:
+                cote_totale = _cote_totale(legs)
                 out.append({"k": f"{date}:{code}", "date": date, "code": code, "type": "jackpot",
-                            "titre": titre, "note": note, "match": "", "legs": legs, "prob": prob})
+                            "titre": titre, "note": note, "match": "", "legs": legs, "prob": prob,
+                            "coteWinamax": cote_totale, "oddsComplete": cote_totale is not None})
     return out
 
 
@@ -258,8 +301,10 @@ def combines(analyse, maintenant=None):
             for leg in legs:
                 dist = [(dist[k] if k < len(dist) else 0) * (1 - leg["prob"])
                         + (dist[k - 1] * leg["prob"] if k else 0) for k in range(len(dist) + 1)]
+            cote_totale = _cote_totale(legs)
             out.append({"k": f"{date}:{code}", "date": date, "code": code, "titre": titre,
                         "note": note, "legs": legs, "prob": round(dist[-1], 4),
+                        "coteWinamax": cote_totale, "oddsComplete": cote_totale is not None,
                         "auMoins": [round(sum(dist[k:]), 4) for k in range(len(dist))]})
     return out
 
