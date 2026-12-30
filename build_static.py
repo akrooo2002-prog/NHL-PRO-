@@ -121,6 +121,14 @@ def main(argv):
         shutil.copy2(cotes, os.path.join(out, "data", "winamax_nhl_odds.json"))
         print("cotes Winamax copiées dans dist/data/")
 
+    # Statistiques NHL officielles (Cayenne + api-web), exposees pour
+    # diagnostics et analyses avancees ; le moteur consomme les memes donnees
+    # via fetch_pronos.py avant de produire analyse.json.
+    stats_nhl = os.path.join(RACINE, "data", "nhl_stats.json")
+    if os.path.isfile(stats_nhl):
+        shutil.copy2(stats_nhl, os.path.join(out, "data", "nhl_stats.json"))
+        print("stats NHL officielles copiees dans dist/data/")
+
     for nom in ("app.html", "manifest.webmanifest", "sw.js", "_headers", "config.json"):
         srcf = os.path.join(RACINE, nom)
         if not os.path.exists(srcf):
