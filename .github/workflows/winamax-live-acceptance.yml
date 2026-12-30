@@ -12,7 +12,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: winamax-live-acceptance
+  # Le test live partage le même verrou que le scraping principal.
+  group: winamax-live-collector
   cancel-in-progress: false
 jobs:
   live:
