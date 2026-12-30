@@ -136,9 +136,9 @@ class Collector:
                 # disparaître en corrigeant les six marchés passes/points.
                 from winamax_nhl import _rows_from_catalog, dedupe
                 rows=dedupe(_rows_from_catalog(mid,raw))
-                keys={(r.get("market_id"),r.get("bet_id"),r.get("target"),r.get("player")) for r in rows}
+                keys={(as_int(r.get("market_id")),str(r.get("bet_id")),r.get("target"),r.get("player")) for r in rows}
                 for r in six_rows:
-                    k=(r.get("market_id"),r.get("bet_id"),r.get("target"),r.get("player"))
+                    k=(as_int(r.get("market_id")),str(r.get("bet_id")),r.get("target"),r.get("player"))
                     if k not in keys: rows.append(r); keys.add(k)
                 counts={t:sum(r["target"]==t for r in six_rows) for t in TARGETS}
                 e.update(raw_bets=len(raw.get("bets") or {}),raw_frames_correlated=raw.get("_frames_correlated"),counts=counts)
