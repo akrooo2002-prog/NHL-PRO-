@@ -20,8 +20,13 @@ def test_combines_require_every_exact_price():
                       "match": {"ml": {"home": 0.5, "away": 0.5},
                                 "wmx": {"home": 0.5, "away": 0.5},
                                 "total": {"plus55": 0.5, "barres": 6.0}}})
-    assert combines({"games": games}, now) == []
-    print("[OK] aucun combiné publié si une jambe n’a pas une cote exacte valide")
+    tickets = combines({"games": games}, now)
+    assert len(tickets) == 1
+    assert tickets[0]["oddsComplete"] is True
+    assert tickets[0]["coteWinamax"] == 5.0
+    assert all(leg["winamaxOdd"] > 1 for leg in tickets[0]["legs"])
+    assert len(tickets[0]["legs"]) == 2
+    print("[OK] le combiné écarte la jambe à cote invalide et ne totalise que les prix exacts")
 
 
 
