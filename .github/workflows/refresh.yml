@@ -92,6 +92,18 @@ jobs:
           print(f"{len(rows)} cotes Winamax prêtes avant le moteur; âge {age/60:.0f} min.")
           PY
 
+      - name: Vérifier la présence des diagnostics bruts Winamax
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files=list(Path("raw_runs").rglob("*.json")) if Path("raw_runs").exists() else []
+          if not files:
+              raise SystemExit("Aucun diagnostic brut Winamax à archiver.")
+          print("RAW ARTIFACT READY:",len(files),"JSON files")
+          for p in files[:8]: print(" -",p)
+          PY
+
       - name: Archiver les réponses brutes Winamax du run
         if: always()
         uses: actions/upload-artifact@v4
