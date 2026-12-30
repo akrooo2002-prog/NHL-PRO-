@@ -1,0 +1,41 @@
+name: audit-official-nhl-reports-v2
+on:
+  schedule:
+    - cron: "30 11 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nhl-reports-v2
+  cancel-in-progress: false
+jobs:
+  reports:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Collect 50 official reports and player game logs
+        run: python nhl_stats_collector.py --all-reports --game-logs-top 100 --reports-dir data/nhl_reports --output data/nhl_stats_v2.json
+      - name: Require all 50 reports and verify payload
+        run: |
+          python - <<'PY'
+          import json
+          p=json.load(open("data/nhl_stats_v2.json",encoding="utf-8"))
+          c=p["counts"]
+          assert c["reports_total"] == 50, c
+          assert c["reports_ok"] == 50, p["reports_index"]
+          assert len(p.get("game_logs",{})) == min(100,c["skaters"]), len(p.get("game_logs",{}))
+          assert len(p["app_map"]) == c["skaters"]
+          print("V2 PASS",c,"game_logs",len(p["game_logs"]))
+          PY
+      - name: Preserve reports and raw diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: nhl-official-reports-v2-${{ github.run_id }}
+          path: |
+            data/nhl_stats_v2.json
+            data/nhl_reports/
+          retention-days: 30
