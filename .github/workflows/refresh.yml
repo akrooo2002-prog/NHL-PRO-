@@ -206,6 +206,7 @@ jobs:
           done
           node worker/test_odds.js
           node worker/test_scheduled.js
+          node worker/test_data_source.js
           node --check worker/telegram.js
 
       - name: Construction du dossier statique
