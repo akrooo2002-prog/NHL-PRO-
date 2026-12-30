@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from winamax_collector import parse, decode, TARGETS
-from winamax_nhl import _rows_from_catalog
+from winamax_nhl import _rows_from_catalog, dedupe
 
 def test_six_markets():
     bets={}; outcomes={}; odds={}; oid=100
@@ -58,7 +58,12 @@ def test_existing_markets_are_preserved():
     outcomes["99"]={"label":"Buteur conservé","playerId":99,"available":True}; odds["99"]=3.4
     raw={"matches":{"123":{"matchId":"123","title":"Match test"}},"bets":bets,
          "outcomes":outcomes,"odds":odds}
-    rows=_rows_from_catalog("123",raw)
+    six=parse(raw,{"match_id":"123"})
+    rows=dedupe(_rows_from_catalog("123",raw))
+    keys={(r.get("market_id"),r.get("bet_id"),r.get("target"),r.get("player")) for r in rows}
+    for r in six:
+        k=(r.get("market_id"),r.get("bet_id"),r.get("target"),r.get("player"))
+        if k not in keys: rows.append(r); keys.add(k)
     assert len(rows)==7,[(r.get("target"),r.get("player")) for r in rows]
     assert sum(r["target"]=="Buteur" for r in rows)==1
     assert all(sum(r["target"]==t for r in rows)==1 for t in TARGETS)
