@@ -111,7 +111,92 @@ class NHLClient:
     def game_log(self,pid,season,game_type=2):
         return self.web(f"player/{int(pid)}/game-log/{season}/{game_type}").get("gameLog") or []
 
-def collect(season=None,game_type=2,date_str=None,rosters=False,all_reports=False,reports_dir="data/nhl_reports",game_logs_top=0):
+def aggregate_boxscore(pbp):
+    """Pure play-by-play aggregation; shootout attempts are isolated from official SOG."""
+    away=pbp.get("awayTeam") or {}; home=pbp.get("homeTeam") or {}
+    names={}
+    for rs in pbp.get("rosterSpots") or []:
+        first=(rs.get("firstName") or {}).get("default","")
+        last=(rs.get("lastName") or {}).get("default","")
+        names[rs.get("playerId")]=(first+" "+last).strip() or None
+    players={}
+    def P(pid):
+        if pid is None: return None
+        return players.setdefault(pid,{"player_id":pid,"name":names.get(pid),"goals":0,"assists":0,"points":0,"shots":0,"missedShots":0,"blockedShots":0,"attempts":0,"hits":0,"giveaways":0,"takeaways":0,"faceoffWins":0,"faceoffLosses":0,"pim":0,"penaltiesDrawn":0,"shotsAgainst":0,"saves":0,"goalsAgainst":0,"shootoutGoals":0,"shootoutAttempts":0,"shootoutSaves":0})
+    goals={away.get("id"):0,home.get("id"):0}; sog={away.get("id"):0,home.get("id"):0}; so=[]
+    for play in pbp.get("plays") or []:
+        d=play.get("details") or {}; typ=play.get("typeDescKey"); owner=d.get("eventOwnerTeamId")
+        if (play.get("periodDescriptor") or {}).get("periodType")=="SO":
+            if typ=="goal":
+                x=P(d.get("scoringPlayerId"))
+                if x: x["shootoutGoals"]+=1; x["shootoutAttempts"]+=1
+                if owner is not None: so.append(owner)
+            elif typ=="shot-on-goal":
+                x=P(d.get("shootingPlayerId"))
+                if x: x["shootoutAttempts"]+=1
+                x=P(d.get("goalieInNetId"))
+                if x: x["shootoutSaves"]+=1
+            continue
+        if typ=="goal":
+            x=P(d.get("scoringPlayerId"))
+            if x: x["goals"]+=1; x["points"]+=1; x["shots"]+=1; x["attempts"]+=1
+            for key in ("assist1PlayerId","assist2PlayerId"):
+                x=P(d.get(key))
+                if x: x["assists"]+=1; x["points"]+=1
+            x=P(d.get("goalieInNetId"))
+            if x: x["shotsAgainst"]+=1; x["goalsAgainst"]+=1
+            if owner in goals: goals[owner]+=1; sog[owner]+=1
+        elif typ=="shot-on-goal":
+            x=P(d.get("shootingPlayerId"))
+            if x: x["shots"]+=1; x["attempts"]+=1
+            x=P(d.get("goalieInNetId"))
+            if x: x["shotsAgainst"]+=1; x["saves"]+=1
+            if owner in sog: sog[owner]+=1
+        elif typ=="missed-shot":
+            x=P(d.get("shootingPlayerId"))
+            if x: x["missedShots"]+=1; x["attempts"]+=1
+        elif typ=="blocked-shot":
+            x=P(d.get("blockingPlayerId"))
+            if x: x["blockedShots"]+=1
+            x=P(d.get("shootingPlayerId"))
+            if x: x["attempts"]+=1
+        elif typ=="hit":
+            x=P(d.get("hittingPlayerId"))
+            if x: x["hits"]+=1
+        elif typ in ("giveaway","takeaway"):
+            x=P(d.get("playerId"))
+            if x: x[typ+"s"]+=1
+        elif typ=="faceoff":
+            x=P(d.get("winningPlayerId"))
+            if x: x["faceoffWins"]+=1
+            x=P(d.get("losingPlayerId"))
+            if x: x["faceoffLosses"]+=1
+        elif typ=="penalty":
+            x=P(d.get("committedByPlayerId"))
+            if x: x["pim"]+=int(d.get("duration") or 0)
+            x=P(d.get("drawnByPlayerId"))
+            if x: x["penaltiesDrawn"]+=1
+    if so and so[-1] in goals: goals[so[-1]]+=1
+    def side(team):
+        tid=team.get("id")
+        return {"abbrev":team.get("abbrev"),"id":tid,"score_official":team.get("score"),"sog_official":team.get("sog"),"goals_agreges":goals.get(tid,0),"sog_agreges":sog.get(tid,0)}
+    return {"game_id":pbp.get("id"),"away":side(away),"home":side(home),"plays_total":len(pbp.get("plays") or []),"players":sorted(players.values(),key=lambda x:(-x["points"],-x["shots"],str(x.get("name")))),"validation":{"goals_match":goals.get(away.get("id"))==away.get("score") and goals.get(home.get("id"))==home.get("score"),"sog_match":sog.get(away.get("id"))==away.get("sog") and sog.get(home.get("id"))==home.get("sog")}}
+
+def collect_boxscores(client,date_str):
+    out=[]
+    for g in client.core(current_season_id(),2,date_str)["schedule"]["games"]:
+        rec={"game_id":g["id"],"date":g["date"],"away":g["away"],"home":g["home"],"game_state":g["game_state"]}
+        if str(g["game_state"]).upper() in ("FINAL","OFF"):
+            try:
+                pbp=client.web(f"gamecenter/{g['id']}/play-by-play")
+                agg=aggregate_boxscore(pbp)
+                rec.update(status="ok",boxscore=agg)
+            except Exception as e: rec.update(status="error",error=str(e))
+        else: rec["status"]="not_started_or_live"
+        out.append(rec); time.sleep(client.delay_s)
+    return out
+
+def collect(season=None,game_type=2,date_str=None,rosters=False,all_reports=False,reports_dir="data/nhl_reports",game_logs_top=0,boxscores=False):
     c=NHLClient(); season=int(season or current_season_id())
     p=c.core(season,game_type,date_str,rosters)
     if p["counts"]["skaters"]!=p["counts"]["skaters_summary_total"] or p["counts"]["skaters"]!=p["counts"]["skaters_realtime_total"]:
@@ -148,7 +233,7 @@ def main():
     a.add_argument("--season",type=int); a.add_argument("--game-type",type=int,default=2); a.add_argument("--date")
     a.add_argument("--rosters",action="store_true"); a.add_argument("--all-reports",action="store_true")
     a.add_argument("--reports-dir",default="data/nhl_reports"); a.add_argument("--game-logs-top",type=int,default=0)
-    a.add_argument("--output",default="data/nhl_stats.json")
-    x=a.parse_args(); p=collect(x.season,x.game_type,x.date,x.rosters,x.all_reports,x.reports_dir,x.game_logs_top)
+    a.add_argument("--boxscores",action="store_true")\n    a.add_argument("--output",default="data/nhl_stats.json")
+    x=a.parse_args(); p=collect(x.season,x.game_type,x.date,x.rosters,x.all_reports,x.reports_dir,x.game_logs_top,x.boxscores)
     atomic_write(x.output,p); print("OK",json.dumps(p["counts"],ensure_ascii=False)); return 0
 if __name__=="__main__": raise SystemExit(main())
