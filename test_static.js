@@ -125,6 +125,10 @@ class FakeEl {
     const r = await get(u);
     ok(r.status === 200 && r.n > 0, "GET " + u, r.status + " " + r.n + " o");
   }
+  const winamaxFile = await get("/data/winamax_nhl_odds.json");
+  let winamaxJson = null; try { winamaxJson = JSON.parse(winamaxFile.body); } catch (_) {}
+  ok(winamaxFile.status === 200 && winamaxJson && Array.isArray(winamaxJson.outcomes),
+     "JSON Winamax servi et lisible", winamaxFile.status + " / " + (winamaxJson?.outcomes?.length || 0) + " sélections");
   const absent = await get("/api/health");
   ok(absent.status === 404, "aucun /api sur un hébergement statique", absent.status + " (c'est attendu)");
   const manq = await get("/data/match-1.json");
