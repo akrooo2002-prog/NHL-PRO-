@@ -1,5 +1,10 @@
 name: refresh-official-nhl-stats
 on:
+  push:
+    branches: [main]
+    paths:
+      - "nhl_stats_collector.py"
+      - ".github/workflows/nhl-stats.yml"
   schedule:
     - cron: "0 10 * * *"
   workflow_dispatch:
