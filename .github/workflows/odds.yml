@@ -1,6 +1,9 @@
 name: refresh-winamax-odds
 
 on:
+  push:
+    branches:
+      - fix/winamax-player-props-diagnostics
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
