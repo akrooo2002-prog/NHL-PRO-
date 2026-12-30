@@ -7,6 +7,7 @@ const checks=[
  ["daily window is 09:00 Paris",/part\.hour === "09"/.test(worker)],
  ["daily delivery has a KV idempotency key",/telegram:daily-brief:/.test(worker)],
  ["daily recap is sent before picks",/BILAN DE LA VEILLE[\s\S]*await envoie\(chat, picks\)/.test(worker)],
+ ["daily goalie status is sent with the picks",/const gardiens = await fluxGardien\("", d\)[\s\S]*await envoie\(chat, gardiens\)/.test(worker)],
  ["recap uses the previous Paris calendar day, not the next game date",/bilanJour\(decJour\((?:date|targetDate), -1\)\)/.test(worker)],
  ["validated site publication is dispatched",/inputs: \{ deploy: true \}/.test(worker)],
  ["refresh dispatch is throttled to two hours",/2 \* 3600000/.test(worker)],
