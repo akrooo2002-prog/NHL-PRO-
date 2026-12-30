@@ -2021,14 +2021,46 @@ export default {
   async scheduled(event, env) {
     ENV = env || {};
     try { await majBilan(null, true); } catch (e) { /* tant pis */ }
-    if (!ENV.GITHUB_PAT) return;
-    try {
-      await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
-        method: "POST",
-        headers: { "Authorization": "Bearer " + ENV.GITHUB_PAT,
-                   "Accept": "application/vnd.github+json", "User-Agent": "nhl-bot-cron" },
-        body: JSON.stringify({ ref: "main", inputs: { deploy_netlify: false } }),
-      });
-    } catch (e) { /* tant pis : le cron GitHub reste en secours */ }
+    const pat = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN || "";
+    if (pat) {
+      // Rafraîchissement + publication toutes les 2 h, uniquement après
+      // validation complète du pipeline (tests, build et audit public).
+      const last = Number(await ENV.GARDIENS.get("cron:refresh").catch(() => "0")) || 0;
+      if (Date.now() - last >= 2 * 3600000) {
+        const response = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + pat,
+                     "Accept": "application/vnd.github+json", "User-Agent": "nhl-bot-cron" },
+          body: JSON.stringify({ ref: "main", inputs: { deploy: true } }),
+        });
+        if (response.ok) await ENV.GARDIENS.put("cron:refresh", String(Date.now()));
+        else throw new Error("GitHub workflow dispatch HTTP " + response.status);
+      }
+    }
+    // Une tentative toutes les 15 min entre 09:00 et 09:59, heure de Paris.
+    // Le marqueur KV est écrit uniquement après les deux envois réussis :
+    // un échec Telegram peut donc être retenté au tick suivant.
+    const paris = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Paris", year: "numeric", month: "2-digit",
+      day: "2-digit", hour: "2-digit", hourCycle: "h23"
+    }).formatToParts(new Date());
+    const part = Object.fromEntries(paris.map(x => [x.type, x.value]));
+    if (part.hour === "09") {
+      const date = part.year + "-" + part.month + "-" + part.day;
+      const key = "telegram:daily-brief:" + date;
+      if (!await ENV.GARDIENS.get(key).catch(() => null)) {
+        const d = await index();
+        const targetDate = jourDefaut(d);
+        const picks = fluxPick(targetDate, await jourAdapte(targetDate, d));
+        const recap = await bilanJour(decJour(targetDate, -1));
+        const chats = OWNER().split(",").map(x => x.trim()).filter(Boolean);
+        if (!chats.length) throw new Error("TELEGRAM_OWNER_ID absent : envoi automatique impossible");
+        for (const chat of chats) {
+          await envoie(chat, ["🌅 <b>NHL PRO — BILAN DE LA VEILLE</b>", ...recap]);
+          await envoie(chat, picks);
+        }
+        await ENV.GARDIENS.put(key, String(Date.now()), { expirationTtl: TTL_AN });
+      }
+    }
   },
 };
