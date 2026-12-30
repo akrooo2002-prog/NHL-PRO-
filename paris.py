@@ -176,12 +176,28 @@ def _cote_winamax_jambe(g, mk, joueurs):
                 candidats.append(row)
     else:
         import re
-        noms = {str(p.get("name", "")).casefold().strip() for p in joueurs}
+        import unicodedata
+        def normalise_nom(value):
+            value = unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode().lower()
+            return re.sub(r"[^a-z0-9 ]", " ", value).split()
+        def resout_abrege(label):
+            parts = normalise_nom(label)
+            if len(parts) < 2:
+                return None
+            hits = []
+            for player in g.get("players") or []:
+                full = normalise_nom(player.get("name"))
+                if len(full) >= 2 and full[-1] == parts[-1] and (
+                        full[0] == parts[0] or (len(parts[0]) == 1 and full[0].startswith(parts[0]))):
+                    hits.append(player)
+            return hits[0] if len(hits) == 1 else None
+        wanted = {str(p.get("id")) for p in joueurs}
         for row in g.get("winamaxMarkets") or []:
             if row.get("target") != cible or not row.get("odds") or row.get("available") is False:
                 continue
             parts = re.split(r"\s+(?:ou|et)\s+|\s*\+\s*", str(row.get("player") or ""), flags=re.I)
-            if {x.casefold().strip() for x in parts if x.strip()} == noms:
+            found = [resout_abrege(x.strip()) for x in parts if x.strip()]
+            if len(found) == len(joueurs) and all(found) and {str(p["id"]) for p in found} == wanted:
                 candidats.append(row)
     return candidats[0] if len(candidats) == 1 else None
 
