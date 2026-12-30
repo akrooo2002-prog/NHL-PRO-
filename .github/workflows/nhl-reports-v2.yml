@@ -39,7 +39,7 @@ jobs:
           for game in p.get("boxscores",[]):
               if game["status"] == "ok":
                   assert all(game["boxscore"]["validation"].values()), game
-              elif game["status"] == "validation_error":
+              elif game["status"] in ("validation_error","error"):
                   raise AssertionError(game)
           print("V2 PASS",c,"game_logs",len(p["game_logs"]),"boxscores",len(p.get("boxscores",[])))
           PY
