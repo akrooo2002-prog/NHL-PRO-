@@ -341,6 +341,11 @@ jobs:
                   except Exception as e:
                       last=e; time.sleep(5)
               raise SystemExit(f"Cloudflare Pages data unavailable at {path}: {last}")
+          health=get("/healthz")
+          required=["ok","bot","ownerAllowlistConfigured","githubDispatchConfigured","webhookSecretConfigured","refreshRateLimitConfigured","sgoApiKeyConfigured"]
+          missing=[k for k in required if not health.get(k)]
+          assert not missing, f"Telegram Worker health/configuration incomplete: {missing} :: {health}"
+          print("TELEGRAM WORKER HEALTH PASS",health)
           index=get("/data/index.json")
           assert index.get("modelVersion")==4, index.get("modelVersion")
           games=index.get("games") or []
