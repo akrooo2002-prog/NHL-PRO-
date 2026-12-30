@@ -335,6 +335,8 @@ def combines(analyse, maintenant=None):
                 dist = [(dist[k] if k < len(dist) else 0) * (1 - leg["prob"])
                         + (dist[k - 1] * leg["prob"] if k else 0) for k in range(len(dist) + 1)]
             cote_totale = _cote_totale(legs)
+            if cote_totale is None:
+                continue
             out.append({"k": f"{date}:{code}", "date": date, "code": code, "titre": titre,
                         "note": note, "legs": legs, "prob": round(dist[-1], 4),
                         "coteWinamax": cote_totale, "oddsComplete": cote_totale is not None,
