@@ -115,9 +115,10 @@ def _meilleures(g):
     props = propositions(g)
     vus, out = set(), []
     for p in sorted(props, key=lambda p: -p["prob"]):
-        if p["mk"] in ("buteur", "passeur", "pointeur") and not p.get("oddsVerified"):
+        # Un combiné ne contient que des sélections avec une cote Winamax exacte.
+        if not p.get("oddsVerified") or p.get("winamaxOdd") is None:
             continue
-        if p["mk"] in ("buteur", "passeur", "pointeur", "ml", "wmx", "total", "double"):
+        if p["mk"] in ("buteur", "passeur", "pointeur"):
             if p["mk"] not in vus:
                 vus.add(p["mk"])
                 out.append(p)
@@ -250,7 +251,9 @@ def jackpots_soiree(analyse, maintenant=None):
              riches[:10], _multichances),
         ):
             legs = [leg for g in sorted(choix, key=lambda g: g["startUtc"]) for leg in jambes(g)]
-            if len({leg["gid"] for leg in legs}) < 2:
+            # Les tickets incomplets sont écartés : pas de cote totale fictive.
+            if len({leg["gid"] for leg in legs}) < 2 or any(
+                    not leg.get("oddsVerified") or leg.get("winamaxOdd") is None for leg in legs):
                 continue
             prob = _probabilite(jeux, legs)
             if prob > 0:
