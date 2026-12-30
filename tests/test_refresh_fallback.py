@@ -19,9 +19,13 @@ class WinamaxGlobalFailureFallbackTests(unittest.TestCase):
             out.write_text(json.dumps(original),encoding="utf-8")
             class Forbidden:
                 def __init__(self): raise RuntimeError("Winamax HTTP 403")
-            with patch.object(refresh,"OUT",out), patch.object(refresh,"RAW",Path(td)/"raw"), patch.object(refresh,"Collector",Forbidden):
+            raw=Path(td)/"raw"
+            with patch.object(refresh,"OUT",out), patch.object(refresh,"RAW",raw), patch.object(refresh,"Collector",Forbidden):
                 self.assertEqual(refresh.main(),0)
             saved=json.loads(out.read_text(encoding="utf-8"))
+            diagnostic=json.loads((raw/"global_error.json").read_text(encoding="utf-8"))
+            self.assertEqual(diagnostic["preserved_outcomes"],1)
+            self.assertIn("HTTP 403",diagnostic["error"])
             self.assertEqual(saved["outcomes"],original["outcomes"])
             self.assertEqual(saved["updated_at"],original["updated_at"])
             self.assertEqual(saved["collection_status"],"stale")
