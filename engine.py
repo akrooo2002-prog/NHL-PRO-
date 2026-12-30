@@ -1423,10 +1423,15 @@ def run(raw):
         # Le libellé Winamax peut être abrégé (initiale + nom). On ne rattache
         # une cote que si cette forme désigne un seul joueur du match.
         def wx_resolve_player(label):
+            # Les lignes combinées (A + B / A ou B) ne sont jamais des joueurs individuels.
+            if re.search(r"\s+(?:ou|et)\s+|\s*\+\s*", str(label or ""), flags=re.I):
+                return None
             hits = [p for p in game["players"] if wx_short_match(label, p.get("name",""))]
             return hits[0] if len(hits) == 1 else None
         for player in game["players"]:
-            pr = [r for r in rows if wx_resolve_player(r.get("player")) is player]
+            pr = [r for r in rows if wx_resolve_player(r.get("player")) is player
+                  and isinstance(r.get("odds"), (int, float)) and not isinstance(r.get("odds"), bool)
+                  and r.get("odds") > 1 and r.get("available") is not False]
             enriched = []
             lm = player.get("lambda") or {}
             for row in pr:
@@ -1448,7 +1453,14 @@ def run(raw):
                     prob = player.get("buteur",{}).get("prob",0) * (game.get("match",{}).get("ml",{}).get(team_side,0))
                 enriched.append(wx_price(row,prob))
             player["winamaxOdds"] = enriched
-            player["winamaxByMarket"] = {r["target"]:r for r in enriched}
+            grouped = {}
+            for price in enriched:
+                grouped.setdefault(price["target"], []).append(price)
+            # Une seule cote par joueur/marché : en cas de doublon, aucune
+            # association automatique n'est autorisée.
+            player["winamaxByMarket"] = {
+                target: prices[0] for target, prices in grouped.items() if len(prices) == 1
+            }
         # Marchés combinés : rattachement par initiale + nom, puis calcul de la probabilité.
         def resolve_short(name):
             return wx_resolve_player(name)
@@ -1467,7 +1479,10 @@ def run(raw):
                 wanted={wx_norm(p["name"]) for p in matched}
                 candidates=[]
                 for row in rows:
-                    if row.get("target")!=target: continue
+                    odd=row.get("odds")
+                    if (row.get("target")!=target or not isinstance(odd,(int,float))
+                            or isinstance(odd,bool) or odd<=1 or row.get("available") is False):
+                        continue
                     raw_names=re.split(r"\s+(?:ou|et)\s+|\s*\+\s*",str(row.get("player") or ""),flags=re.I)
                     found=[resolve_short(n.strip()) for n in raw_names if n.strip()]
                     if len(found)==len(members) and all(found) and {wx_norm(p["name"]) for p in found}==wanted:
@@ -1487,6 +1502,45 @@ def run(raw):
                         prob=math.prod(p.get("buteur",{}).get("prob",0) for p in matched)
                     cb.setdefault("winamaxOdds",[]).append(wx_price(row,prob))
         # La liste complète par match reste consultable même si une sélection n'est pas dans un pick.
+        # Enrichir les tickets MyMatch avec les prix exacts de chaque jambe.
+        # Les jambes ML/total restent non vérifiées tant que leurs marchés ne sont
+        # pas présents dans le catalogue Winamax collecté.
+        by_player_id = {str(p.get("id")): p for p in game["players"]}
+        for ticket in game.get("jackpots") or []:
+            prices = []
+            for leg in ticket.get("legs") or []:
+                ids = [str(x) for x in leg.get("pids") or []]
+                members = [by_player_id.get(x) for x in ids]
+                target = {"buteur": "Buteur", "pointeur": "1 point ou plus",
+                          "passeur": "1 passe ou plus", "multi": "Double chance buteur"}.get(leg.get("mk"))
+                candidates = []
+                if target and members and all(members):
+                    if len(members) == 1:
+                        row = (members[0].get("winamaxByMarket") or {}).get(target)
+                        if row and row.get("odds") and row.get("available") is not False:
+                            candidates = [row]
+                    elif target == "Double chance buteur":
+                        for row in rows:
+                            if (row.get("target") != target or not isinstance(row.get("odds"), (int, float))
+                                    or isinstance(row.get("odds"), bool) or row.get("odds") <= 1
+                                    or row.get("available") is False):
+                                continue
+                            parts = re.split(r"\s+(?:ou|et)\s+|\s*\+\s*", str(row.get("player") or ""), flags=re.I)
+                            found = [resolve_short(x.strip()) for x in parts if x.strip()]
+                            if len(found) == len(members) and all(found) and {
+                                    str(p.get("id")) for p in found} == set(ids):
+                                candidates.append(row)
+                price = candidates[0] if len(candidates) == 1 else None
+                leg["winamaxOdds"] = [price] if price else []
+                leg["winamaxOdd"] = price.get("odds") if price else None
+                leg["oddsVerified"] = bool(price)
+                if price:
+                    prices.append(float(price["odds"]))
+            complete = bool(ticket.get("legs")) and all(
+                leg.get("oddsVerified") and leg.get("winamaxOdd") for leg in ticket["legs"])
+            ticket["oddsComplete"] = complete
+            ticket["coteWinamax"] = round(math.prod(prices), 4) if complete else None
+
         game["winamaxOddsCount"] = len(rows)
         # Keep the complete raw match catalogue, including markets without a
         # compatible model probability, for exact display and later calibration.

@@ -138,6 +138,7 @@ jobs:
             git show FETCH_HEAD:historique.json > data/historique.json
             parent=$(git rev-parse FETCH_HEAD)
           fi
+          python3 -m py_compile paris.py
           python3 paris.py maj
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             export GIT_INDEX_FILE=/tmp/histo.index
@@ -155,6 +156,7 @@ jobs:
           python3 test_paris.py
           python3 test_match.py
           python3 tests/test_winamax_collector.py
+          python3 tests/test_paris_winamax.py
           python3 test_winamax.py
           python3 audit_calibration.py --selftest
           python3 audit_calibration.py --min-train 100 --min-test 30
