@@ -39,6 +39,23 @@ def parse(raw, meta):
               "odds":float(price),"available":o.get("available"),"match_id":str(meta["match_id"])})
     return rows
 
+
+def merge_six_markets(existing_rows, six_rows):
+    """Merge the six canonical props without duplicating rows whose IDs differ only by type.
+
+    Winamax sometimes serializes marketId/betId as strings while the dedicated
+    parser normalizes marketId to int. Normalize both sides before comparing.
+    """
+    rows=list(existing_rows)
+    keys={(as_int(r.get("market_id")),str(r.get("bet_id")),r.get("target"),r.get("player"))
+          for r in rows}
+    for r in six_rows:
+        key=(as_int(r.get("market_id")),str(r.get("bet_id")),r.get("target"),r.get("player"))
+        if key not in keys:
+            rows.append(r)
+            keys.add(key)
+    return rows
+
 def decode(payload):
     s=payload.decode("utf-8","ignore") if isinstance(payload,(bytes,bytearray)) else str(payload)
     s=s.strip()
@@ -135,11 +152,7 @@ class Collector:
                 # (Buteur, 2+/3+ buts, périodes, etc.). On ne doit pas les faire
                 # disparaître en corrigeant les six marchés passes/points.
                 from winamax_nhl import _rows_from_catalog, dedupe
-                rows=dedupe(_rows_from_catalog(mid,raw))
-                keys={(as_int(r.get("market_id")),str(r.get("bet_id")),r.get("target"),r.get("player")) for r in rows}
-                for r in six_rows:
-                    k=(as_int(r.get("market_id")),str(r.get("bet_id")),r.get("target"),r.get("player"))
-                    if k not in keys: rows.append(r); keys.add(k)
+                rows=merge_six_markets(dedupe(_rows_from_catalog(mid,raw)),six_rows)
                 counts={t:sum(r["target"]==t for r in six_rows) for t in TARGETS}
                 e.update(raw_bets=len(raw.get("bets") or {}),raw_frames_correlated=raw.get("_frames_correlated"),counts=counts)
                 missing=[t for t,n in counts.items() if not n]; start=meta.get("start_ts")
