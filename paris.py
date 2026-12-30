@@ -73,12 +73,18 @@ def propositions(g):
                    palier=p[mk].get("palier"), winamaxOdds=cotes,
                    winamaxOdd=(cotes[0].get("odds") if len(cotes) == 1 else None),
                    oddsVerified=(len(cotes) == 1)))
-    for mk, champ in (("outsiderButeur", "outsidersButeur"),
-                      ("outsiderPointeur", "outsidersPointeur"),
-                      ("outsiderPasseur", "outsidersPasseur")):
+    for mk, champ, cible in (("outsiderButeur", "outsidersButeur", "Buteur"),
+                              ("outsiderPointeur", "outsidersPointeur", "1 point ou plus"),
+                              ("outsiderPasseur", "outsidersPasseur", "1 passe ou plus")):
         for o in g.get(champ) or []:
+            player = next((x for x in g["players"] if str(x.get("id")) == str(o["id"])), None)
+            wx = (player or {}).get("winamaxOdds") or []
+            cotes = [x for x in wx if x.get("target") == cible
+                     and x.get("odds") is not None and x.get("available") is not False]
             ajoute(mk, o["id"], o["name"], o["prob"], pid=o["id"], eq=o["abbr"],
-                   palier=o.get("palier"))
+                   palier=o.get("palier"), winamaxOdds=cotes,
+                   winamaxOdd=(cotes[0].get("odds") if len(cotes) == 1 else None),
+                   oddsVerified=(len(cotes) == 1))
     for cote in ("away", "home"):
         for mk in EQUIPE:
             c = ((g.get("combos") or {}).get(cote) or {}).get(mk)
