@@ -8,7 +8,7 @@ const checks=[
  ["daily delivery has a KV idempotency key",/telegram:daily-brief:/.test(worker)],
  ["daily recap is sent before picks",/BILAN DE LA VEILLE[\s\S]*await envoie\(chat, picks\)/.test(worker)],
  ["daily goalie status is sent with the picks",/const gardiens = await fluxGardien\("", d\)[\s\S]*await envoie\(chat, gardiens\)/.test(worker)],
- ["recap uses the previous Paris calendar day, not the next game date",/bilanJour\(decJour\((?:date|targetDate), -1\)\)/.test(worker)],
+ ["recap uses the previous completed NHL slate date",/const recapDate = dates\(d\)\.filter\(x => x < utcToday\)\.pop\(\) \|\| decJour\(targetDate, -1\)[\s\S]*bilanJour\(recapDate\)/.test(worker)],
  ["validated site publication is dispatched",/inputs: \{ deploy: true \}/.test(worker)],
  ["refresh dispatch is throttled to two hours",/2 \* 3600000/.test(worker)],
  ["Worker cron runs every 15 minutes",/crons = \["\*\/15 \* \* \* \*"\]/.test(config)],
