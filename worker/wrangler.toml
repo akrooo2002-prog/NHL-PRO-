@@ -2,10 +2,11 @@
 # Le cron tourne toutes les 15 min ; envoi unique dans le créneau 09:00-09:59
 # Europe/Paris et refresh/publication du site au maximum toutes les 2 h.
 # Les secrets se posent après le premier déploiement :
-#   wrangler secret put GITHUB_REPO      ->  ton-pseudo/ton-depot
-#   wrangler secret put GITHUB_TOKEN     ->  jeton GitHub (droit « Actions: write »)
-#   wrangler secret put REFRESH_TOKEN    ->  une phrase longue au hasard (facultatif)
-#   wrangler secret put SGO_API_KEY      ->  clé SportsGameOdds (pour /odds)
+#   wrangler secret put GITHUB_PAT       ->  jeton GitHub (Actions: write + Contents: read)
+#   wrangler secret put TELEGRAM_BOT_TOKEN
+#   wrangler secret put TELEGRAM_WEBHOOK_SECRET
+#   wrangler secret put TELEGRAM_OWNER_ID -> identifiants Telegram séparés par des virgules
+#   wrangler secret put SGO_API_KEY       -> clé SportsGameOdds (si /odds est activé)
 
 name = "nhl-telegram-bot"
 main = "telegram.js"
