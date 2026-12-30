@@ -277,14 +277,8 @@ def list_nhl_matches():
                 print("Winamax: NHL confirmé %s — %d lignes" % (title, len(rows)), flush=True)
     return sorted(out, key=lambda x: x["start_ts"] or 0)
 
-def fetch_match_markets(match_id):
-    """Return all supported NHL player/scorer markets from route match:<id>.
-
-    The tournament route is intentionally not used here: it exposes only a
-    small subset of the full prematch match grid.
-    """
+def _rows_from_catalog(match_id, cat):
     mid = str(match_id)
-    cat = _socketio_request("match:%s" % mid, timeout=45)
     bets = cat.get("bets") or {}
     outs = cat.get("outcomes") or {}
     odds = cat.get("odds") or {}
@@ -305,8 +299,6 @@ def fetch_match_markets(match_id):
             or any((outs.get(str(oid)) or {}).get("playerId") is not None
                    for oid in (b.get("outcomes") or []))
         )
-        # Keep every player/scorer market supplied by Winamax, including
-        # market titles not yet known to TARGETS. Never synthesize a market.
         if not target and not is_player:
             continue
         target = target or title or category or "Marché joueur"
@@ -337,29 +329,56 @@ def fetch_match_markets(match_id):
             })
     return rows
 
+
+def fetch_match_markets(match_id):
+    """Return all player/scorer markets from one exact Winamax match route."""
+    return _rows_from_catalog(match_id, _socketio_request("match:%s" % str(match_id), timeout=45))
 def dedupe(rows):
+    # Preserve distinct Winamax bet IDs/market IDs. Only collapse exact duplicate
+    # snapshots of the same outcome, never the highest price across two markets.
     best = {}
     for r in rows:
         if r["odds"] is None:
             continue
-        k = (r["match_id"], r["target"], r["player"], r["selection"])
-        if k not in best or r["odds"] > best[k]["odds"]:
+        k = (r["match_id"], r.get("bet_id"), r.get("market_id"),
+             r["target"], r.get("player"), r.get("selection"))
+        if k not in best or (r.get("available") and not best[k].get("available")):
             best[k] = r
-    return sorted(best.values(), key=lambda x: (x["match_id"], x["target"], str(x["player"])))
-
+    return sorted(best.values(), key=lambda x: (
+        x["match_id"], x["target"], str(x.get("player")), str(x.get("selection"))
+    ))
 def refresh_odds(progress=True):
+    """Refresh all listed NHL matches in one persistent browser session."""
     from datetime import datetime, timezone
     matches = list_nhl_matches()
+    if not matches:
+        raise RuntimeError("Winamax: aucun match NHL détecté; anciennes cotes conservées.")
+    routes = ["match:%s" % m["match_id"] for m in matches]
+    payloads = _browser_socketio_requests(routes, timeout_ms=45000)
     rows = []
+    counts = {}
     for i, m in enumerate(matches):
+        route = "match:%s" % m["match_id"]
+        match_rows = _rows_from_catalog(m["match_id"], payloads[route])
+        counts[m["match_id"]] = len(match_rows)
         if progress:
-            print("  [%d/%d] %s" % (i+1, len(matches), m.get("title") or m["match_id"]), flush=True)
-        if i:
-            time.sleep(4)
-        rows.extend(fetch_match_markets(m["match_id"]))
+            print("  [%d/%d] %s — %d lignes" % (
+                i + 1, len(matches), m.get("title") or m["match_id"], len(match_rows)
+            ), flush=True)
+        rows.extend(match_rows)
     rows = dedupe(rows)
+    if not rows:
+        raise RuntimeError("Winamax: aucune cote joueur exploitable; anciennes cotes conservées.")
+    # A match with no priced player markets is a partial capture, not a valid refresh.
+    missing = [m["match_id"] for m in matches if counts.get(m["match_id"], 0) == 0]
+    if missing:
+        raise RuntimeError("Winamax: marchés absents pour %d/%d matchs (%s); publication annulée." %
+                           (len(missing), len(matches), ", ".join(missing)))
     for r in rows:
         if r.get("start_ts"):
             r["start_iso"] = datetime.fromtimestamp(r["start_ts"], timezone.utc).isoformat()
+    print("Winamax: %d matchs, %d résultats tarifés, %d marchés distincts." % (
+        len(matches), len(rows), len({r.get("market") for r in rows})
+    ), flush=True)
     return {"updated_at": datetime.now(timezone.utc).isoformat(),
             "matches": matches, "outcomes": rows}
