@@ -61,8 +61,11 @@ class Collector:
           window.WebSocket.prototype=Native.prototype;
           ['OPEN','CONNECTING','CLOSING','CLOSED'].forEach(k=>window.WebSocket[k]=Native[k]);
         """)
-        self.page=self.ctx.new_page(); self.frames=[]
-        self.page.on("websocket",lambda ws:ws.on("framereceived",lambda f:self.frames.append(f)))
+        self.page=self.ctx.new_page(); self.frames=[]; self.ws_urls=[]
+        def attach(ws):
+            self.ws_urls.append(ws.url)
+            ws.on("framereceived",lambda frame:self.frames.append(frame))
+        self.page.on("websocket",attach)
         r=self.page.goto(URL,wait_until="domcontentloaded",timeout=90000)
         if r and r.status==403: raise RuntimeError("Winamax HTTP 403 (accès refusé)")
         self.wait_open()
@@ -100,7 +103,10 @@ class Collector:
                     if isinstance(d.get(k),dict): merged[k].update(d[k])
             if seen and time.monotonic()-last>=2: break
             self.page.wait_for_timeout(250)
-        if not seen: raise TimeoutError("Aucune trame corrélée pour "+route)
+        if not seen:
+            samples=[str(x)[:1200] for x in self.frames[-8:]]
+            print(f"[WS-DIAG] route={route} urls={self.ws_urls} frames_total={len(self.frames)} samples={samples}",flush=True)
+            raise TimeoutError("Aucune trame corrélée pour "+route)
         merged["_frames_correlated"]=seen
         return merged
     def list_matches(self):
@@ -138,7 +144,9 @@ class Collector:
                 try:
                     with open(os.path.join(raw_dir,"raw_match_"+mid+".json"),"w",encoding="utf-8") as f:
                         json.dump({"match_id":mid,"route":"match:"+mid,"collection_error":e["error"],
-                                   "captured_at":datetime.now(timezone.utc).isoformat()},f,ensure_ascii=False)
+                                   "captured_at":datetime.now(timezone.utc).isoformat(),
+                                   "websocket_urls":self.ws_urls,"frames_received":len(self.frames),
+                                   "frame_samples":[str(x)[:1200] for x in self.frames[-8:]]},f,ensure_ascii=False)
                 except OSError: pass
                 if prev and prev.get("outcomes"): e.update(markets_status="collection_failed_kept_previous",outcomes=prev["outcomes"],kept_previous_fetched_at=prev.get("fetched_at"))
                 else:e["markets_status"]="collection_failed_no_previous"
