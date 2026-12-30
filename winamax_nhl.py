@@ -9,6 +9,7 @@ NHL_TOURNAMENT_ID = 142
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/131.0.0.0 Safari/537.36")
 WAIT_MS = 18000
+_CATALOG_CACHE = None
 
 TARGETS = [
     ("Buteur", r"^buteur$"),
@@ -254,10 +255,14 @@ async def _browser_socketio_request(route, timeout=30):
 
 
 def _home_catalog():
-    # La connexion Python directe est bloquée en 403 sur les runners CI.
-    return _run(_browser_socketio_request(
-        "tournament:%s" % NHL_TOURNAMENT_ID, timeout=30
-    ))
+    # Un seul snapshot navigateur contient déjà les matchs, marchés, issues et cotes.
+    # Le réutiliser évite les pages détail qui sont bloquées en HTTP 403 par CloudFront.
+    global _CATALOG_CACHE
+    if _CATALOG_CACHE is None:
+        _CATALOG_CACHE = _run(_browser_socketio_request(
+            "tournament:%s" % NHL_TOURNAMENT_ID, timeout=30
+        ))
+    return _CATALOG_CACHE
 
 def list_nhl_matches():
     cat = _home_catalog()
@@ -299,7 +304,9 @@ def list_nhl_matches():
     return sorted(out, key=lambda x: x["start_ts"] or 0)
 
 def fetch_match_markets(match_id):
-    cat = _run(_capture(MATCH_URL.format(match_id=match_id)))
+    # Les marchés joueurs et leurs cotes sont déjà présents dans le catalogue tournoi.
+    # Ne pas ouvrir /match/{id} : CloudFront renvoie HTTP 403 aux runners CI.
+    cat = _home_catalog()
     bets = cat.get("bets") or {}
     outs = cat.get("outcomes") or {}
     odds = cat.get("odds") or {}
