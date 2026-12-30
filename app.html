@@ -2256,7 +2256,8 @@ function ligneParis(p,g,mk,index){
   const oddsBox=el("div","winamax-player-odds");
   const exactLabel=exact.length?"COTE DU PARI ANALYSÉ":"COTES ALTERNATIVES DISPONIBLES";
   oddsBox.innerHTML='<div class="winamax-odds-title">'+exactLabel+' <span>MAJ '+esc(S.winamax&&S.winamax.updated_at?new Date(S.winamax.updated_at).toLocaleString("fr-FR"):"")+'</span></div>'
-    +(shown.length?shown.map(o=>'<div class="winamax-odd-row"><span>'+esc(o.target)+' · '+esc(o.selection||"")+(o.value?' · 🔥 VALUE':"")+'</span><b>'+Number(o.odds).toFixed(2)+'</b></div>').join("")
+    +(shown.length?shown.map(o=>'<div class="winamax-odd-row"><span>'+esc(o.target)+' · '+esc(o.selection||"")+(o.value?' · 🔥 VALUE':"")+(o.oddsAnomaly?' · ⚠️ COTE À VÉRIFIER':"")
+      +(o.modelProbability!=null?'<small class="note">P modèle '+pcent(o.modelProbability)+' · cote juste '+(o.fairOdds||"—")+(o.expectedValue!=null?' · EV '+(o.expectedValue*100).toFixed(1)+'%':"")+'</small>':"")+'</span><b>'+Number(o.odds).toFixed(2)+'</b></div>').join("")
     :'<div class="winamax-no-odds">Aucune cote Winamax exacte pour ce marché. Aucune cote de substitution n’est utilisée.</div>');
   if(shown.some(o=>o.oddsAnomaly)) oddsBox.appendChild(el("div","note","⚠️ Écart extrême entre le modèle et la cote : vérification nécessaire, ce n'est pas une preuve d'erreur Winamax."));
   card.appendChild(oddsBox);
@@ -2663,7 +2664,7 @@ async function rDetail(m){
   }
 
   /* --- le choix par marché (7 marchés, filtres appliqués) --- */
-  m.appendChild(el("h2","sec","Tes sélections"));
+  if((S.detailMarket||"all")!=="winamax") m.appendChild(el("h2","sec","Tes sélections"));
   const pf=joueursFiltres(g);
   MK7.forEach(([mk,lab])=>{
     if((S.detailMarket||"all")==="all"&&!S.filt[mk]) return;
@@ -2714,7 +2715,7 @@ async function rDetail(m){
     });
     outsiderBox.appendChild(group);
   });
-  if((S.detailMarket||"all")!=="jackpot") m.appendChild(outsiderBox);
+  if((S.detailMarket||"all")!=="jackpot"&&(S.detailMarket||"all")!=="winamax") m.appendChild(outsiderBox);
 
   /* --- les MyMatch du match --- */
   if(["all","jackpot"].includes(S.detailMarket||"all")){
