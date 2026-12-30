@@ -231,7 +231,7 @@ def _club_stats_for_season(season):
                 "hits": 0, "blockedShots": 0, "giveaways": 0, "takeaways": 0,
                 "teamAbbrevs": set(), "positionCode": src.get("positionCode"),
             })
-            for key in ("goals","assists","points","shots","gamesPlayed","powerPlayGoals","powerPlayPoints","shorthandedGoals"):
+            for key in ("goals","assists","points","shots","gamesPlayed"):
                 if isinstance(src.get(key),(int,float)):
                     if key == "powerPlayGoals": dst["ppGoals"] += src[key]
                     elif key == "powerPlayPoints": dst["ppPoints"] += src[key]
@@ -285,8 +285,8 @@ def _club_stats_for_season(season):
                 "shotsForPerGame":_num(src,"shotsForPerGame"),
                 "goalsAgainstPerGame":_num(src,"goalsAgainstPerGame"),
                 "shotsAgainstPerGame":_num(src,"shotsAgainstPerGame"),
-                "penaltyKillPct":_num(src,"penaltyKillPct") or 80.0,
-                "powerPlayPct":_num(src,"powerPlayPct") or 20.0,
+                "penaltyKillPct":_num(src,"penaltyKillPct"),
+                "powerPlayPct":_num(src,"powerPlayPct"),
                 "points":src.get("points"), "wins":src.get("wins"),
             })
         result=(skaters,goalies,team_rows)
