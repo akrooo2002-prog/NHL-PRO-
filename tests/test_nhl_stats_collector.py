@@ -1,3 +1,6 @@
+import os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 import unittest
 from datetime import datetime, timezone
 from nhl_stats_collector import current_season_id, REPORT_CATALOG, aggregate_boxscore
