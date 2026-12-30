@@ -24,3 +24,5 @@ if(!src.includes('if (!SECRET() || sec !== SECRET())'))
   throw new Error("Telegram webhook must reject requests without a configured secret");
 if(!src.includes("webhookSecretConfigured"))
   throw new Error("health endpoint must report webhook secret configuration");
+if(!src.includes("sgoApiKeyConfigured"))
+  throw new Error("health endpoint must report SGO API key configuration without exposing it");
