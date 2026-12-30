@@ -134,6 +134,23 @@ def poisson_geq(lam, k):
         cdf += term
     return min(1.0, max(0.0, 1.0 - cdf))
 
+def probabilite_seuil_winamax(player, target):
+    """Probabilité affichée par le modèle pour le même marché Winamax."""
+    model_keys = {
+        "2 buts ou plus": "doubleButeur",
+        "3 buts ou plus": "tripleButeur",
+        "2 points ou plus": "doublePointeur",
+        "3 points ou plus": "triplePointeur",
+    }
+    if target in model_keys:
+        return (player.get(model_keys[target]) or {}).get("prob")
+    lm = player.get("lambda") or {}
+    if target == "2 passes ou plus":
+        return poisson_geq(lm.get("a") or 0, 2)
+    if target == "3 passes ou plus":
+        return poisson_geq(lm.get("a") or 0, 3)
+    return None
+
 
 # ---------- modèle de MATCH : vainqueur, garantie Winamax, total de buts ----------
 def _pois(lam, n):
@@ -1467,12 +1484,8 @@ def run(raw):
                 if target == "Buteur": prob = player.get("buteur",{}).get("prob",0)
                 elif target == "1 passe ou plus": prob = player.get("passeur",{}).get("prob",0)
                 elif target == "1 point ou plus": prob = player.get("pointeur",{}).get("prob",0)
-                elif target == "2 buts ou plus": prob = poisson_geq(lm.get("g") or 0,2)
-                elif target == "3 buts ou plus": prob = poisson_geq(lm.get("g") or 0,3)
-                elif target == "2 passes ou plus": prob = poisson_geq(lm.get("a") or 0,2)
-                elif target == "3 passes ou plus": prob = poisson_geq(lm.get("a") or 0,3)
-                elif target == "2 points ou plus": prob = poisson_geq(lm.get("pts") or 0,2)
-                elif target == "3 points ou plus": prob = poisson_geq(lm.get("pts") or 0,3)
+                elif target in ("2 buts ou plus","3 buts ou plus","2 passes ou plus","3 passes ou plus","2 points ou plus","3 points ou plus"):
+                    prob = probabilite_seuil_winamax(player, target)
                 elif target in ("1er tiers-temps - Buteur","2e tiers-temps - Buteur","3e tiers-temps - Buteur"):
                     prob = 1-math.exp(-max(0,lm.get("g") or 0)/3)
                 elif target == "Buteur et son equipe gagne":
