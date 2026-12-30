@@ -1,8 +1,6 @@
 name: refresh-winamax-odds
 
 on:
-  # Toutes les 15 minutes : détecter rapidement les nouveaux marchés/cotes,
-  # sans rafraîchir en boucle à chaque ouverture de l'application.
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
@@ -17,27 +15,66 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install playwright 'python-socketio[client]>=5.11,<6'
-      - run: playwright install --with-deps chromium
-      - name: Scrape Winamax player odds
-        run: python scripts/refresh.py
-      - name: Commit non-empty odds file
-        id: commit
+
+      - name: Tests offline du parseur Winamax
+        run: python tests/test_winamax_collector.py
+
+      - name: Installer Chromium et Playwright
         run: |
-          test -s data/winamax_nhl_odds.json
+          python -m pip install 'playwright>=1.44,<2'
+          python -m playwright install --with-deps chromium
+
+      - name: Collecter les marchés NHL indépendamment par match
+        run: python scripts/refresh.py
+
+      - name: Archiver les réponses brutes Winamax (diagnostic obligatoire)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winamax-raw-run-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            raw_runs/
+            data/winamax_nhl_odds.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Vérifier les compteurs réels du JSON avant publication
+        run: |
           python - <<'PY'
           import json
-          p=json.load(open("data/winamax_nhl_odds.json",encoding="utf-8"))
+          from pathlib import Path
+          p=json.loads(Path("data/winamax_nhl_odds.json").read_text(encoding="utf-8"))
+          targets=["1 passe ou plus","2 passes ou plus","3 passes ou plus",
+                   "1 point ou plus","2 points ou plus","3 points ou plus"]
+          matches=p.get("matches") or []
           rows=p.get("outcomes") or []
           if not rows:
-              raise SystemExit("Refus de publier un fichier sans cotes.")
-          print(f"Validation OK : {len(rows)} cotes / {len(p.get('matches') or [])} matchs")
+              raise SystemExit("REFUS: aucune cote tarifée dans le JSON.")
+          for m in matches:
+              if m.get("markets_status")=="available":
+                  counts=m.get("counts") or {}
+                  missing=[t for t in targets if counts.get(t,0)<1]
+                  if missing:
+                      raise SystemExit(f"REFUS: match {m.get('match_id')} marqué available mais compteurs absents: {missing}")
+          print("updated_at:",p.get("updated_at"))
+          print("matchs:",len(matches),"; outcomes tarifés:",len(rows))
+          print("compteurs globaux:")
+          for t in targets:
+              print(f"  {t}: {sum(1 for r in rows if r.get('target')==t)}")
+          print("statuts par match:")
+          for m in matches:
+              print(f"  {m.get('match_id')} {m.get('markets_status')} raw_bets={m.get('raw_bets')} counts={m.get('counts')}")
           PY
+
+      - name: Commit du JSON Winamax validé
+        id: commit
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f data/winamax_nhl_odds.json
@@ -45,10 +82,11 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Aucune modification de cotes."
           else
-            git commit -m "odds: refresh Winamax player odds"
+            git commit -m "odds: refresh Winamax player markets with per-match diagnostics"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
       - name: Construire et publier les cotes sur Cloudflare Pages
         if: steps.commit.outputs.changed == 'true'
         env:
@@ -57,11 +95,11 @@ jobs:
         run: |
           set -e
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Secrets Cloudflare absents : les cotes seraient committees mais non publiees."
+            echo "::error::Secrets Cloudflare absents : JSON commité mais non publié."
             exit 1
           fi
           python3 build_static.py dist
-          printf '{"api":"https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"}\n' > dist/config.json
+          printf '{"api":"https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"}\\n' > dist/config.json
           cat > dist/_redirects <<'EOF'
           /telegram https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/telegram 200
           /collecter https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/collecter 200
