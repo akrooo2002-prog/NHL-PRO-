@@ -218,6 +218,7 @@ jobs:
           node worker/test_data_source.js
           node worker/test_access_control.js
           node --check worker/telegram.js
+          npx -y wrangler@4 deploy --dry-run --config worker/wrangler.toml
 
       - name: Construction du dossier statique
         run: |
