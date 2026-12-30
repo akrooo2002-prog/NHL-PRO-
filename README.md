@@ -5,8 +5,9 @@ deux équipes, dit **quel marché jouer (buteur / passeur / pointeur)**, avec un
 **probabilité chiffrée**, un **indice de confiance à 5 paliers** et le **pourquoi** en une
 phrase de chiffres réels.
 
-100 % statistiques officielles NHL. Aucune cote, aucune clé API, aucune IA externe :
-tout est calculé localement et de façon déterministe.
+Statistiques NHL officielles et cotes Winamax réelles. NHL PRO sépare la probabilité
+calculée par son modèle de la probabilité implicite du bookmaker ; la value est évaluée
+à partir de la cote réellement collectée. Aucune cote n'est inventée.
 
 ## Démarrage
 
@@ -19,7 +20,7 @@ python3 server.py 8000           # http://localhost:8000
 Dépendance : aucune (bibliothèque standard Python + `urllib`). `node` n'est requis que
 pour lancer les tests.
 
-## Version gratuite : dossier à déposer sur Netlify Drop
+## Publication du site : Cloudflare Pages
 
 ```bash
 python3 refresh.py           # collecte + analyse (ou fetch_pronos.py && engine.py)
@@ -27,9 +28,16 @@ python3 build_static.py      # construit le dossier dist/
 node test_static.js          # vérifie que le dossier tient debout sans serveur
 ```
 
-Puis glisse **`dist/`** sur <https://app.netlify.com/drop>. C'est gratuit, sans compte
-obligatoire, et l'app est installable comme application sur Chrome et Safari
-(manifeste + service worker : elle s'ouvre en plein écran et reste lisible hors ligne).
+Le dossier **`dist/`** est le contenu statique destiné au projet Cloudflare Pages
+`nhl-pro-site`. La publication est faite par GitHub Actions après validation complète ;
+aucun dépôt Netlify n'est utilisé. L'app reste installable sur Chrome et Safari.
+
+Les cotes Winamax sont intégrées aux fiches joueurs pour les six seuils : 1+, 2+ et 3+
+points, ainsi que 1+, 2+ et 3+ passes. Une cote n'est associée que si l'identité du
+joueur, le match et le marché correspondent sans ambiguïté. Les combinés ne sont publiés
+que si toutes leurs jambes ont une cote vérifiée ; leur cote cumulée est le produit des
+cotes individuelles. Le prix final MyMatch peut toutefois être ajusté par Winamax selon
+les corrélations entre sélections.
 
 Le dossier est découpé pour rester léger sur mobile :
 
@@ -107,7 +115,7 @@ Un badge en haut de l'écran indique l'âge de l'analyse et passe en orange au-d
 | `GET /api/live?date=AAAA-MM-JJ` | scores en direct (proxy NHL, cache 20 s) |
 | `POST /api/refresh` ou `GET /api/refresh?lancer=1` | relance `fetch_pronos.py` puis `engine.py` |
 | `GET /api/refresh` | état du rafraîchissement en cours |
-| `GET /dist.zip` | le dossier Netlify complet en une archive (~2,6 Mo), régénérée si les données ont changé |
+| `GET /dist.zip` | le dossier statique complet en une archive, régénérée si les données ont changé |
 
 Les deux méthodes sont acceptées pour lancer la collecte : certains proxys d'aperçu
 refusent `POST`, l'app utilise donc `GET ?lancer=1`.
