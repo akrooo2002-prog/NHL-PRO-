@@ -126,7 +126,7 @@ class FakeEl {
     ok(r.status === 200 && r.n > 0, "GET " + u, r.status + " " + r.n + " o");
   }
   const winamaxFile = await get("/data/winamax_nhl_odds.json");
-  let winamaxJson = null; try { winamaxJson = JSON.parse(winamaxFile.body); } catch (_) {}
+  const winamaxJson = winamaxFile.json();
   ok(winamaxFile.status === 200 && winamaxJson && Array.isArray(winamaxJson.outcomes),
      "JSON Winamax servi et lisible", winamaxFile.status + " / " + (winamaxJson?.outcomes?.length || 0) + " sélections");
   const absent = await get("/api/health");
