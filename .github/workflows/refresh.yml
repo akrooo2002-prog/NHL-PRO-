@@ -157,6 +157,8 @@ jobs:
           python3 test_match.py
           python3 tests/test_winamax_collector.py
           python3 tests/test_nhl_stats_collector.py
+          python3 test_poisson.py
+          node test_poisson_worker.js
           python3 tests/test_paris_winamax.py
           python3 test_winamax.py
           python3 audit_calibration.py --selftest
