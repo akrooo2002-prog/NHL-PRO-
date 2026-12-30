@@ -74,7 +74,14 @@ class Collector:
         while time.monotonic()<end:
             if self.page.evaluate("()=>window.__wsList.some(w=>w.readyState===1)"): return
             self.page.wait_for_timeout(500)
-        raise TimeoutError("WebSocket Winamax non ouvert après 30 s")
+        # Le socket peut avoir été fermé par le site : recharge unique,
+        # puis nouvelle attente bornée (pas de retry infini).
+        self.page.goto(URL,wait_until="domcontentloaded",timeout=90000)
+        end=time.monotonic()+30
+        while time.monotonic()<end:
+            if self.page.evaluate("()=>window.__wsList.some(w=>w.readyState===1)"): return
+            self.page.wait_for_timeout(500)
+        raise TimeoutError("WebSocket Winamax non ouvert après rechargement unique")
     def request(self,route):
         if not self.page.evaluate("()=>window.__wsList.some(w=>w.readyState===1)"): self.wait_open()
         rid=str(uuid.uuid4()); start=len(self.frames)
@@ -127,6 +134,12 @@ class Collector:
                         e.update(markets_status="collection_failed_kept_previous",outcomes=prev["outcomes"],kept_previous_fetched_at=prev.get("fetched_at"))
             except Exception as ex:
                 e["error"]=type(ex).__name__+": "+str(ex)
+                # Même un échec produit une trace exploitable dans l'artefact du run.
+                try:
+                    with open(os.path.join(raw_dir,"raw_match_"+mid+".json"),"w",encoding="utf-8") as f:
+                        json.dump({"match_id":mid,"route":"match:"+mid,"collection_error":e["error"],
+                                   "captured_at":datetime.now(timezone.utc).isoformat()},f,ensure_ascii=False)
+                except OSError: pass
                 if prev and prev.get("outcomes"): e.update(markets_status="collection_failed_kept_previous",outcomes=prev["outcomes"],kept_previous_fetched_at=prev.get("fetched_at"))
                 else:e["markets_status"]="collection_failed_no_previous"
             print(f"[{e.get('markets_status')}] {mid} raw_bets={e.get('raw_bets')} counts={e.get('counts')} outcomes={len(e['outcomes'])}",flush=True)
