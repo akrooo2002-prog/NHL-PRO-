@@ -66,6 +66,28 @@ def decode(payload):
     except Exception: return None
     return a[1] if isinstance(a,list) and len(a)>1 and a[0]=="m" and isinstance(a[1],dict) else None
 
+
+PREMARKET_BET_COUNT_MIN=30
+PREMARKET_BET_COUNT_MAX=50
+
+def classify_market_status(counts, raw_bets, start_ts, now_ts):
+    """Classify publication state without treating the 24h boundary as absolute."""
+    missing=[t for t in TARGETS if as_int(counts.get(t)) is None or as_int(counts.get(t)) < 1]
+    if not missing:
+        return "available", missing
+    if isinstance(start_ts,(int,float)) and start_ts <= now_ts:
+        return "live_props_removed", missing
+    has_any_six_market=any(as_int(counts.get(t)) and as_int(counts.get(t)) > 0 for t in TARGETS)
+    raw_count=as_int(raw_bets)
+    # Winamax's pre-publication catalogue is typically ~42 bets. It can persist
+    # just under 24h before puck drop, so use the catalogue signature as well as time.
+    if (not has_any_six_market and raw_count is not None
+            and PREMARKET_BET_COUNT_MIN <= raw_count <= PREMARKET_BET_COUNT_MAX):
+        return "props_not_published_yet", missing
+    if isinstance(start_ts,(int,float)) and start_ts-now_ts > 86400:
+        return "props_not_published_yet", missing
+    return "partial_missing:"+",".join(missing), missing
+
 class Collector:
     def __init__(self):
         from playwright.sync_api import sync_playwright
@@ -155,18 +177,14 @@ class Collector:
                 rows=merge_six_markets(dedupe(_rows_from_catalog(mid,raw)),six_rows)
                 counts={t:sum(r["target"]==t for r in six_rows) for t in TARGETS}
                 e.update(raw_bets=len(raw.get("bets") or {}),raw_frames_correlated=raw.get("_frames_correlated"),counts=counts)
-                missing=[t for t,n in counts.items() if not n]; start=meta.get("start_ts")
-                if not missing: e.update(markets_status="available",outcomes=rows)
-                elif isinstance(start,(int,float)) and start<=now:
-                    e["markets_status"]="live_props_removed"; e["outcomes"]=rows
-                    if prev and prev.get("outcomes"): e.update(outcomes=prev["outcomes"],kept_previous_fetched_at=prev.get("fetched_at"))
-                elif isinstance(start,(int,float)) and start-now>86400:
-                    e["markets_status"]="props_not_published_yet"; e["outcomes"]=rows
-                    if prev and prev.get("outcomes"): e.update(outcomes=prev["outcomes"],kept_previous_fetched_at=prev.get("fetched_at"))
-                else:
-                    e["markets_status"]="partial_missing:"+",".join(missing); e["outcomes"]=rows
-                    if prev and prev.get("outcomes") and not rows:
-                        e.update(markets_status="collection_failed_kept_previous",outcomes=prev["outcomes"],kept_previous_fetched_at=prev.get("fetched_at"))
+                start=meta.get("start_ts")
+                status,missing=classify_market_status(counts,e.get("raw_bets"),start,now)
+                e["markets_status"]=status
+                e["outcomes"]=rows
+                if status in ("live_props_removed","props_not_published_yet") and prev and prev.get("outcomes"):
+                    e.update(outcomes=prev["outcomes"],kept_previous_fetched_at=prev.get("fetched_at"))
+                elif status.startswith("partial_missing:") and prev and prev.get("outcomes") and not rows:
+                    e.update(markets_status="collection_failed_kept_previous",outcomes=prev["outcomes"],kept_previous_fetched_at=prev.get("fetched_at"))
             except Exception as ex:
                 e["error"]=type(ex).__name__+": "+str(ex)
                 # Même un échec produit une trace exploitable dans l'artefact du run.
