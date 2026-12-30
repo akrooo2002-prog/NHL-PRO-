@@ -85,6 +85,10 @@ jobs:
               print(f"Winamax {m.get('match_id')} {m.get('markets_status')} raw_bets={m.get('raw_bets')} counts={counts}")
           for t in targets:
               print(f"TOTAL {t}: {sum(1 for r in rows if r.get('target')==t)}")
+          buteurs=sum(1 for r in rows if r.get("target")=="Buteur")
+          if any(m.get("markets_status")=="available" for m in p.get("matches") or []) and not buteurs:
+              raise SystemExit("REFUS: marchés Buteur historiques absents du JSON; vérifier la compatibilité complète.")
+          print(f"TOTAL Buteur conservé: {buteurs}")
           updated=datetime.fromisoformat(p["updated_at"].replace("Z","+00:00"))
           age=(datetime.now(timezone.utc)-updated).total_seconds()
           if age > 10800:
