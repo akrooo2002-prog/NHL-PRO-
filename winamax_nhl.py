@@ -424,7 +424,14 @@ def refresh_odds(progress=True):
             old = json.load(fh)
         for row in old.get("matches") or []:
             if isinstance(row, dict) and row.get("match_id"):
-                previous[str(row["match_id"])] = row
+                previous[str(row["match_id"])] = dict(row)
+        # Backward compatibility: older production JSON stored all selections
+        # only in the top-level outcomes array, not inside each match entry.
+        for outcome in old.get("outcomes") or []:
+            if isinstance(outcome, dict) and outcome.get("match_id"):
+                mid = str(outcome["match_id"])
+                previous.setdefault(mid, {"match_id": mid, "outcomes": []})
+                previous[mid].setdefault("outcomes", []).append(outcome)
     except (OSError, ValueError, TypeError):
         old = {}
 
