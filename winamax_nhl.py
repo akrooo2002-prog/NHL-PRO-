@@ -379,7 +379,7 @@ def refresh_odds(progress=True):
         start = m.get("start_ts")
         if count:
             m["markets_status"] = "available"
-        elif isinstance(start, (int, float)) and now <= start <= now + 6 * 3600:
+        elif isinstance(start, (int, float)) and now + 30 * 60 < start <= now + 6 * 3600:
             missing_soon.append(m["match_id"])
             m["markets_status"] = "missing_near_start"
         else:
