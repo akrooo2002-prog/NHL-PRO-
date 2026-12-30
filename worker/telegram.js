@@ -1499,7 +1499,7 @@ async function majSiPerime(ENV) {
     const pat = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN;
     if (!pat || !ENV.GARDIENS) return;
     const marqueur = await ENV.GARDIENS.get("cron:refresh");
-    if (marqueur && Date.now() - Number(marqueur) < 2 * 3600000) return;
+    if (marqueur && Date.now() - Number(marqueur) < 3600000) return;
     const response = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
       method: "POST",
       headers: { "Authorization": "Bearer " + pat,
@@ -1933,7 +1933,7 @@ export default {
       if (origin !== DATA) return proxyJson({ error: "origine non autorisée" }, 403);
       if (!ENV.GARDIENS) return proxyJson({ error: "limiteur KV indisponible" }, 503);
       const last = await ENV.GARDIENS.get("maj:site");
-      if (last && Date.now() - Number(last) < 2 * 3600000)
+      if (last && Date.now() - Number(last) < 3600000)
         return proxyJson({ error: "Une actualisation a déjà été lancée dans les deux dernières heures. Le site se met à jour automatiquement." }, 429);
       const ghToken = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN;
       if (!ghToken) return proxyJson({ error: "GITHUB_PAT/GITHUB_TOKEN absent sur le Worker" }, 501);
@@ -2049,7 +2049,7 @@ export default {
       // Rafraîchissement + publication toutes les 2 h, uniquement après
       // validation complète du pipeline (tests, build et audit public).
       const last = Number(await ENV.GARDIENS.get("cron:refresh").catch(() => "0")) || 0;
-      if (Date.now() - last >= 2 * 3600000) {
+      if (Date.now() - last >= 3600000) {
         try {
           const response = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
             method: "POST",
