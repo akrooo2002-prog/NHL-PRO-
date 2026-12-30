@@ -36,12 +36,14 @@ jobs:
           assert c["reports_ok"] == 50, p["reports_index"]
           assert len(p.get("game_logs",{})) == min(100,c["skaters"]), len(p.get("game_logs",{}))
           assert len(p["app_map"]) == c["skaters"]
-          for game in p.get("boxscores",[]):
+          boxscores=p.get("boxscores",[])
+          assert len(boxscores) == c["schedule_games"], (len(boxscores),c)
+          for game in boxscores:
               if game["status"] == "ok":
                   assert all(game["boxscore"]["validation"].values()), game
               elif game["status"] in ("validation_error","error"):
                   raise AssertionError(game)
-          print("V2 PASS",c,"game_logs",len(p["game_logs"]),"boxscores",len(p.get("boxscores",[])))
+          print("V2 PASS",c,"game_logs",len(p["game_logs"]),"boxscores",len(boxscores))
           PY
       - name: Preserve reports and raw diagnostics
         uses: actions/upload-artifact@v4
