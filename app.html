@@ -1506,8 +1506,8 @@ function carteCombine(t){
     c.appendChild(ligneJambe(p));
     if(!surPlusieurs&&g&&!p.res&&!vus.has(g.id)){ vus.add(g.id); c.appendChild(el("div",null,ligneGardiens(g))); }
   });
-  c.appendChild(el("div","combo-total","<span>Probabilité modèle : <b>"+chance(t.prob)+"</b></span><span>Cote juste modèle : <b>"+cote(t.prob)+"</b></span><span>Cote cumulée Winamax : <b>"+(t.oddsComplete&&t.coteWinamax?Number(t.coteWinamax).toFixed(2):"INDISPONIBLE")+"</b></span>"));
-  c.appendChild(el("p","note","La cote cumulée est le produit des cotes individuelles Winamax vérifiées. Le prix final du ticket MyMatch peut être ajusté par Winamax selon les corrélations."));
+  c.appendChild(el("div","combo-total","<span>Probabilité modèle : <b>"+chance(t.prob)+"</b></span><span>Cote juste modèle : <b>"+cote(t.prob)+"</b></span><span>Produit des cotes Winamax : <b>"+(t.oddsComplete&&t.coteWinamax?Number(t.coteWinamax).toFixed(2):"INDISPONIBLE")+"</b></span>"));
+  c.appendChild(el("p","note","Le produit utilise uniquement les cotes individuelles Winamax vérifiées. Le prix final du ticket MyMatch doit être confirmé dans le ticket Winamax et peut être ajusté selon les corrélations."));
   if(t.code==="systeme"){
     const n=t.legs.length;
     c.appendChild(el("div","kv2",t.auMoins.map((p,k)=>k>=n-3&&k>0?"<span>au moins "+k+"/"+n+" : <b>"+pcent(p)+"</b></span>":"").join("")));
