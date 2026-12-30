@@ -748,12 +748,14 @@ function blocMatch(g, marches) {
     L.push("🧤 " + g.adaptations.map((x) => eq(x.equipe) + " → " + esc(x.nom)).join(" · "));
   for (const mk of marches) {
     if (mk === "outsider") {
+      // Garder le titre du marché même lorsqu'aucun outsider n'est validé :
+      // le filtre demandé reste visible et l'absence de pick est explicite.
+      L.push("🎯 <b>OUTSIDERS</b>");
       if ((g.outsiders || []).length) {
-        L.push("🎯 <b>OUTSIDERS</b>");
         g.outsiders.forEach((o) => L.push(" " + pct(o.prob) + " " + esc(o.name) + " (" + esc(o.mk)
           + ") — " + esc(court(o.why))));
       } else {
-        L.push("🎯 pas d'outsider justifié (signaux trop faibles hors favoris)");
+        L.push("pas d'outsider justifié (signaux trop faibles hors favoris)");
       }
       continue;
     }
