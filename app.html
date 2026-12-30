@@ -2261,8 +2261,11 @@ function ligneParis(p,g,mk,index){
   metrics.innerHTML='<div><span>Indice</span><b>'+f1(data.confidence)+'</b></div><div><span>Palier</span><b>'+esc(data.palier||"—")+'</b></div><div><span>Équipe</span><b>'+esc(p.abbr)+'</b></div>';
   card.appendChild(metrics);
   card.appendChild(el("div","bet-summary",esc(court(p,mk))));
-  const wx=Array.isArray(p.winamaxOdds)&&p.winamaxOdds.length
-    ?p.winamaxOdds:cotesWinamaxPour(nom,g.winamaxMatchId,(g.players||[]).map(x=>nomJoueur(x)));
+  const wxAll=[...(Array.isArray(p.winamaxOdds)?p.winamaxOdds:[]),
+    ...cotesWinamaxPour(nom,g.winamaxMatchId,(g.players||[]).map(x=>nomJoueur(x)))];
+  const wx=wxAll.filter((o,i,all)=>all.findIndex(x=>String(x.target)===String(o.target)
+    &&String(x.selection||"")===String(o.selection||"")&&Number(x.odds)===Number(o.odds)
+    &&String(x.match_id||"")===String(o.match_id||""))===i);
   const targetPick={buteur:"Buteur",pointeur:"1 point ou plus",passeur:"1 passe ou plus",doubleButeur:"2 buts ou plus",tripleButeur:"3 buts ou plus",doublePointeur:"2 points ou plus",triplePointeur:"3 points ou plus",outsiderButeur:"Buteur",outsiderPointeur:"1 point ou plus",outsiderPasseur:"1 passe ou plus"}[mk]||mk;
   const exact=wx.filter(o=>o.target===targetPick);
   const ambiguous=exact.length>1;
