@@ -12,3 +12,8 @@ assert.strictEqual(context.allowed("123"),true,"configured owner must be allowed
 assert.strictEqual(context.allowed("456"),true,"second configured owner must be allowed");
 assert.strictEqual(context.allowed("789"),false,"unlisted user must be denied");
 console.log("Telegram owner allowlist fail-closed PASS");
+
+if(!src.includes('if (!ENV.REFRESH_TOKEN || caller !== ENV.REFRESH_TOKEN)'))
+  throw new Error("refresh endpoint must fail closed when REFRESH_TOKEN is missing");
+if(!src.includes("ownerAllowlistConfigured") || !src.includes("refreshTokenConfigured"))
+  throw new Error("health endpoint must expose non-secret configuration status");
