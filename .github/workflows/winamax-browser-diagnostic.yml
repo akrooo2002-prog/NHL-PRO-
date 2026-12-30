@@ -1,6 +1,9 @@
 name: "Winamax browser diagnostic (no production)"
 
 on:
+  push:
+    branches:
+      - diagnostic/winamax-browser-runner
   workflow_dispatch:
     inputs:
       wait_ms:
@@ -51,10 +54,12 @@ jobs:
         run: python -m playwright install chromium
         if: runner.os == 'Windows'
 
-      - name: Test real browser Socket.IO flow
+      - name: Test browser Socket.IO and integrated scraper
         env:
-          TOURNAMENT_WAIT_MS: ${{ inputs.wait_ms }}
-        run: python diag/winamax_browser_test.py
+          TOURNAMENT_WAIT_MS: ${{ inputs.wait_ms || '15000' }}
+        run: |
+          python diag/winamax_browser_test.py
+          python diag/test_integrated_scraper.py
 
       - name: Upload diagnostic result
         if: always()
