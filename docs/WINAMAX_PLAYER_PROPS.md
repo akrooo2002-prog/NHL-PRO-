@@ -45,7 +45,7 @@ Les réponses brutes et les essais du dossier de diagnostic fourni le 30/12/2026
 | Début dans moins d'environ 24 h, match non commencé | ~106 bets | Les six marchés sont présents (36 joueurs par marché dans les captures) |
 | Match commencé / terminé | ~62 bets | Props joueurs retirées par Winamax |
 
-Ces valeurs sont des repères diagnostiques, pas des seuils universels. Toujours examiner les compteurs du match et son horaire. Un zéro dans une fenêtre où les props ne sont pas publiées n'est pas un défaut de parsing.
+Ces valeurs sont des repères diagnostiques, pas des seuils universels. Le catalogue d'environ 42 bets peut encore apparaître juste sous la limite des 24 h : ne pas utiliser cette limite horaire seule. Si les six compteurs sont tous à zéro et que le catalogue contient entre 30 et 50 bets, classer le match `props_not_published_yet`. Un catalogue d'environ 106 bets avec des marchés manquants relève en revanche de `partial_missing`. Toujours examiner les compteurs du match et son horaire.
 
 Les essais du dossier fourni ont réfuté les hypothèses « plusieurs deltas corrélés incomplets » et « simple délai d'initialisation », et ont confirmé le parsing sur les fixtures prématch. La cause principale des faux diagnostics était la fenêtre de publication, aggravée par l'absence de traces brutes et par les anciens traitements tout-ou-rien.
 
@@ -66,9 +66,9 @@ Ne pas multiplier les retries sur la même route sans preuve d'un nouveau probl�
 ## Statuts attendus
 
 - `available` : les six marchés sont présents et tarifés.
-- `props_not_published_yet` : match trop éloigné, props non encore publiées.
+- `props_not_published_yet` : match futur avec catalogue pré-publication (environ 30 à 50 bets, aucun des six marchés), ou match à plus de 24 h.
 - `live_props_removed` : match commencé, props retirées ; snapshot précédent conservé si disponible.
-- `partial_missing:<marchés>` : réponse exploitable mais certains marchés manquent dans une fenêtre où ils devraient être disponibles.
+- `partial_missing:<marchés>` : catalogue joueur déjà présent, mais un ou plusieurs des six marchés attendus manquent ; ne pas appliquer ce statut à un catalogue pré-publication de 30 à 50 bets.
 - `collection_failed_kept_previous` : collecte en échec, snapshot précédent conservé.
 - `collection_failed_no_previous` : collecte en échec sans snapshot antérieur.
 
