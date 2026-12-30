@@ -61,7 +61,7 @@ jobs:
             exit 1
           fi
           python3 build_static.py dist
-          printf '{"api":"https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"}\\n' > dist/config.json
+          printf '{"api":"https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"}\n' > dist/config.json
           cat > dist/_redirects <<'EOF'
           /telegram https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/telegram 200
           /collecter https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/collecter 200
