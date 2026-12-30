@@ -52,6 +52,12 @@ def main():
         stale["collection_status"]="stale"
         stale["last_attempt_at"]=datetime.now(timezone.utc).isoformat()
         stale["collection_error"]=type(exc).__name__+": "+str(exc)
+        RAW.mkdir(parents=True,exist_ok=True)
+        (RAW/"global_error.json").write_text(json.dumps({
+            "attempted_at":stale["last_attempt_at"],"error":stale["collection_error"],
+            "preserved_snapshot_updated_at":stale.get("updated_at"),
+            "preserved_outcomes":len(stale.get("outcomes") or [])
+        },ensure_ascii=False,indent=2),encoding="utf-8")
         write_payload(stale)
         print("WARNING: Winamax indisponible; ancien snapshot conservé, site NHL peut continuer.")
         print("  dernière collecte:",stale.get("updated_at"),"| erreur:",stale["collection_error"])
