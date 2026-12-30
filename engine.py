@@ -1480,10 +1480,6 @@ def run(raw):
                     cb.setdefault("winamaxOdds",[]).append(wx_price(row,prob))
         # La liste complète par match reste consultable même si une sélection n'est pas dans un pick.
         game["winamaxOddsCount"] = len(rows)
-        # Keep the complete raw match catalogue, including markets without a
-        # compatible model probability, for exact display and later calibration.
-        game["winamaxMarkets"] = rows
-
     out = {
         "generatedUtc": raw["generatedUtc"],
         "refSeason": ref, "activeSeason": active, "currentSeasonStarted": cur_started,
