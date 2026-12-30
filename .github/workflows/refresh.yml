@@ -2,7 +2,7 @@
 #
 # Déclenché par :
 #   · le bouton Rafraîchir de l'app (via le Worker Cloudflare) ;
-#   · le cron Cloudflare (tick 15 min, pipeline au plus toutes les 2 h) ;
+#   · le cron Cloudflare (tick 15 min, pipeline au plus toutes les heures) ;
 #   · la main : onglet Actions → « Rafraîchir les analyses » → Run workflow.
 #
 # Coût : 0. GitHub offre 2 000 minutes/mois aux dépôts publics (200 en privé).
