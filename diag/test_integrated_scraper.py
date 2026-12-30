@@ -12,16 +12,12 @@ def main():
     matches = scraper.list_nhl_matches()
     if not matches:
         raise SystemExit("FAIL: no NHL match returned by tournament snapshot")
-    now = time.time()
-    upcoming = [m for m in matches if m.get("start_ts") and float(m["start_ts"]) > now]
-    sample = (upcoming or matches)[:3]
+    # Test every match using the shared tournament snapshot; no detail-page navigation.
+    sample = matches
     rows = []
     for index, match in enumerate(sample, 1):
-        print(f"DETAIL {index}/{len(sample)}: {match.get('title') or match['match_id']}", flush=True)
-        try:
-            rows.extend(scraper.fetch_match_markets(match["match_id"]))
-        except Exception as exc:
-            print(f"DETAIL_ERROR {match['match_id']}: {type(exc).__name__}: {exc}", flush=True)
+        print(f"CATALOG_MARKETS {index}/{len(sample)}: {match.get('title') or match['match_id']}", flush=True)
+        rows.extend(scraper.fetch_match_markets(match["match_id"]))
     priced = [r for r in rows if r.get("odds") is not None]
     counts = Counter(r.get("target") for r in priced)
     report = {
@@ -36,8 +32,8 @@ def main():
         json.dump(report, f, ensure_ascii=False, indent=2)
     print("INTEGRATED_RESULT=" + json.dumps(report, ensure_ascii=False), flush=True)
     if not priced:
-        raise SystemExit("FAIL: match pages returned no priced player markets")
-    print("PASS: browser-backed catalog and match detail retrieval returned priced markets", flush=True)
+        raise SystemExit("FAIL: tournament snapshot returned no priced player markets")
+    print("PASS: browser-backed tournament snapshot returned priced player markets", flush=True)
 
 if __name__ == "__main__":
     main()
