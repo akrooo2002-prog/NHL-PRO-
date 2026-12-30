@@ -375,8 +375,13 @@ def refresh_odds(progress=True):
         match_rows = _rows_from_catalog(m["match_id"], payloads[route])
         counts[m["match_id"]] = len(match_rows)
         if progress:
-            print("  [%d/%d] %s — %d lignes" % (
-                i + 1, len(matches), m.get("title") or m["match_id"], len(match_rows)
+            targets = {}
+            for row in match_rows:
+                targets[row.get("target")] = targets.get(row.get("target"), 0) + 1
+            print("  [%d/%d] %s — %d lignes | 1+ passe: %d | 1+ point: %d | buteur: %d" % (
+                i + 1, len(matches), m.get("title") or m["match_id"], len(match_rows),
+                targets.get("1 passe ou plus", 0), targets.get("1 point ou plus", 0),
+                targets.get("Buteur", 0)
             ), flush=True)
         rows.extend(match_rows)
     rows = dedupe(rows)
