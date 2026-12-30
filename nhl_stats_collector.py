@@ -227,6 +227,8 @@ def collect(season=None,game_type=2,date_str=None,rosters=False,all_reports=Fals
             try: p["game_logs"][str(pid)]=c.game_log(pid,season,game_type)
             except Exception as e: p["game_logs"][str(pid)]={"error":str(e)}
             time.sleep(c.delay_s)
+    if boxscores:
+        p["boxscores"] = collect_boxscores(c, p["schedule"]["focused_date"], p["schedule"]["games"])
     return p
 
 def atomic_write(path,payload):
