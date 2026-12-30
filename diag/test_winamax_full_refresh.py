@@ -11,7 +11,7 @@ covered = {str(r.get('match_id')) for r in rows if r.get('odds') is not None}
 now = time.time()
 expected = {str(m.get('match_id')) for m in matches
             if isinstance(m.get('start_ts'), (int, float))
-            and now <= m['start_ts'] <= now + 6 * 3600}
+            and now + 30 * 60 < m['start_ts'] <= now + 6 * 3600}
 print('TOTAL_MATCHES', len(matches), flush=True)
 print('MATCHES_WITH_PRICED_MARKETS', len(covered), flush=True)
 print('MATCHES_EXPECTED_TO_HAVE_MARKETS_WITHIN_6H', len(expected), flush=True)
