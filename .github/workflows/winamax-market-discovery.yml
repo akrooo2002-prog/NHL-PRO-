@@ -1,5 +1,8 @@
 name: "Winamax market discovery (read only)"
 on:
+  push:
+    branches:
+      - diagnostic/winamax-browser-runner
   workflow_dispatch:
 permissions:
   contents: read
