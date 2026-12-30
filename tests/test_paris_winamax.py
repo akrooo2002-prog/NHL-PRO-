@@ -69,9 +69,26 @@ def test_jackpot_without_all_prices_is_hidden():
     print("[OK] les combinés incomplets sont écartés, les cotes complètes sont multipliées")
 
 
+
+def test_duplicate_prices_are_not_verified():
+    p = {"id": 8, "name": "Nick Suzuki", "abbr": "MTL", "flags": [],
+         "winamaxOdds": [
+             {"target": "1 point ou plus", "odds": 1.55, "available": True},
+             {"target": "1 point ou plus", "odds": 1.62, "available": True},
+         ]}
+    p["pointeur"] = {"rank": 1, "prob": 0.4, "palier": 1}
+    g = {"id": 100, "date": "2026-12-30", "startUtc": "2026-12-30T20:00:00Z",
+         "home": "MTL", "away": "BOS", "players": [p], "combos": {}, "match": None}
+    pick = next(x for x in propositions(g) if x["mk"] == "pointeur")
+    assert pick["oddsVerified"] is False
+    assert pick["winamaxOdd"] is None
+    assert len(pick["winamaxOdds"]) == 2
+    print("[OK] deux prix concurrents ne sont pas utilisés comme cote exacte")
+
 if __name__ == "__main__":
     test_cote_totale()
     test_seuils_distincts()
     test_full_player_identity_for_combo()
     test_jackpot_without_all_prices_is_hidden()
-    print("4/4 tests Winamax prix joueurs/combinés OK")
+    test_duplicate_prices_are_not_verified()
+    print("5/5 tests Winamax prix joueurs/combinés OK")
