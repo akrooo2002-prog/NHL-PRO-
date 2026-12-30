@@ -1,16 +1,17 @@
 // Bot Telegram sur Cloudflare Worker — 100 % gratuit, sans crédits Netlify.
-// Mêmes données (GitHub Pages), mêmes filtres, mêmes claviers que le site.
+// Les données viennent du même Cloudflare Pages que l'application web.
 // Secrets (env du Worker) : TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET,
 // TELEGRAM_OWNER_ID (identifiants autorisés, séparés par des virgules).
-const DATA = "https://akrooo2002-prog.github.io/NHL-PRO-";
+const DATA = "https://refonte-apple-sports-pages.nhl-pro-site.pages.dev";
 let ENV = {};
 const TOKEN = () => ENV.TELEGRAM_BOT_TOKEN || "";
 const SECRET = () => ENV.TELEGRAM_WEBHOOK_SECRET || "";
 const OWNER = () => ENV.TELEGRAM_OWNER_ID || "";
-// Liste d'accès : identifiants Telegram séparés par des virgules. Vide = ouvert.
+// Liste d'accès : identifiants Telegram séparés par des virgules.
+// Fail-closed : sans propriétaire configuré, aucun compte n'est autorisé.
 const autorise = (id) => {
   const liste = OWNER().split(",").map((x) => x.trim()).filter(Boolean);
-  return !liste.length || liste.includes(String(id));
+  return liste.length > 0 && liste.includes(String(id));
 };
 
 // Cloudflare attend de vraies Response (pas le format Netlify).
@@ -226,10 +227,29 @@ const BAREMES_DEF = {
 const jsRound = (x, nd) => { const f = Math.pow(10, nd === undefined ? 1 : nd); return Math.floor(x * f + 0.5) / f; };
 const clampGardien = (x) => Math.max(0.5, Math.min(1.8, x));
 function poissonGeq(lam, k) {
+  if (k <= 0) return 1;
   if (lam <= 0) return 0;
-  let s2 = 0, t = Math.exp(-lam);
-  for (let i = 0; i < k; i++) { s2 += t; t *= lam / (i + 1); }
-  return Math.max(0, 1 - s2);
+  if (lam < k) {
+    let term = Math.exp(-lam + k * Math.log(lam) - logGamma(k + 1));
+    let total = term, i = k;
+    for (let n = 0; n < 100000; n++) {
+      i += 1; term *= lam / i; total += term;
+      if (term <= total * 1e-15) break;
+    }
+    return Math.min(1, Math.max(0, total));
+  }
+  let cdf = Math.exp(-lam), term = cdf;
+  for (let i = 1; i < k; i++) { term *= lam / i; cdf += term; }
+  return Math.min(1, Math.max(0, 1 - cdf));
+}
+function logGamma(z) {
+  const c = [676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if (z < 0.5) return Math.log(Math.PI) - Math.log(Math.sin(Math.PI * z)) - logGamma(1-z);
+  z -= 1;
+  let x = 0.99999999999980993;
+  for (let i=0;i<c.length;i++) x += c[i]/(z+i+1);
+  const t=z+c.length-0.5;
+  return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x);
 }
 const etoilesDe = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 // même étiquette que le moteur : ✅ SÛR (top 2 + indice ≥ 70), 🔥 VALUE (3 derniers
@@ -728,12 +748,14 @@ function blocMatch(g, marches) {
     L.push("🧤 " + g.adaptations.map((x) => eq(x.equipe) + " → " + esc(x.nom)).join(" · "));
   for (const mk of marches) {
     if (mk === "outsider") {
+      // Garder le titre du marché même lorsqu'aucun outsider n'est validé :
+      // le filtre demandé reste visible et l'absence de pick est explicite.
+      L.push("🎯 <b>OUTSIDERS</b>");
       if ((g.outsiders || []).length) {
-        L.push("🎯 <b>OUTSIDERS</b>");
         g.outsiders.forEach((o) => L.push(" " + pct(o.prob) + " " + esc(o.name) + " (" + esc(o.mk)
           + ") — " + esc(court(o.why))));
       } else {
-        L.push("🎯 pas d'outsider justifié (signaux trop faibles hors favoris)");
+        L.push("pas d'outsider justifié (signaux trop faibles hors favoris)");
       }
       continue;
     }
@@ -1474,16 +1496,17 @@ async function envoie(chatId, morceaux, clavier) {
 // dépendre d'un cron extérieur (les crons GitHub/CF sautent des passages).
 async function majSiPerime(ENV) {
   try {
-    const marqueur = await ENV.GARDIENS.get("maj:site");
-    if (marqueur && Date.now() - Number(marqueur) < 15 * 60000) return;
-    await ENV.GARDIENS.put("maj:site", String(Date.now()));
-    if (!ENV.GITHUB_PAT) return;
-    await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
+    const pat = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN;
+    if (!pat || !ENV.GARDIENS) return;
+    const marqueur = await ENV.GARDIENS.get("cron:refresh");
+    if (marqueur && Date.now() - Number(marqueur) < 3600000) return;
+    const response = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
       method: "POST",
-      headers: { "Authorization": "Bearer " + ENV.GITHUB_PAT,
+      headers: { "Authorization": "Bearer " + pat,
                  "Accept": "application/vnd.github+json", "User-Agent": "nhl-bot-usage" },
-      body: JSON.stringify({ ref: "main", inputs: { deploy_netlify: false } }),
+      body: JSON.stringify({ ref: "main", inputs: { deploy: true } }),
     });
+    if (response.ok) await ENV.GARDIENS.put("cron:refresh", String(Date.now()), { expirationTtl: 3 * 3600 });
     await majBilan();                                   // photo des pronos + vérification des résultats
   } catch (e) { /* tant pis : le cron GitHub reste en secours */ }
 }
@@ -1889,17 +1912,32 @@ export default {
     const routeUrl = new URL(request.url);
     const route = routeUrl.pathname.replace(/\/+$/, "") || "/";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: PROXY_CORS });
-    if (route === "/healthz") return proxyJson({ ok: true, service: "nhl-telegram-bot", bot: !!TOKEN(), ts: new Date().toISOString() });
+    if (route === "/healthz") return proxyJson({
+      ok: true, service: "nhl-telegram-bot", bot: !!TOKEN(),
+      ownerAllowlistConfigured: OWNER().split(",").some((x) => x.trim()),
+      githubDispatchConfigured: !!(ENV.GITHUB_PAT || ENV.GITHUB_TOKEN),
+      webhookSecretConfigured: !!SECRET(),
+      refreshRateLimitConfigured: !!ENV.GARDIENS,
+      sgoApiKeyConfigured: !!ENV.SGO_API_KEY,
+      dataSource: DATA, ts: new Date().toISOString()
+    });
     if (route === "/live" && request.method === "GET") {
       const date = routeUrl.searchParams.get("date") || new Date().toISOString().slice(0, 10);
       return proxyLive(date);
     }
     if (route === "/odds" && request.method === "GET") return proxyOdds(ENV);
     if (route === "/refresh" && request.method === "GET") {
-      const caller = routeUrl.searchParams.get("token") || "";
-      if (ENV.REFRESH_TOKEN && caller !== ENV.REFRESH_TOKEN) return proxyJson({ error: "jeton absent ou incorrect" }, 403);
-      const ghToken = ENV.GITHUB_TOKEN || ENV.GITHUB_PAT;
-      if (!ghToken) return proxyJson({ error: "GITHUB_TOKEN/GITHUB_PAT absent sur le Worker" }, 501);
+      // Appel du site officiel uniquement + limite partagée avec le cron (15 min).
+      // Le bouton public ne reçoit jamais le PAT GitHub : il reste côté Worker.
+      const origin = request.headers.get("Origin") || "";
+      if (origin !== DATA) return proxyJson({ error: "origine non autorisée" }, 403);
+      if (!ENV.GARDIENS) return proxyJson({ error: "limiteur KV indisponible" }, 503);
+      const last = await ENV.GARDIENS.get("maj:site");
+      if (last && Date.now() - Number(last) < 3600000)
+        return proxyJson({ error: "Une actualisation a déjà été lancée dans la dernière heure. Le site se met à jour automatiquement." }, 429);
+      const ghToken = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN;
+      if (!ghToken) return proxyJson({ error: "GITHUB_PAT/GITHUB_TOKEN absent sur le Worker" }, 501);
+      await ENV.GARDIENS.put("cron:refresh", String(Date.now()), { expirationTtl: 3 * 3600 });
       let gh;
       try {
         gh = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
@@ -1907,14 +1945,21 @@ export default {
             "User-Agent": "nhl-pronos", "X-GitHub-Api-Version": "2022-11-28" },
           body: JSON.stringify({ ref: "main" }),
         });
-      } catch (_) { return proxyJson({ error: "GitHub injoignable" }, 502); }
-      if (gh.status === 204) return proxyJson({ etat: "lance", detail: "Régénération GitHub Actions lancée." }, 202);
+      } catch (_) {
+        await ENV.GARDIENS.delete("cron:refresh");
+        return proxyJson({ error: "GitHub injoignable" }, 502);
+      }
+      if (gh.status === 204) {
+        await ENV.GARDIENS.put("maj:site", String(Date.now()), { expirationTtl: 3 * 3600 });
+        return proxyJson({ etat: "lance", detail: "Régénération GitHub Actions lancée." }, 202);
+      }
+      await ENV.GARDIENS.delete("cron:refresh");
       return proxyJson({ error: "GitHub a refusé", code: gh.status, detail: (await gh.text()).slice(0, 300) }, gh.status);
     }
     if (request.method === "GET") {
       const u = new URL(request.url);
       if (u.pathname === "/verifs" && ENV.GARDIENS) {
-        // le pipeline CI passe ici toutes les 2 h : on en profite pour vérifier
+        // le pipeline CI passe ici toutes les heures : on en profite pour vérifier
         // les résultats en arrière-plan (le cron CF peut sauter, pas la CI).
         if (ctx && ctx.waitUntil) { try { ctx.waitUntil(majBilan(null, true)); } catch (e) { /* tant pis */ } }
         const picks = [];
@@ -1934,7 +1979,7 @@ export default {
     if (request.method !== "POST") return j(405, { ok: false });
     if (!TOKEN()) return j(200, { ok: false, erreur: "TELEGRAM_BOT_TOKEN non configuré" });
     const sec = request.headers.get("x-telegram-bot-api-secret-token");
-    if (SECRET() && sec !== SECRET()) return j(401, { ok: false });
+    if (!SECRET() || sec !== SECRET()) return j(401, { ok: false });
     let up;
     try { up = JSON.parse((await request.text()) || "{}"); } catch (e) { return j(200, { ok: false }); }
     if (ctx && ctx.waitUntil) ctx.waitUntil(majSiPerime(ENV)); // rafraîchit le site en arrière-plan
@@ -1996,20 +2041,59 @@ export default {
     }
   },
 
-  // Cron Cloudflare (fiable, lui) : régénère le site toutes les 30 min — le cron
+  // Cron Cloudflare (fiable, lui) : tente les bilans toutes les 15 min — le cron
   // de GitHub saute des passages aux heures de pointe, les confirmations de
   // gardiens arrivaient donc en retard sur le site.
   async scheduled(event, env) {
     ENV = env || {};
-    try { await majBilan(null, true); } catch (e) { /* tant pis */ }
-    if (!ENV.GITHUB_PAT) return;
-    try {
-      await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
-        method: "POST",
-        headers: { "Authorization": "Bearer " + ENV.GITHUB_PAT,
-                   "Accept": "application/vnd.github+json", "User-Agent": "nhl-bot-cron" },
-        body: JSON.stringify({ ref: "main", inputs: { deploy_netlify: false } }),
-      });
-    } catch (e) { /* tant pis : le cron GitHub reste en secours */ }
+    try { await majBilan(); } catch (e) { /* le prochain tick retentera */ }
+    const pat = ENV.GITHUB_PAT || ENV.GITHUB_TOKEN || "";
+    if (pat) {
+      // Rafraîchissement + publication toutes les heures, uniquement après
+      // validation complète du pipeline (tests, build et audit public).
+      const last = Number(await ENV.GARDIENS.get("cron:refresh").catch(() => "0")) || 0;
+      if (Date.now() - last >= 3600000) {
+        try {
+          const response = await fetch("https://api.github.com/repos/akrooo2002-prog/NHL-PRO-/actions/workflows/refresh.yml/dispatches", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + pat,
+                       "Accept": "application/vnd.github+json", "User-Agent": "nhl-bot-cron" },
+            body: JSON.stringify({ ref: "main", inputs: { deploy: true } }),
+          });
+          if (response.ok) await ENV.GARDIENS.put("cron:refresh", String(Date.now()));
+          // En cas d'échec, le prochain tick retente ; ne bloque jamais l'envoi Telegram.
+        } catch (e) { /* le prochain tick retentera le déploiement */ }
+      }
+    }
+    // Une tentative toutes les 15 min entre 09:00 et 09:59, heure de Paris.
+    // Le marqueur KV est écrit uniquement après les deux envois réussis :
+    // un échec Telegram peut donc être retenté au tick suivant.
+    const paris = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Paris", year: "numeric", month: "2-digit",
+      day: "2-digit", hour: "2-digit", hourCycle: "h23"
+    }).formatToParts(new Date());
+    const part = Object.fromEntries(paris.map(x => [x.type, x.value]));
+    if (part.hour === "09") {
+      const date = part.year + "-" + part.month + "-" + part.day;
+      const key = "telegram:daily-brief:" + date;
+      if (!await ENV.GARDIENS.get(key).catch(() => null)) {
+        const d = await index();
+        await majBilan(d, true); // vérification fraîche de la veille avant l'envoi quotidien
+        const targetDate = jourDefaut(d);
+        const picks = fluxPick(targetDate, await jourAdapte(targetDate, d));
+        const gardiens = await fluxGardien("", d);
+        const utcToday = new Date().toISOString().slice(0, 10);
+        const recapDate = dates(d).filter(x => x < utcToday).pop() || decJour(targetDate, -1);
+        const recap = await bilanJour(recapDate);
+        const chats = OWNER().split(",").map(x => x.trim()).filter(Boolean);
+        if (!chats.length) throw new Error("TELEGRAM_OWNER_ID absent : envoi automatique impossible");
+        for (const chat of chats) {
+          await envoie(chat, ["🌅 <b>NHL PRO — BILAN DE LA VEILLE</b>", ...recap]);
+          await envoie(chat, picks);
+          await envoie(chat, gardiens);
+        }
+        await ENV.GARDIENS.put(key, String(Date.now()), { expirationTtl: TTL_AN });
+      }
+    }
   },
 };

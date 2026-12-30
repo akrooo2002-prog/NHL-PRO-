@@ -2,7 +2,7 @@
 #
 # Déclenché par :
 #   · le bouton Rafraîchir de l'app (via le Worker Cloudflare) ;
-#   · un cron toutes les 2 heures (gardiens confirmés captés au fil de l'eau) ;
+#   · le cron Cloudflare (tick 15 min, pipeline au plus toutes les heures) ;
 #   · la main : onglet Actions → « Rafraîchir les analyses » → Run workflow.
 #
 # Coût : 0. GitHub offre 2 000 minutes/mois aux dépôts publics (200 en privé).
@@ -23,10 +23,6 @@ on:
   pull_request:
     branches:
       - main
-  schedule:
-    # toutes les 2 h : les clubs confirment leurs gardiens au fil de la journée
-    # (Daily Faceoff) — chaque passage capte les nouvelles confirmations.
-    - cron: "7 */2 * * *"
   workflow_dispatch:
     inputs:
       deploy:
@@ -42,13 +38,19 @@ permissions:
   contents: write               # branche « historique » : mémoire des paris
 
 concurrency:
-  group: rafraichissement
-  cancel-in-progress: false     # des demandes répétées ne peuvent pas bloquer la publication
+  # Les validations d'une PR remplacent les anciennes validations de la même PR.
+  # Les publications main gardent leur propre file et ne sont jamais annulées.
+  group: rafraichissement-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   rafraichir:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Une seule session Winamax à la fois, entre rafraîchissement et tests live.
+    concurrency:
+      group: winamax-live-collector
+      cancel-in-progress: false
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -94,6 +96,18 @@ jobs:
           if age > 10800:
               raise SystemExit(f"Cotes Winamax trop anciennes ({age/60:.0f} min) : calculs annulés.")
           print(f"{len(rows)} cotes Winamax prêtes avant le moteur; âge {age/60:.0f} min.")
+          PY
+
+      - name: Vérifier la présence des diagnostics bruts Winamax
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files=list(Path("raw_runs").rglob("*.json")) if Path("raw_runs").exists() else []
+          if not files:
+              raise SystemExit("Aucun diagnostic brut Winamax à archiver.")
+          print("RAW ARTIFACT READY:",len(files),"JSON files")
+          for p in files[:8]: print(" -",p)
           PY
 
       - name: Archiver les réponses brutes Winamax du run
@@ -156,6 +170,12 @@ jobs:
           python3 test_paris.py
           python3 test_match.py
           python3 tests/test_winamax_collector.py
+          python3 tests/test_refresh_fallback.py
+          python3 tests/test_nhl_stats_collector.py
+          python3 tests/test_official_stats_adapter.py
+          python3 test_poisson.py
+          node test_poisson_worker.js
+          node test_winamax_points_ui.js
           python3 tests/test_paris_winamax.py
           python3 test_winamax.py
           python3 audit_calibration.py --selftest
@@ -200,12 +220,33 @@ jobs:
             node --check "$script"
           done
           node worker/test_odds.js
+          node worker/test_scheduled.js
+          node worker/test_data_source.js
+          node worker/test_access_control.js
           node --check worker/telegram.js
+          npx -y wrangler@4 deploy --dry-run --config worker/wrangler.toml
 
       - name: Construction du dossier statique
         run: |
           python3 build_static.py dist
           node test_static.js dist
+          node test_telegram.js
+          node test_worker.js
+          node worker/test_worker.js
+          python3 audit_public_artifact.py dist
+          # Audit fonctionnel complet de l'app servie en HTTP (comparaison Python/JS,
+          # podiums, gardiens, absences, données gzip et routes serveur).
+          python3 server.py 8000 >/tmp/nhl-pro-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/api/health >/dev/null
+          node test_app.js http://127.0.0.1:8000 --skip-refresh
+          kill "$SERVER_PID" 2>/dev/null || true
+          trap - EXIT
           # service worker : version unique par dépôt → les installs installées
           # purgent leur ancien cache et chargent la nouvelle interface
           sed -i "s|__SW_VERSION__|nhl-$(date +%s)|" dist/sw.js
@@ -220,17 +261,61 @@ jobs:
           test -f dist/app.html
           test -f dist/sw.js
 
-      # Le site est publié sur Cloudflare Pages. Aucune clé n'entre dans les fichiers publiés.
-      - name: Publication Cloudflare Pages
-        if: success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+      # Le Worker Telegram et son cron doivent être déployés avec le site :
+      # sans cette étape, le code automatique reste uniquement dans GitHub.
+      - name: Publication du Worker Telegram et activation du cron
+        if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -e
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::notice::Cloudflare Pages non configuré : secrets manquants. rien n'est publié."
+            echo "::error::Cloudflare credentials missing; refusing to report a successful Worker deployment."
+            exit 1
+          fi
+          npx -y wrangler@4 deploy --config worker/wrangler.toml
+
+      - name: Contrôle des secrets non sensibles du Worker
+        if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+        continue-on-error: true
+        run: |
+          set +e
+          for i in $(seq 1 8); do
+            curl -fsS https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz -o /tmp/worker-health.json
+            [ $? -eq 0 ] && break
+            sleep 5
+          done
+          if [ ! -s /tmp/worker-health.json ]; then
+            echo "::warning::Worker healthz unreachable after deployment."
+            echo "- ⚠️ Worker healthz unreachable; verify deployment and Cloudflare routes." >> "$GITHUB_STEP_SUMMARY"
             exit 0
+          fi
+          python3 - <<'PY'
+          import json,sys
+          p=json.load(open("/tmp/worker-health.json"))
+          missing=[k for k in ("bot","ownerAllowlistConfigured","githubDispatchConfigured","webhookSecretConfigured","refreshRateLimitConfigured","sgoApiKeyConfigured") if not p.get(k)]
+          if missing:
+              print("Worker deployed but missing required secret(s):",", ".join(missing))
+              with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
+                  f.write("- ⚠️ Worker deployed, but missing secret configuration: "+", ".join(missing)+".\n")
+          else:
+              print("Worker health PASS:",p.get("dataSource"))
+              with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
+                  f.write("- ✅ Worker token, owner allowlist, webhook, refresh cooldown and SGO API key configured.\n")
+          PY
+
+      # Le site est publié sur Cloudflare Pages. Aucune clé n'entre dans les fichiers publiés.
+      - name: Publication Cloudflare Pages
+        if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare credentials missing; refusing to report a successful Pages deployment."
+            exit 1
           fi
           cat > dist/_redirects <<'EOF'
           /telegram https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/telegram 200
@@ -238,6 +323,7 @@ jobs:
           /live https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/live 200
           /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
           /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
+          /odds https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/odds 200
           EOF
           # Crée le projet Pages au premier déploiement ; s'il existe déjà, poursuit.
           npx -y wrangler@4 pages project create nhl-pro-site --production-branch=main || echo "Projet Pages déjà créé ou création à vérifier."
@@ -246,6 +332,53 @@ jobs:
           if [ "${GITHUB_REF_NAME}" = "main" ]; then
             npx -y wrangler@4 pages deploy dist --project-name=nhl-pro-site --branch=refonte/apple-sports-pages
           fi
+
+      - name: Vérifier les données réellement publiées sur Cloudflare Pages
+        if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+        run: |
+          python3 - <<'PY'
+          import json, time, urllib.request
+          base="https://refonte-apple-sports-pages.nhl-pro-site.pages.dev"
+          def get(path):
+              last=None
+              for _ in range(8):
+                  try:
+                      req=urllib.request.Request(base+path,headers={"Cache-Control":"no-cache","User-Agent":"NHL-PRO-deploy-check"})
+                      with urllib.request.urlopen(req,timeout=20) as r:
+                          return json.loads(r.read().decode())
+                  except Exception as e:
+                      last=e; time.sleep(5)
+              raise SystemExit(f"Cloudflare Pages data unavailable at {path}: {last}")
+          health=get("/healthz")
+          required=["ok","bot","ownerAllowlistConfigured","githubDispatchConfigured","webhookSecretConfigured","refreshRateLimitConfigured","sgoApiKeyConfigured"]
+          missing=[k for k in required if not health.get(k)]
+          assert not missing, f"Telegram Worker health/configuration incomplete: {missing} :: {health}"
+          print("TELEGRAM WORKER HEALTH PASS",health)
+          sgo=get("/odds")
+          assert sgo.get("configured") and sgo.get("success") and sgo.get("events"), f"SportsGameOdds live endpoint unavailable: {sgo}"
+          print("SPORTSGAMEODDS LIVE PASS",{"events":len(sgo["events"]),"fetchedAt":sgo.get("fetchedAt")})
+          index=get("/data/index.json")
+          assert index.get("modelVersion")==4, index.get("modelVersion")
+          games=index.get("games") or []
+          assert games, "published index has no games"
+          dates=sorted({g.get("date") for g in games if g.get("date")})
+          assert dates, "published index has no dates"
+          day=get("/data/jour-"+dates[0]+".json")
+          assert day.get("games"), f"published day file empty: {dates[0]}"
+          odds=get("/data/winamax_nhl_odds.json")
+          outcomes=odds.get("outcomes") or []
+          points=[o for o in outcomes if "point" in str(o.get("target","")).lower()]
+          assert points, "no real Winamax player-points outcomes published"
+          print("PAGES LIVE PASS",{"modelVersion":index["modelVersion"],"games":len(games),"day":dates[0],"point_outcomes":len(points),"winamax_updated":odds.get("updated_at")})
+          try:
+              stats=get("/data/nhl_stats.json")
+              c=stats.get("counts") or {}
+              assert c.get("skaters")==c.get("skaters_summary_total")==c.get("skaters_realtime_total")>0, c
+              print("OFFICIAL NHL SNAPSHOT PASS",c)
+          except Exception as e:
+              print("NHL snapshot not yet published on this pass (daily collector may still be committing):",e)
+          PY
+          python3 scripts/verify_published_odds.py
 
       # contrôle non bloquant : les gardiens en direct répondent-ils sur le site ?
       - name: Contrôle des gardiens en direct

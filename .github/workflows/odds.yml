@@ -87,17 +87,9 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Construire et publier les cotes sur Cloudflare Pages
+      - name: Construire et valider les cotes Winamax (sans publication)
         if: steps.commit.outputs.changed == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          set -e
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Secrets Cloudflare absents : JSON commité mais non publié."
-            exit 1
-          fi
           # odds.yml tourne indépendamment du rafraîchissement complet :
           # reconstruire l'analyse avant build_static (analyse.json est ignoré par git).
           python3 fetch_pronos.py
@@ -130,5 +122,4 @@ jobs:
           /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
           EOF
           sed -i "s|__SW_VERSION__|nhl-odds-$GITHUB_RUN_ID|" dist/sw.js
-          npx -y wrangler@4 pages deploy dist --project-name=nhl-pro-site --branch=main
-          npx -y wrangler@4 pages deploy dist --project-name=nhl-pro-site --branch=refonte/apple-sports-pages
+          echo "Validation complète du pipeline cotes terminée. Publication Cloudflare désactivée ici : elle est réservée au workflow de validation globale après audit explicite."
