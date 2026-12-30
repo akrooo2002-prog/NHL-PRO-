@@ -23,14 +23,41 @@ def load_previous():
             m.setdefault("fetched_at",p.get("updated_at"))
     return old
 
+def read_existing_payload():
+    if not OUT.exists(): return {}
+    try: return json.loads(OUT.read_text(encoding="utf-8"))
+    except Exception: return {}
+
+def write_payload(payload):
+    OUT.parent.mkdir(parents=True,exist_ok=True)
+    tmp=OUT.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding="utf-8")
+    tmp.replace(OUT)
+
 def main():
+    existing=read_existing_payload()
     old=load_previous()
-    c=Collector()
+    c=None
     try:
+        c=Collector()
         metas=c.list_matches()
-        if not metas: raise RuntimeError("Catalogue NHL vide : ancien JSON conservé.")
+        if not metas: raise RuntimeError("Catalogue NHL vide.")
         entries=c.collect(metas,old,str(RAW))
-    finally: c.close()
+    except Exception as exc:
+        # Une indisponibilité globale du bookmaker ne doit pas annuler le
+        # refresh NHL ni effacer les dernières cotes publiées.
+        if not existing.get("outcomes"):
+            raise RuntimeError("Winamax indisponible et aucun snapshot antérieur exploitable: "+str(exc)) from exc
+        stale=dict(existing)
+        stale["collection_status"]="stale"
+        stale["last_attempt_at"]=datetime.now(timezone.utc).isoformat()
+        stale["collection_error"]=type(exc).__name__+": "+str(exc)
+        write_payload(stale)
+        print("WARNING: Winamax indisponible; ancien snapshot conservé, site NHL peut continuer.")
+        print("  dernière collecte:",stale.get("updated_at"),"| erreur:",stale["collection_error"])
+        return 0
+    finally:
+        if c is not None: c.close()
     flat=[]
     for m in entries:
         for r in m.get("outcomes") or []:
@@ -39,10 +66,10 @@ def main():
             x.setdefault("selection",x.get("player")); flat.append(x)
     if not flat: raise RuntimeError("Aucune cote tarifée (même après persistance) : ancien JSON conservé.")
     summary={t:sum(r.get("target")==t for r in flat) for t in TARGETS}
-    payload={"updated_at":datetime.now(timezone.utc).isoformat(),"source":"Winamax",
+    payload={"updated_at":datetime.now(timezone.utc).isoformat(),"last_attempt_at":datetime.now(timezone.utc).isoformat(),
+             "collection_status":"fresh","collection_error":None,"source":"Winamax",
              "matches":entries,"outcomes":flat,"summary":summary}
-    OUT.parent.mkdir(parents=True,exist_ok=True)
-    tmp=OUT.with_suffix(".json.tmp"); tmp.write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding="utf-8"); tmp.replace(OUT)
+    write_payload(payload)
     print("COMPTEURS RÉELS DU JSON GLOBAL")
     for t in TARGETS: print(f"  {t}: {summary[t]}")
     print(f"OK: {len(flat)} cotes tarifées, {len(entries)} matchs -> {OUT}")
