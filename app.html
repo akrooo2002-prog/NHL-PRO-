@@ -2254,12 +2254,13 @@ function ligneParis(p,g,mk,index){
     ?p.winamaxOdds:cotesWinamaxPour(nom,g.winamaxMatchId);
   const targetPick={buteur:"Buteur",pointeur:"1 point ou plus",passeur:"1 passe ou plus"}[mk]||mk;
   const exact=wx.filter(o=>o.target===targetPick);
-  const shown=exact;
+  const ambiguous=exact.length>1;
+  const shown=exact.length===1?exact:[];
   const oddsBox=el("div","winamax-player-odds");
-  const exactLabel=exact.length?"COTE EXACTE DU PARI ANALYSÉ":"COTE EXACTE INDISPONIBLE";
+  const exactLabel=exact.length===1?"COTE EXACTE DU PARI ANALYSÉ":ambiguous?"COTES AMBIGUËS — NON UTILISÉES":"COTE EXACTE INDISPONIBLE";
   oddsBox.innerHTML='<div class="winamax-odds-title">'+exactLabel+' <span>MAJ '+esc(S.winamax&&S.winamax.updated_at?new Date(S.winamax.updated_at).toLocaleString("fr-FR"):"")+'</span></div>'
     +(shown.length?shown.map(o=>'<div class="winamax-odd-row"><span>'+esc(o.target)+' · '+esc(o.selection||"")+(o.value?' · 🔥 VALUE':"")+'<small>Modèle '+(o.modelProbability!=null?pcent(o.modelProbability):"—")+' · Marché '+(o.impliedProbability!=null?pcent(o.impliedProbability):"—")+' · EV '+(o.expectedValue!=null?(o.expectedValue>=0?"+":"")+(Number(o.expectedValue)*100).toFixed(1)+" %":"—")+'</small></span><b>'+Number(o.odds).toFixed(2)+'</b></div>').join("")
-    :'<div class="winamax-no-odds">Aucune cote Winamax exacte pour ce marché. Aucune cote de substitution n’est utilisée.</div>');
+    :ambiguous?'<div class="winamax-no-odds">Plusieurs prix existent pour ce même joueur et ce marché. Aucune cote n’est retenue ni utilisée dans les pronostics.</div>':'<div class="winamax-no-odds">Aucune cote Winamax exacte pour ce marché. Aucune cote de substitution n’est utilisée.</div>');
   if(shown.some(o=>o.oddsAnomaly)) oddsBox.appendChild(el("div","note","⚠️ Écart extrême entre le modèle et la cote : vérification nécessaire, ce n'est pas une preuve d'erreur Winamax."));
   card.appendChild(oddsBox);
   const why=el("div","bet-why",esc(data.why||"Aucune justification disponible."));
