@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 
 URL = "https://www.winamax.fr/paris-sportifs/"
 MATCH_ID = "72910094"
+MATCH_TITLE = "Montreal Canadiens - Columbus Blue Jackets"
 sent_frames, received_frames, sockets = [], [], []
 
 def clean(frame):
@@ -18,9 +19,12 @@ def main():
         context = browser.new_context(locale="fr-FR", timezone_id="Europe/Paris")
         context.add_init_script("""
           window.__diagSockets = [];
+          window.__diagSent = [];
           const NativeWebSocket = window.WebSocket;
           window.WebSocket = function(...args) {
             const ws = new NativeWebSocket(...args);
+            const nativeSend = ws.send.bind(ws);
+            ws.send = function(data) { window.__diagSent.push(String(data)); return nativeSend(data); };
             window.__diagSockets.push(ws);
             return ws;
           };
@@ -45,7 +49,13 @@ def main():
             print("CLICK_TARGET", json.dumps(target, ensure_ascii=False), flush=True)
             page.locator("a[href*=\""+MATCH_ID+"\"]").first.click(timeout=10000)
         else:
-            print("NO_MATCH_LINK_FOUND", flush=True)
+            print("NO_MATCH_LINK_FOUND: trying visible match text", flush=True)
+            try:
+                page.get_by_text(MATCH_TITLE, exact=False).first.click(timeout=15000)
+                print("CLICKED_VISIBLE_MATCH", flush=True)
+            except Exception as e:
+                print("VISIBLE_MATCH_CLICK_ERROR", repr(e), flush=True)
+        sent_frames.extend(page.evaluate("window.__diagSent || []"))
         page.wait_for_timeout(12000)
         print("FINAL_URL", page.url, "TITLE", page.title(), "SOCKETS", len(sockets), flush=True)
         browser.close()
@@ -74,7 +84,9 @@ def main():
     with open("winamax-market-discovery.json","w",encoding="utf-8") as f:
         json.dump({"links":links,"sockets":sockets,"sent":sent,"received_summaries":summaries,
                    "received_frames":received_frames},f,ensure_ascii=False,indent=2)
-    if not sent or not received:
-        raise SystemExit("No usable socket traffic captured")
+    if not received:
+        raise SystemExit("No incoming socket traffic captured")
+    if not sent:
+        print("WARNING: outgoing socket frames were not captured", flush=True)
 if __name__=="__main__":
     main()
