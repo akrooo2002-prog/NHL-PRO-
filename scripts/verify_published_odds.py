@@ -3,8 +3,14 @@
 import collections, json, sys, time, urllib.request
 
 BASE="https://refonte-apple-sports-pages.nhl-pro-site.pages.dev"
-TARGETS=["1 passe ou plus","2 passes ou plus","3 passes ou plus",
-         "1 point ou plus","2 points ou plus","3 points ou plus"]
+SUMMARY_TARGETS=["1 passe ou plus","2 passes ou plus","3 passes ou plus",
+                 "1 point ou plus","2 points ou plus","3 points ou plus"]
+ALL_TARGETS=SUMMARY_TARGETS+[
+    "Buteur","2 buts ou plus","3 buts ou plus",
+    "1er tiers-temps - Buteur","2e tiers-temps - Buteur","3e tiers-temps - Buteur",
+    "Buteur et son equipe gagne","Duo buteurs","Trio buteurs",
+    "Chaque joueur marque","Double chance buteur","Triple chance buteur"
+]
 
 def fetch(url, attempts=6):
     last=None
@@ -27,12 +33,12 @@ def main():
     outcomes=data.get("outcomes") or []
     summary=data.get("summary") or {}
     actual=collections.Counter(str(x.get("target")) for x in outcomes if isinstance(x,dict))
-    missing=[t for t in TARGETS if t not in summary]
+    missing=[t for t in SUMMARY_TARGETS if t not in summary]
     mismatches={t:{"published":int(summary.get(t,0) or 0),"actual":actual.get(t,0)}
-                for t in TARGETS if int(summary.get(t,0) or 0)!=actual.get(t,0)}
+                for t in SUMMARY_TARGETS if int(summary.get(t,0) or 0)!=actual.get(t,0)}
     if missing: raise RuntimeError("Published JSON missing target counters: "+", ".join(missing))
     if mismatches: raise RuntimeError("Published JSON counters differ from outcomes: "+json.dumps(mismatches,ensure_ascii=False))
-    empty=[t for t in TARGETS if actual.get(t,0)<=0]
+    empty=[t for t in ALL_TARGETS if actual.get(t,0)<=0]
     if empty: raise RuntimeError("Published JSON has zero priced selections for: "+", ".join(empty))
     if not outcomes: raise RuntimeError("Published JSON contains zero priced outcomes")
     matches=data.get("matches") or []
@@ -43,7 +49,7 @@ def main():
     print("PUBLISHED WINAMAX JSON VERIFIED")
     print("updated_at:",data.get("updated_at"),"collection_status:",status)
     print("matches:",len(matches),"priced_outcomes:",len(outcomes))
-    for target in TARGETS: print(f"{target}: {actual.get(target,0)}")
+    for target in ALL_TARGETS: print(f"{target}: {actual.get(target,0)}")
     if status=="stale":
         print("WARNING: published snapshot is intentionally preserved from the last successful Winamax collection.")
         print("last_attempt_at:",data.get("last_attempt_at"),"error:",data.get("collection_error"))
