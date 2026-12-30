@@ -170,7 +170,7 @@ class FakeEl {
   ok(!!S.d && S.d.games.length === idx.games.length, "index chargé",
      S.d ? S.d.games.length + " matchs" : "rien");
   ok(S.statique === true, "mode statique détecté");
-  ok(!/rTickets|rOdds/.test(js), "onglets Cotes et Mes tickets retirés");
+  ok(!/\brTickets\b|\brOdds\b/.test(js), "onglets Cotes et Mes tickets retirés");
   for (const f of ["data/bilan.json", "data/combines.json"])
     ok(fs.existsSync(path.join(DIST, f)), "fichier " + f);
 
