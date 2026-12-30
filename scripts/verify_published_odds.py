@@ -32,6 +32,8 @@ def main():
                 for t in TARGETS if int(summary.get(t,0) or 0)!=actual.get(t,0)}
     if missing: raise RuntimeError("Published JSON missing target counters: "+", ".join(missing))
     if mismatches: raise RuntimeError("Published JSON counters differ from outcomes: "+json.dumps(mismatches,ensure_ascii=False))
+    empty=[t for t in TARGETS if actual.get(t,0)<=0]
+    if empty: raise RuntimeError("Published JSON has zero priced selections for: "+", ".join(empty))
     if not outcomes: raise RuntimeError("Published JSON contains zero priced outcomes")
     matches=data.get("matches") or []
     if not matches: raise RuntimeError("Published JSON contains no match status records")
