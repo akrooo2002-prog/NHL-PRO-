@@ -837,7 +837,7 @@ async function chargerDonnees(){
   try{ S.d=await apiFetch("data/index.json",null,60000).then(r=>r.json()); }
   catch(e){ S.d=await apiFetch("data/analyse.json",null,60000).then(r=>r.json()); }
   // Cotes Winamax : cache statique séparé, jamais d'appel au bookmaker depuis le navigateur.
-  try{ S.winamax=await fetch("data/winamax_nhl_odds.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null); }
+  try{ S.winamax=await apiFetch("data/winamax_nhl_odds.json?t="+Date.now(),{cache:"no-store"},60000).then(r=>r.json()); }
   catch(e){ S.winamax=null; }
   S.jours={}; S.complets={};
   S.statique=!!S.d.statique;
