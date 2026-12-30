@@ -226,10 +226,29 @@ const BAREMES_DEF = {
 const jsRound = (x, nd) => { const f = Math.pow(10, nd === undefined ? 1 : nd); return Math.floor(x * f + 0.5) / f; };
 const clampGardien = (x) => Math.max(0.5, Math.min(1.8, x));
 function poissonGeq(lam, k) {
+  if (k <= 0) return 1;
   if (lam <= 0) return 0;
-  let s2 = 0, t = Math.exp(-lam);
-  for (let i = 0; i < k; i++) { s2 += t; t *= lam / (i + 1); }
-  return Math.max(0, 1 - s2);
+  if (lam < k) {
+    let term = Math.exp(-lam + k * Math.log(lam) - logGamma(k + 1));
+    let total = term, i = k;
+    for (let n = 0; n < 100000; n++) {
+      i += 1; term *= lam / i; total += term;
+      if (term <= total * 1e-15) break;
+    }
+    return Math.min(1, Math.max(0, total));
+  }
+  let cdf = Math.exp(-lam), term = cdf;
+  for (let i = 1; i < k; i++) { term *= lam / i; cdf += term; }
+  return Math.min(1, Math.max(0, 1 - cdf));
+}
+function logGamma(z) {
+  const c = [676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if (z < 0.5) return Math.log(Math.PI) - Math.log(Math.sin(Math.PI * z)) - logGamma(1-z);
+  z -= 1;
+  let x = 0.99999999999980993;
+  for (let i=0;i<c.length;i++) x += c[i]/(z+i+1);
+  const t=z+c.length-0.5;
+  return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x);
 }
 const etoilesDe = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 // même étiquette que le moteur : ✅ SÛR (top 2 + indice ≥ 70), 🔥 VALUE (3 derniers
