@@ -314,7 +314,7 @@ def _rows_from_catalog(match_id, cat):
         # Ce fallback evite de perdre ces marches si Winamax modifie le libelle.
         market_id = b.get("marketId")
         special = str(b.get("specialBetValue") or "")
-        tier = re.search(r"(?:total|value)\\s*=\\s*([123])", special, re.I)
+        tier = re.search(r"(?:total|value)\s*=\s*([123])", special, re.I)
         if not target and market_id in (9267, 969) and tier:
             n = tier.group(1)
             target = ({"1": "1 passe ou plus", "2": "2 passes ou plus",
