@@ -314,7 +314,7 @@ jobs:
           fi
 
       - name: Vérifier les données réellement publiées sur Cloudflare Pages
-        if: success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+        if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
         run: |
           python3 - <<'PY'
           import json, time, urllib.request
@@ -350,6 +350,7 @@ jobs:
           except Exception as e:
               print("NHL snapshot not yet published on this pass (daily collector may still be committing):",e)
           PY
+          python3 scripts/verify_published_odds.py
 
       # contrôle non bloquant : les gardiens en direct répondent-ils sur le site ?
       - name: Contrôle des gardiens en direct
