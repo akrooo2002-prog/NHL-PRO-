@@ -1,3 +1,6 @@
+import os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 import unittest
 from unittest.mock import patch
 import fetch_pronos
