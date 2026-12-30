@@ -151,7 +151,7 @@ class FakeEl {
           let b = ""; r.on("data", d => b += d);
           r.on("end", () => {
             if (r.status >= 400) return rej(new Error("HTTP " + r.status + " sur " + u));
-            res({ status: r.status, json: () => Promise.resolve(JSON.parse(b)) });
+            res({ status: r.status, ok: r.status >= 200 && r.status < 300, json: () => Promise.resolve(JSON.parse(b)) });
           });
         });
         rq.on("error", rej);
