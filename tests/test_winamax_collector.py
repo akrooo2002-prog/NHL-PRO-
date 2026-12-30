@@ -68,6 +68,42 @@ def test_existing_markets_are_preserved():
     assert all(sum(r["target"]==t for r in rows)==1 for t in TARGETS)
     print("[OK] les six marchés réparés coexistent avec Buteur")
 
+
+
+def test_duo_trio_and_one_plus_markets_are_preserved():
+    bets={}; outcomes={}; odds={}; oid=200
+    samples=[
+        ("Buteur", "Buteurs", 968, "Cole Caufield"),
+        ("Duo Buteurs - Cole Caufield + Nick Suzuki", "Buteurs", 970, "Plus de 1,5"),
+        ("Trio Buteurs - Cole Caufield + Nick Suzuki + Matthew Knies", "Buteurs", 971, "Plus de 2,5"),
+        ("Double chance buteur", "Buteurs", 972, "Nick Suzuki ou Cole Caufield"),
+        ("Triple chance buteur", "Buteurs", 973, "Nick Suzuki ou Cole Caufield ou Matthew Knies"),
+        ("Chaque joueur marque", "Buteurs", 974, "Cole Caufield et Nick Suzuki"),
+        ("Buteur et son équipe gagne", "Buteurs", 975, "Cole Caufield"),
+        ("1er tiers-temps - Buteur", "Buteurs", 976, "Cole Caufield"),
+    ]
+    for title,category,market,label in samples:
+        bets[str(oid)]={"matchId":"123","marketId":market,"betTypeName":title,
+            "betTypeCategory":category,"betId":oid,"outcomes":[oid]}
+        outcomes[str(oid)]={"label":label,"playerId":oid,"available":True}
+        odds[str(oid)]=3.25
+        oid+=1
+    raw={"matches":{"123":{"matchId":"123","title":"Match test"}},"bets":bets,
+         "outcomes":outcomes,"odds":odds}
+    history=_rows_from_catalog("123",raw)
+    six=parse(raw,{"match_id":"123"})
+    merged=merge_six_markets(dedupe(history),six)
+    targets={r["target"] for r in merged}
+    assert "Duo buteurs" in targets,targets
+    assert "Trio buteurs" in targets,targets
+    assert "Double chance buteur" in targets,targets
+    assert "Triple chance buteur" in targets,targets
+    assert "Chaque joueur marque" in targets,targets
+    assert "Buteur et son equipe gagne" in targets,targets
+    assert "1er tiers-temps - Buteur" in targets,targets
+    assert sum(r["target"]=="Buteur" for r in merged)==1
+    print("[OK] Duo/Trio et marchés historiques conservés par la fusion")
+
 if __name__=="__main__":
-    test_six_markets(); test_no_price_no_fake(); test_decode(); test_existing_markets_are_preserved()
+    test_six_markets(); test_no_price_no_fake(); test_decode(); test_existing_markets_are_preserved(); test_duo_trio_and_one_plus_markets_are_preserved()
     print("[TOUS LES TESTS OFFLINE PASSENT]")
