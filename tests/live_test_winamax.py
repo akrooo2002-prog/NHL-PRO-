@@ -1,6 +1,3 @@
-import os, sys
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
 #!/usr/bin/env python3
 """Live acceptance test: 3 independent Playwright sessions against production collector."""
 import json, os, sys, time
@@ -54,10 +51,28 @@ def main():
     print("Match testé:",meta.get("match_id"),meta.get("title"),flush=True)
 
     for trial in range(1,4):
+        if trial > 1:
+            time.sleep(10)  # cooldown entre deux sessions navigateur distinctes
         c=Collector()
         try:
-            entries=c.collect([meta],{},os.path.join(RAW,f"trial_{trial}"))
-            e=entries[0]
+            try:
+                # Répéter la séquence réelle de production dans chaque session fraîche.
+                session_metas=c.list_matches()
+                current=next((m for m in session_metas if str(m.get("match_id"))==str(meta["match_id"])),None)
+                if not current:
+                    raise RuntimeError("Match absent du catalogue de cette session fraîche")
+                entries=c.collect([current],{},os.path.join(RAW,f"trial_{trial}"))
+                e=entries[0]
+            except Exception as exc:
+                raw_trial=os.path.join(RAW,f"trial_{trial}")
+                os.makedirs(raw_trial,exist_ok=True)
+                with open(os.path.join(raw_trial,"session_error.json"),"w",encoding="utf-8") as fh:
+                    json.dump({"match_id":meta["match_id"],"error":type(exc).__name__+": "+str(exc),
+                               "websocket_urls":getattr(c,"ws_urls",[]),
+                               "frames_received":len(getattr(c,"frames",[])),
+                               "frame_samples":[str(x)[:1200] for x in getattr(c,"frames",[])[-8:]]},
+                              fh,ensure_ascii=False,indent=2)
+                e={"markets_status":"session_failed","counts":{},"error":type(exc).__name__+": "+str(exc)}
         finally:
             c.close()
         counts=e.get("counts") or {}
