@@ -253,8 +253,8 @@ jobs:
         run: |
           set -e
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::notice::Cloudflare credentials missing; Worker deployment skipped."
-            exit 0
+            echo "::error::Cloudflare credentials missing; refusing to report a successful Worker deployment."
+            exit 1
           fi
           npx -y wrangler@4 deploy --config worker/wrangler.toml
 
@@ -267,8 +267,8 @@ jobs:
         run: |
           set -e
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::notice::Cloudflare Pages non configuré : secrets manquants. rien n'est publié."
-            exit 0
+            echo "::error::Cloudflare credentials missing; refusing to report a successful Pages deployment."
+            exit 1
           fi
           cat > dist/_redirects <<'EOF'
           /telegram https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/telegram 200
