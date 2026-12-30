@@ -317,6 +317,7 @@ jobs:
           /live https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/live 200
           /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
           /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
+          /odds https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/odds 200
           EOF
           # Crée le projet Pages au premier déploiement ; s'il existe déjà, poursuit.
           npx -y wrangler@4 pages project create nhl-pro-site --production-branch=main || echo "Projet Pages déjà créé ou création à vérifier."
