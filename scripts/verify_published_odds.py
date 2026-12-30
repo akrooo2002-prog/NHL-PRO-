@@ -3,8 +3,8 @@
 import collections, json, sys, time, urllib.request
 
 BASE="https://refonte-apple-sports-pages.nhl-pro-site.pages.dev"
-TARGETS=["1 but ou plus","2 buts ou plus","3 buts ou plus",
-         "1 passe ou plus","2 passes ou plus","3 passes ou plus"]
+TARGETS=["1 passe ou plus","2 passes ou plus","3 passes ou plus",
+         "1 point ou plus","2 points ou plus","3 points ou plus"]
 
 def fetch(url, attempts=6):
     last=None
