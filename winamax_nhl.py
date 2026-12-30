@@ -304,11 +304,26 @@ def _rows_from_catalog(match_id, cat):
     for b in bets.values():
         if not isinstance(b, dict) or str(b.get("matchId")) != mid:
             continue
-        title = b.get("betTitle") or b.get("betTypeName") or ""
+        # Winamax fournit betTypeName comme libelle canonique de la grille
+        # complete match:<id>. betTitle peut etre un titre d'affichage generique.
+        title = b.get("betTypeName") or b.get("betTitle") or ""
         category = b.get("betTypeCategory") or ""
         target = _target_of(title)
+        # Identifiants confirmes par les captures reelles du ZIP de diagnostic :
+        # 969 = points joueur, 9267 = passes decisives joueur.
+        # Ce fallback evite de perdre ces marches si Winamax modifie le libelle.
+        market_id = b.get("marketId")
+        special = str(b.get("specialBetValue") or "")
+        tier = re.search(r"(?:total|value)\\s*=\\s*([123])", special, re.I)
+        if not target and market_id in (9267, 969) and tier:
+            n = tier.group(1)
+            target = ({"1": "1 passe ou plus", "2": "2 passes ou plus",
+                       "3": "3 passes ou plus"}[n] if market_id == 9267 else
+                      {"1": "1 point ou plus", "2": "2 points ou plus",
+                       "3": "3 points ou plus"}[n])
         is_player = (
             category in ("Stats joueurs", "Buteurs")
+            or market_id in (9267, 969)
             or any((outs.get(str(oid)) or {}).get("playerId") is not None
                    for oid in (b.get("outcomes") or []))
         )
