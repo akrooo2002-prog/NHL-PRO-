@@ -2224,13 +2224,24 @@ function nomJoueur(p){
   const n=String((p&&(p.name||p.fullName||p.playerName))||"").trim();
   return n || (p&&p.id ? "Joueur NHL #"+p.id : "Nom indisponible");
 }
-function cotesWinamaxPour(nom,matchId){
-  const norm=s=>String(s||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z ]/g," ").replace(/\\s+/g," ").trim();
+function cotesWinamaxPour(nom,matchId,nomsMatch){
+  const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9 ]/g," ").trim().split(/\s+/).filter(Boolean);
   if(!S.winamax||!Array.isArray(S.winamax.outcomes)) return [];
-  const n=norm(nom);
-  if(!n) return [];
-  return S.winamax.outcomes.filter(o=>o.odds!=null && Number(o.odds)>1 && o.available!==false && norm(o.player)===n
-    &&(!matchId||String(o.match_id)===String(matchId))).slice(0,30);
+  const full=norm(nom);
+  if(!full.length) return [];
+  const match=label=>{
+    const a=norm(label), b=full;
+    if(a.join(" ")===b.join(" ")) return true;
+    if(a.length>=2 && b.length>=2 && a[a.length-1]===b[b.length-1]
+      && (a[0]===b[0] || (a[0].length===1 && b[0].startsWith(a[0])))) return true;
+    if(a.length===1 && b.length>=2 && a[0]===b[b.length-1]){
+      const occurrences=(nomsMatch||[]).filter(x=>{const t=norm(x);return t.length && t[t.length-1]===a[0];});
+      return occurrences.length===1;
+    }
+    return false;
+  };
+  return S.winamax.outcomes.filter(o=>o.odds!=null && Number(o.odds)>1 && o.available!==false
+    && match(o.player) && (!matchId||String(o.match_id)===String(matchId))).slice(0,30);
 }
 function ligneParis(p,g,mk,index){
   const away=p.abbr===g.away, data=p[mk], nom=nomJoueur(p);
@@ -2251,7 +2262,7 @@ function ligneParis(p,g,mk,index){
   card.appendChild(metrics);
   card.appendChild(el("div","bet-summary",esc(court(p,mk))));
   const wx=Array.isArray(p.winamaxOdds)&&p.winamaxOdds.length
-    ?p.winamaxOdds:cotesWinamaxPour(nom,g.winamaxMatchId);
+    ?p.winamaxOdds:cotesWinamaxPour(nom,g.winamaxMatchId,(g.players||[]).map(x=>nomJoueur(x)));
   const targetPick={buteur:"Buteur",pointeur:"1 point ou plus",passeur:"1 passe ou plus",doubleButeur:"2 buts ou plus",tripleButeur:"3 buts ou plus",doublePointeur:"2 points ou plus",triplePointeur:"3 points ou plus",outsiderButeur:"Buteur",outsiderPointeur:"1 point ou plus",outsiderPasseur:"1 passe ou plus"}[mk]||mk;
   const exact=wx.filter(o=>o.target===targetPick);
   const ambiguous=exact.length>1;
