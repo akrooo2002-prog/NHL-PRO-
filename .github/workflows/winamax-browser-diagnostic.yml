@@ -66,6 +66,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: winamax-browser-${{ matrix.runner }}-${{ github.run_id }}
-          path: winamax-browser-diagnostic.json
+          path: |
+            winamax-browser-diagnostic.json
+            winamax-integrated-test.json
           if-no-files-found: ignore
           retention-days: 7
