@@ -2,9 +2,10 @@
 """Live acceptance test: 3 independent Playwright sessions against production collector."""
 import json, os, sys, time
 from datetime import datetime, timezone
-from winamax_collector import Collector, TARGETS
 
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from winamax_collector import Collector, TARGETS  # noqa: E402
 PROOF=os.path.join(ROOT,"preuves","live_winamax_acceptance.json")
 RAW=os.path.join(ROOT,"raw_runs","live_acceptance")
 os.makedirs(os.path.dirname(PROOF),exist_ok=True)
