@@ -2079,7 +2079,9 @@ export default {
         const targetDate = jourDefaut(d);
         const picks = fluxPick(targetDate, await jourAdapte(targetDate, d));
         const gardiens = await fluxGardien("", d);
-        const recap = await bilanJour(decJour(date, -1));
+        const utcToday = new Date().toISOString().slice(0, 10);
+        const recapDate = dates(d).filter(x => x < utcToday).pop() || decJour(targetDate, -1);
+        const recap = await bilanJour(recapDate);
         const chats = OWNER().split(",").map(x => x.trim()).filter(Boolean);
         if (!chats.length) throw new Error("TELEGRAM_OWNER_ID absent : envoi automatique impossible");
         for (const chat of chats) {
