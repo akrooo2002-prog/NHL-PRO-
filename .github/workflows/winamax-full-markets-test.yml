@@ -1,0 +1,27 @@
+name: Winamax full match markets test
+
+on:
+  push:
+    branches:
+      - feature/winamax-full-match-markets
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-markets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright
+        run: |
+          python -m pip install 'playwright>=1.44,<2'
+          python -m playwright install --with-deps chromium
+      - name: Test full Winamax match grid
+        run: |
+          PYTHONPATH=. python diag/test_winamax_full_markets.py
