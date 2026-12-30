@@ -181,8 +181,9 @@ def _cote_winamax_jambe(g, mk, joueurs):
     candidats = []
     if len(joueurs) == 1:
         for row in joueurs[0].get("winamaxOdds") or []:
-            if row.get("target") == cible and isinstance(row.get("odds"), (int, float)) and
-                    not isinstance(row.get("odds"), bool) and row.get("odds") > 1 and row.get("available") is not False:
+            if (row.get("target") == cible and isinstance(row.get("odds"), (int, float))
+                    and not isinstance(row.get("odds"), bool) and row.get("odds") > 1
+                    and row.get("available") is not False):
                 candidats.append(row)
     else:
         import re
@@ -203,8 +204,9 @@ def _cote_winamax_jambe(g, mk, joueurs):
             return hits[0] if len(hits) == 1 else None
         wanted = {str(p.get("id")) for p in joueurs}
         for row in g.get("winamaxMarkets") or []:
-            if row.get("target") != cible or not isinstance(row.get("odds"), (int, float)) or
-                    isinstance(row.get("odds"), bool) or row.get("odds") <= 1 or row.get("available") is False:
+            if (row.get("target") != cible or not isinstance(row.get("odds"), (int, float))
+                    or isinstance(row.get("odds"), bool) or row.get("odds") <= 1
+                    or row.get("available") is False):
                 continue
             parts = re.split(r"\s+(?:ou|et)\s+|\s*\+\s*", str(row.get("player") or ""), flags=re.I)
             found = [resout_abrege(x.strip()) for x in parts if x.strip()]
