@@ -273,7 +273,6 @@ jobs:
 
       - name: Contrôle de santé du Worker API
         if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
-        continue-on-error: true
         run: |
           set +e
           for i in $(seq 1 8); do
@@ -282,9 +281,8 @@ jobs:
             sleep 5
           done
           if [ ! -s /tmp/worker-health.json ]; then
-            echo "::warning::Worker healthz unreachable after deployment."
-            echo "- ⚠️ Worker healthz unreachable; verify deployment and Cloudflare routes." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            echo "::error::Worker healthz unreachable after deployment."
+            exit 1
           fi
           python3 - <<'PY'
           import json,sys
