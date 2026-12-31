@@ -123,7 +123,6 @@ jobs:
           node test_static.js dist
           printf '{"api":"https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"}\\n' > dist/config.json
           cat > dist/_redirects <<'EOF'
-          /collecter https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/collecter 200
           /live https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/live 200
           /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
           /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
