@@ -134,8 +134,9 @@ class Collector:
                 self.wait_open()
             rid=str(uuid.uuid4()); start=len(self.frames)
             sent=self.page.evaluate("""([route,rid])=>{
-              const open=window.__wsList.filter(x=>x.readyState===1);
-              const w=open.length?open[open.length-1]:null;
+              // Utiliser le premier socket ouvert, comme le collecteur de référence validé.
+              // Le dernier socket peut être une connexion secondaire sans abonnement Socket.IO.
+              const w=window.__wsList.find(x=>x.readyState===1)||null;
               if(!w)return false;
               w.send('42'+JSON.stringify(['m',{route,requestId:rid,language:'FR'}]));
               return true
@@ -147,7 +148,7 @@ class Collector:
                     continue
                 raise RuntimeError("WebSocket fermé avant envoi "+route)
             merged={k:{} for k in ("bets","outcomes","odds","matches","competitors","players","tournaments")}
-            seen=0; last=0; pos=start; deadline=time.monotonic()+20
+            seen=0; last=0; pos=start; deadline=time.monotonic()+45
             while time.monotonic()<deadline:
                 new=self.frames[pos:]; pos=len(self.frames)
                 for frame in new:
