@@ -1,0 +1,10 @@
+const fs=require("fs"),vm=require("vm");
+const src=fs.readFileSync("worker/telegram.js","utf8");
+const a=src.indexOf("function poissonGeq("), b=src.indexOf("const etoilesDe",a);
+if(a<0||b<0) throw new Error("Poisson helper not found");
+const code=src.slice(a,b)+";globalThis.result=poissonGeq(1e-8,2);globalThis.result3=poissonGeq(1e-8,3);";
+const ctx={Math};vm.runInNewContext(code,ctx);
+let series=0;for(let i=2;i<12;i++){let fact=1;for(let j=2;j<=i;j++)fact*=j;series+=(1e-8)**i/fact;}const expected=Math.exp(-1e-8)*series;
+if(!(ctx.result>0) || Math.abs(ctx.result-expected)/expected>1e-12) throw new Error("rare Poisson tail inaccurate: "+ctx.result);
+if(!(ctx.result3>0)) throw new Error("3+ rare tail rounded to zero");
+console.log("Worker Poisson rare-tail PASS");
