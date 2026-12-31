@@ -289,9 +289,8 @@ jobs:
           p=json.load(open("/tmp/worker-health.json"))
           missing=[k for k in ("ok","githubDispatchConfigured","refreshRateLimitConfigured","sgoApiKeyConfigured") if not p.get(k)]
           if missing:
-              print("Worker deployed but missing required secret(s):",", ".join(missing))
-              with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
-                  f.write("- ⚠️ Worker deployed, but missing secret configuration: "+", ".join(missing)+".\n")
+              print("Worker deployed but missing required secret(s):", ", ".join(missing))
+              sys.exit(1)
           else:
               print("Worker health PASS:",p.get("dataSource"))
               with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
