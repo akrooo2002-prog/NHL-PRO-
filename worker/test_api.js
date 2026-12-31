@@ -25,7 +25,7 @@ const GARDIENS = {
 };
 const env = { SGO_API_KEY: "TEST-SGO", GITHUB_PAT: "TEST-GH", GARDIENS };
 const tmp = path.join(os.tmpdir(), "nhl-pro-api-test.mjs");
-fs.copyFileSync(path.join(__dirname, "worker/api.js"), tmp);
+fs.copyFileSync(path.join(__dirname, "api.js"), tmp);
 
 (async () => {
   const worker = (await import("file://" + tmp)).default;
