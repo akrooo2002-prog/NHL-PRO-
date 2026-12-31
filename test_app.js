@@ -39,9 +39,25 @@ class FakeEl {
     this.style = { set cssText(v) {}, get cssText() { return ""; } };
     this.onclick = this.oninput = this.onchange = this.onerror = null;
     this.parentNode = null;
+    this.addEventListener = () => {};
+    this.removeEventListener = () => {};
+    this.dispatchEvent = () => true;
+    this.focus = () => {};
+    this.blur = () => {};
+    this.scrollIntoView = () => {};
     const self = this;
-    this.classList = { add(c) { self.className += " " + c; }, remove(c) { self.className = self.className.replace(c, "").trim(); },
-                       contains(c) { return self.className.includes(c); } };
+    this.classList = {
+      add(c) { if (!self.className.split(/\\s+/).includes(c)) self.className += " " + c; },
+      remove(c) { self.className = self.className.split(/\\s+/).filter(x => x && x !== c).join(" "); },
+      contains(c) { return self.className.split(/\\s+/).includes(c); },
+      toggle(c, force) {
+        const has = self.className.split(/\\s+/).includes(c);
+        const add = force === undefined ? !has : !!force;
+        if (add && !has) self.className += " " + c;
+        if (!add && has) self.className = self.className.split(/\\s+/).filter(x => x && x !== c).join(" ");
+        return add;
+      }
+    };
   }
   set innerHTML(v) {
     const h = String(v);
@@ -91,9 +107,12 @@ const sandbox = {
   document: {
     body,
     head: new FakeEl("head"),
-    getElementById: () => null,
+    getElementById(id) { const s = "#" + id; registry[s] = registry[s] || new FakeEl("div"); return registry[s]; },
     createElement: t => new FakeEl(t),
     querySelector(s) { registry[s] = registry[s] || new FakeEl("div"); return registry[s]; },
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    removeEventListener: () => {},
   },
   localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
   fetch(url, opt) {
