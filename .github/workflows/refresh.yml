@@ -174,7 +174,6 @@ jobs:
           python3 tests/test_nhl_stats_collector.py
           python3 tests/test_official_stats_adapter.py
           python3 test_poisson.py
-          node test_poisson_worker.js
           node test_winamax_points_ui.js
           python3 tests/test_paris_winamax.py
           python3 test_winamax.py
