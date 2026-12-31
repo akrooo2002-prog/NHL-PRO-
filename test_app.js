@@ -90,6 +90,7 @@ const sandbox = {
   console,
   document: {
     body,
+    head: new FakeEl("head"),
     createElement: t => new FakeEl(t),
     querySelector(s) { registry[s] = registry[s] || new FakeEl("div"); return registry[s]; },
   },
