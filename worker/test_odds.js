@@ -1,4 +1,4 @@
-// Regression tests for the SportsGameOdds route in worker.js.
+// Regression tests for the SportsGameOdds route in the NHL PRO API Worker.
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
@@ -18,7 +18,7 @@ global.fetch = async (url, opts = {}) => {
 };
 
 (async () => {
-  const src = fs.readFileSync(path.join(__dirname, "telegram.js"), "utf8");
+  const src = fs.readFileSync(path.join(__dirname, "api.js"), "utf8");
   const tmp = path.join(os.tmpdir(), "nhl-worker-odds-test.mjs");
   fs.writeFileSync(tmp, src);
   const worker = (await import(pathToFileURL(tmp).href + "?test=" + Date.now())).default;
