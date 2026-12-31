@@ -1,0 +1,57 @@
+name: refresh-official-nhl-stats
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "nhl_stats_collector.py"
+      - ".github/workflows/nhl-stats.yml"
+  schedule:
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: official-nhl-stats
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Collect official NHL stats
+        run: python nhl_stats_collector.py --rosters --output data/nhl_stats.json
+      - name: Validate counts and app map
+        run: |
+          python - <<'PY'
+          import json
+          p=json.load(open("data/nhl_stats.json",encoding="utf-8"))
+          c=p["counts"]
+          assert c["skaters"] == c["skaters_summary_total"] == c["skaters_realtime_total"] > 0, c
+          assert c["goalies"] == c["goalies_total"] > 0, c
+          assert c["teams"] == c["teams_total"] == 32, c
+          assert c["standings"] >= 30, c
+          assert len(p["app_map"]) == c["skaters"], (len(p["app_map"]),c)
+          assert len(p.get("rosters",{})) == 32, len(p.get("rosters",{}))
+          assert not [team for team, roster in p["rosters"].items() if isinstance(roster,dict) and "error" in roster], p["rosters"]
+          assert p["source"].startswith("NHL official"), p["source"]
+          print("VALIDATED",c)
+          PY
+      - name: Upload diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: nhl-stats-${{ github.run_id }}
+          path: data/nhl_stats.json
+          retention-days: 30
+      - name: Commit refreshed data
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f data/nhl_stats.json
+          if git diff --cached --quiet; then echo "No stats changes"; else git commit -m "stats: refresh official NHL data"; git push; fi
