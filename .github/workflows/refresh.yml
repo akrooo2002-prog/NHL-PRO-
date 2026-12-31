@@ -220,19 +220,15 @@ jobs:
             node --check "$script"
           done
           node worker/test_odds.js
-          node worker/test_scheduled.js
           node worker/test_data_source.js
-          node worker/test_access_control.js
-          node --check worker/telegram.js
+          node --check worker/api.js
+          node worker/test_api.js
           npx -y wrangler@4 deploy --dry-run --config worker/wrangler.toml
 
       - name: Construction du dossier statique
         run: |
           python3 build_static.py dist
           node test_static.js dist
-          node test_telegram.js
-          node test_worker.js
-          node worker/test_worker.js
           python3 audit_public_artifact.py dist
           # Audit fonctionnel complet de l'app servie en HTTP (comparaison Python/JS,
           # podiums, gardiens, absences, données gzip et routes serveur).
@@ -254,16 +250,15 @@ jobs:
           # adresse du proxy Live / Rafraîchir :
           #   · functions Netlify même origine ("/") par défaut ;
           #   · ou Worker Cloudflare si la variable WORKER_URL est définie.
-          WORKER_URL="https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"
+          WORKER_URL="https://nhl-pro-api.akro-nhl-pronos.workers.dev"
           printf '{"api":"%s"}\n' "$WORKER_URL" > dist/config.json
           echo "config.json -> $WORKER_URL"
           test -f dist/data/index.json
           test -f dist/app.html
           test -f dist/sw.js
 
-      # Le Worker Telegram et son cron doivent être déployés avec le site :
-      # sans cette étape, le code automatique reste uniquement dans GitHub.
-      - name: Publication du Worker Telegram et activation du cron
+      # Le Worker API sert les cotes SGO, le live NHL et le déclenchement du refresh.
+      - name: Publication du Worker API NHL PRO
         if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -276,13 +271,13 @@ jobs:
           fi
           npx -y wrangler@4 deploy --config worker/wrangler.toml
 
-      - name: Contrôle des secrets non sensibles du Worker
+      - name: Contrôle de santé du Worker API
         if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
         continue-on-error: true
         run: |
           set +e
           for i in $(seq 1 8); do
-            curl -fsS https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz -o /tmp/worker-health.json
+            curl -fsS https://nhl-pro-api.akro-nhl-pronos.workers.dev/healthz -o /tmp/worker-health.json
             [ $? -eq 0 ] && break
             sleep 5
           done
@@ -294,7 +289,7 @@ jobs:
           python3 - <<'PY'
           import json,sys
           p=json.load(open("/tmp/worker-health.json"))
-          missing=[k for k in ("bot","ownerAllowlistConfigured","githubDispatchConfigured","webhookSecretConfigured","refreshRateLimitConfigured","sgoApiKeyConfigured") if not p.get(k)]
+          missing=[k for k in ("ok","githubDispatchConfigured","refreshRateLimitConfigured","sgoApiKeyConfigured") if not p.get(k)]
           if missing:
               print("Worker deployed but missing required secret(s):",", ".join(missing))
               with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
@@ -302,7 +297,7 @@ jobs:
           else:
               print("Worker health PASS:",p.get("dataSource"))
               with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
-                  f.write("- ✅ Worker token, owner allowlist, webhook, refresh cooldown and SGO API key configured.\n")
+                  f.write("- ✅ NHL PRO API, refresh cooldown and SGO API key configured.\n")
           PY
 
       # Le site est publié sur Cloudflare Pages. Aucune clé n'entre dans les fichiers publiés.
@@ -318,12 +313,10 @@ jobs:
             exit 1
           fi
           cat > dist/_redirects <<'EOF'
-          /telegram https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/telegram 200
-          /collecter https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/collecter 200
-          /live https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/live 200
-          /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
-          /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
-          /odds https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/odds 200
+          /live https://nhl-pro-api.akro-nhl-pronos.workers.dev/live 200
+          /refresh https://nhl-pro-api.akro-nhl-pronos.workers.dev/refresh 200
+          /healthz https://nhl-pro-api.akro-nhl-pronos.workers.dev/healthz 200
+          /odds https://nhl-pro-api.akro-nhl-pronos.workers.dev/odds 200
           EOF
           # Crée le projet Pages au premier déploiement ; s'il existe déjà, poursuit.
           npx -y wrangler@4 pages project create nhl-pro-site --production-branch=main || echo "Projet Pages déjà créé ou création à vérifier."
@@ -350,10 +343,10 @@ jobs:
                       last=e; time.sleep(5)
               raise SystemExit(f"Cloudflare Pages data unavailable at {path}: {last}")
           health=get("/healthz")
-          required=["ok","bot","ownerAllowlistConfigured","githubDispatchConfigured","webhookSecretConfigured","refreshRateLimitConfigured","sgoApiKeyConfigured"]
+          required=["ok","githubDispatchConfigured","refreshRateLimitConfigured","sgoApiKeyConfigured"]
           missing=[k for k in required if not health.get(k)]
-          assert not missing, f"Telegram Worker health/configuration incomplete: {missing} :: {health}"
-          print("TELEGRAM WORKER HEALTH PASS",health)
+          assert not missing, f"NHL PRO API health/configuration incomplete: {missing} :: {health}"
+          print("NHL PRO API HEALTH PASS",health)
           sgo=get("/odds")
           assert sgo.get("configured") and sgo.get("success") and sgo.get("events"), f"SportsGameOdds live endpoint unavailable: {sgo}"
           print("SPORTSGAMEODDS LIVE PASS",{"events":len(sgo["events"]),"fetchedAt":sgo.get("fetchedAt")})
