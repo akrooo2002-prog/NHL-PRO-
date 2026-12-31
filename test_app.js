@@ -124,7 +124,7 @@ const sandbox = {
     if (!fs.existsSync(p)) return Promise.reject(new Error("absent: " + url));
     return Promise.resolve({ json: () => Promise.resolve(JSON.parse(fs.readFileSync(p, "utf-8"))) });
   },
-  URL, Blob: class { }, setTimeout, clearTimeout, Math, Number, String, Object, Array, JSON, Date, Promise, isNaN,
+  URL, Blob: class { }, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {}, Math, Number, String, Object, Array, JSON, Date, Promise, isNaN,
 };
 sandbox.window = sandbox; sandbox.globalThis = sandbox; sandbox.scrollTo = () => { };
 vm.createContext(sandbox);
