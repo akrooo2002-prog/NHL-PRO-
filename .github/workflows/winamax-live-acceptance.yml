@@ -1,0 +1,47 @@
+name: Winamax live acceptance (3 fresh sessions)
+on:
+  push:
+    branches:
+      - fix/official-nhl-stats-and-points-odds
+    paths:
+      - "winamax_collector.py"
+      - "winamax_nhl.py"
+      - "tests/live_test_winamax.py"
+      - ".github/workflows/winamax-live-acceptance.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # Le test live partage le même verrou que le scraping principal.
+  group: winamax-live-collector
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Offline parser regression tests
+        run: python tests/test_winamax_collector.py
+      - name: Install Playwright Chromium
+        run: |
+          python -m pip install 'playwright>=1.44,<2'
+          python -m playwright install --with-deps chromium
+      - name: Three fresh live Winamax sessions
+        continue-on-error: true  # A 403 on GitHub runner is archived, not allowed to block site publication.
+        run: python tests/live_test_winamax.py
+      - name: Preserve raw WebSocket responses and proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winamax-live-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            preuves/live_winamax_acceptance.json
+            raw_runs/live_acceptance/
+          if-no-files-found: warn
+          retention-days: 30
