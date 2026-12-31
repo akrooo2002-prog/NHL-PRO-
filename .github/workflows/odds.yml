@@ -87,7 +87,7 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Construire et publier les cotes sur Cloudflare Pages
+      - name: Construire et valider les cotes Winamax (sans publication)
         if: steps.commit.outputs.changed == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -121,14 +121,11 @@ jobs:
           python3 audit_calibration.py --min-train 100 --min-test 30
           python3 build_static.py dist
           node test_static.js dist
-          printf '{"api":"https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"}\\n' > dist/config.json
+          printf '{"api":"https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"}\n' > dist/config.json
           cat > dist/_redirects <<'EOF'
-          /telegram https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/telegram 200
-          /collecter https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/collecter 200
           /live https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/live 200
           /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
           /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
           EOF
           sed -i "s|__SW_VERSION__|nhl-odds-$GITHUB_RUN_ID|" dist/sw.js
-          npx -y wrangler@4 pages deploy dist --project-name=nhl-pro-site --branch=main
-          npx -y wrangler@4 pages deploy dist --project-name=nhl-pro-site --branch=refonte/apple-sports-pages
+          echo "Build Winamax validé. La publication Cloudflare est réservée au workflow global après validation complète NHL PRO."
