@@ -14,7 +14,7 @@ global.fetch = async (url, opts = {}) => {
   calls.push({ target, opts });
   if (target.includes("sportsgameodds.com")) return new Response(JSON.stringify({ success: true, data: [{ id: "event-1" }] }), { status: 200 });
   if (target.includes("api-web.nhle.com")) return new Response(JSON.stringify({ games: [{ id: 1 }] }), { status: 200 });
-  if (target.includes("api.github.com")) return new Response("", { status: 204 });
+  if (target.includes("api.github.com")) return new Response(null, { status: 204 });
   throw new Error("Unexpected fetch " + target);
 };
 
