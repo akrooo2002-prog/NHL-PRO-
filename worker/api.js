@@ -1,4 +1,4 @@
-// NHL PRO public API Worker — no Telegram bot or scheduled messaging.
+// NHL PRO public API Worker.
 const DATA = "https://refonte-apple-sports-pages.nhl-pro-site.pages.dev";
 const CORS = {
   "Access-Control-Allow-Origin": DATA,
