@@ -222,6 +222,9 @@ jobs:
           node worker/test_data_source.js
           node --check worker/api.js
           node worker/test_api.js
+          test ! -e worker/telegram.js
+          test ! -e worker/test_worker.js
+          test ! -e test_telegram.js
           npx -y wrangler@4 deploy --dry-run --config worker/wrangler.toml
 
       - name: Construction du dossier statique
