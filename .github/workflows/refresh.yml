@@ -23,6 +23,8 @@ on:
   pull_request:
     branches:
       - main
+  schedule:
+    - cron: "15 * * * *"       # rafraîchissement automatique horaire
   workflow_dispatch:
     inputs:
       deploy:
@@ -30,9 +32,6 @@ on:
         required: false
         default: false
         type: boolean
-  # schedule:
-  #   - cron: "10 7 * * *"     # 07 h 10 UTC
-  #   - cron: "10 19 * * *"    # 19 h 10 UTC
 
 permissions:
   contents: write               # branche « historique » : mémoire des paris
