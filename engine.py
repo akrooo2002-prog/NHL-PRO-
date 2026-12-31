@@ -110,14 +110,46 @@ def news_par_abbr(raw):
 
 
 def poisson_geq(lam, k):
-    """P(X >= k) pour une loi de Poisson de paramètre lam (somme partielle)."""
+    """P(X >= k), stable aussi pour les événements extrêmement rares."""
+    if k <= 0:
+        return 1.0
     if lam <= 0:
         return 0.0
-    s, t = 0.0, math.exp(-lam)
-    for i in range(k):
-        s += t
-        t *= lam / (i + 1)
-    return max(0.0, 1.0 - s)
+    if lam < k:
+        # Somme directe de la queue : évite 1-CDF, qui annule les petites valeurs.
+        term = math.exp(-lam + k * math.log(lam) - math.lgamma(k + 1))
+        total = term
+        i = k
+        for _ in range(100000):
+            i += 1
+            term *= lam / i
+            total += term
+            if term <= total * 1e-15:
+                break
+        return min(1.0, max(0.0, total))
+    # Ici la queue n'est pas minuscule : le complément de la CDF est stable.
+    cdf = term = math.exp(-lam)
+    for i in range(1, k):
+        term *= lam / i
+        cdf += term
+    return min(1.0, max(0.0, 1.0 - cdf))
+
+def probabilite_seuil_winamax(player, target):
+    """Probabilité affichée par le modèle pour le même marché Winamax."""
+    model_keys = {
+        "2 buts ou plus": "doubleButeur",
+        "3 buts ou plus": "tripleButeur",
+        "2 points ou plus": "doublePointeur",
+        "3 points ou plus": "triplePointeur",
+    }
+    if target in model_keys:
+        return (player.get(model_keys[target]) or {}).get("prob")
+    lm = player.get("lambda") or {}
+    if target == "2 passes ou plus":
+        return poisson_geq(lm.get("a") or 0, 2)
+    if target == "3 passes ou plus":
+        return poisson_geq(lm.get("a") or 0, 3)
+    return None
 
 
 # ---------- modèle de MATCH : vainqueur, garantie Winamax, total de buts ----------
@@ -302,8 +334,8 @@ def traits_joueur(cur, prec, dix, lam_eq, domicile, defenseur, sv, b2b, adv_b2b)
 
 # ---------- labo 2 (27/12/2026) : modèle joueurs, vainqueur enrichi, combinés ----------
 # Appris sur 94 456 performances et 2 624 matchs de 2024-26, jugé sur 2026-27.
-# labo 3 : les 6 derniers coefficients portent sur le temps de jeu et le powerplay
-VERSION_MODELE = 3
+# labo 3 : temps de jeu et powerplay ; labo 4 : source NHL Stats REST + EV Winamax alignée sur les seuils
+VERSION_MODELE = 4
 MODELE_JOUEUR = {
     "buteur": [-1.23577, 0.22542, 0.15559, 0.71905, -0.01861, 0.01654, 0.14766, 0.40917, 0.03745, -0.87872, 0.04129, 0.16619, 0.69301, -0.04059, 0.00568, 0.41714, 1.57395, 0.0837, 0.03269, 0.51154, -0.30123],
     "passeur": [-0.33163, 0.0598, 0.52243, 0.12585, 0.04733, -0.27057, -0.13494, 0.46039, 0.02934, -0.14682, 0.0122, 0.15279, 0.68657, -0.03546, 0.04496, 1.20759, 1.65598, 0.0873, 0.12635, -0.31923, 0.77071, 0.03939, 0.00844, 0.07829, 0.22332, 0.01437, -0.06691],
@@ -1424,10 +1456,22 @@ def run(raw):
         # une cote que si cette forme désigne un seul joueur du match.
         def wx_resolve_player(label):
             # Les lignes combinées (A + B / A ou B) ne sont jamais des joueurs individuels.
-            if re.search(r"\s+(?:ou|et)\s+|\s*\+\s*", str(label or ""), flags=re.I):
+            raw_label = str(label or "").strip()
+            if re.search(r"\s+(?:ou|et)\s+|\s*\+\s*", raw_label, flags=re.I):
                 return None
-            hits = [p for p in game["players"] if wx_short_match(label, p.get("name",""))]
-            return hits[0] if len(hits) == 1 else None
+            hits = [p for p in game["players"] if wx_short_match(raw_label, p.get("name",""))]
+            if len(hits) == 1:
+                return hits[0]
+            # Certains libellés Winamax n'exposent que le nom de famille.
+            # Accepté uniquement si ce nom désigne un seul joueur dans ce match.
+            parts = wx_norm(raw_label).split()
+            if len(parts) == 1:
+                surname_hits = [p for p in game["players"]
+                                if wx_norm(p.get("name","")).split()
+                                and wx_norm(p.get("name","")).split()[-1] == parts[0]]
+                if len(surname_hits) == 1:
+                    return surname_hits[0]
+            return None
         for player in game["players"]:
             pr = [r for r in rows if wx_resolve_player(r.get("player")) is player
                   and isinstance(r.get("odds"), (int, float)) and not isinstance(r.get("odds"), bool)
@@ -1440,12 +1484,8 @@ def run(raw):
                 if target == "Buteur": prob = player.get("buteur",{}).get("prob",0)
                 elif target == "1 passe ou plus": prob = player.get("passeur",{}).get("prob",0)
                 elif target == "1 point ou plus": prob = player.get("pointeur",{}).get("prob",0)
-                elif target == "2 buts ou plus": prob = poisson_geq(lm.get("g") or 0,2)
-                elif target == "3 buts ou plus": prob = poisson_geq(lm.get("g") or 0,3)
-                elif target == "2 passes ou plus": prob = poisson_geq(lm.get("a") or 0,2)
-                elif target == "3 passes ou plus": prob = poisson_geq(lm.get("a") or 0,3)
-                elif target == "2 points ou plus": prob = poisson_geq(lm.get("pts") or 0,2)
-                elif target == "3 points ou plus": prob = poisson_geq(lm.get("pts") or 0,3)
+                elif target in ("2 buts ou plus","3 buts ou plus","2 passes ou plus","3 passes ou plus","2 points ou plus","3 points ou plus"):
+                    prob = probabilite_seuil_winamax(player, target)
                 elif target in ("1er tiers-temps - Buteur","2e tiers-temps - Buteur","3e tiers-temps - Buteur"):
                     prob = 1-math.exp(-max(0,lm.get("g") or 0)/3)
                 elif target == "Buteur et son equipe gagne":
@@ -1548,6 +1588,7 @@ def run(raw):
 
     out = {
         "generatedUtc": raw["generatedUtc"],
+        "modelVersion": VERSION_MODELE,
         "refSeason": ref, "activeSeason": active, "currentSeasonStarted": cur_started,
         "league": {"savePctAvg": round(sv_avg, 4), "shootingPctAvg": round(lg_sh_pct, 4),
                    "gaPerGame": round(ga_avg, 2), "shotsAgainst": round(sa_avg, 1),
