@@ -1,5 +1,5 @@
 # NHL PRO API Worker — live NHL data, SportsGameOdds proxy and refresh endpoint.
-name = "nhl-pro-api"
+name = "nhl-telegram-bot"
 main = "api.js"
 compatibility_date = "2026-01-01"
 
