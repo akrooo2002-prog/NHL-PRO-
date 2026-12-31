@@ -67,6 +67,8 @@ class FakeEl {
   }
   get innerHTML() { return (this._ih || "") + this.children.map(c => c.innerHTML).join(""); }
   appendChild(c) { if (c) c.parentNode = this; this.children.push(c); return c; }
+  append(...items) { items.forEach(c => this.appendChild(c)); }
+  remove() { if (this.parentNode && this.parentNode.removeChild) this.parentNode.removeChild(this); }
   removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); return c; }
   replaceChild(n, o) { const i = this.children.indexOf(o); if (i >= 0) this.children[i] = n; return o; }
   insertBefore(c, r) { const i = this.children.indexOf(r); i < 0 ? this.children.push(c) : this.children.splice(i, 0, c); return c; }
