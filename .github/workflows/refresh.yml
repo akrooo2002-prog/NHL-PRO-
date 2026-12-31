@@ -253,7 +253,7 @@ jobs:
           # adresse du proxy Live / Rafraîchir :
           #   · functions Netlify même origine ("/") par défaut ;
           #   · ou Worker Cloudflare si la variable WORKER_URL est définie.
-          WORKER_URL="https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"
+          WORKER_URL="https://nhl-pro-api.akro-nhl-pronos.workers.dev"
           printf '{"api":"%s"}\n' "$WORKER_URL" > dist/config.json
           echo "config.json -> $WORKER_URL"
           test -f dist/data/index.json
@@ -279,7 +279,7 @@ jobs:
         run: |
           set +e
           for i in $(seq 1 8); do
-            curl -fsS https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz -o /tmp/worker-health.json
+            curl -fsS https://nhl-pro-api.akro-nhl-pronos.workers.dev/healthz -o /tmp/worker-health.json
             [ $? -eq 0 ] && break
             sleep 5
           done
@@ -313,10 +313,10 @@ jobs:
             exit 1
           fi
           cat > dist/_redirects <<'EOF'
-          /live https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/live 200
-          /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
-          /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
-          /odds https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/odds 200
+          /live https://nhl-pro-api.akro-nhl-pronos.workers.dev/live 200
+          /refresh https://nhl-pro-api.akro-nhl-pronos.workers.dev/refresh 200
+          /healthz https://nhl-pro-api.akro-nhl-pronos.workers.dev/healthz 200
+          /odds https://nhl-pro-api.akro-nhl-pronos.workers.dev/odds 200
           EOF
           # Crée le projet Pages au premier déploiement ; s'il existe déjà, poursuit.
           npx -y wrangler@4 pages project create nhl-pro-site --production-branch=main || echo "Projet Pages déjà créé ou création à vérifier."
