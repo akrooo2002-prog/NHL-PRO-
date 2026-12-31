@@ -262,6 +262,8 @@ jobs:
 
       # Le Worker API sert les cotes SGO, le live NHL et le déclenchement du refresh.
       - name: Publication du Worker API NHL PRO
+        # non bloquant : un refus Cloudflare sur le Worker ne doit pas empêcher la publication du site
+        continue-on-error: true
         if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -275,6 +277,8 @@ jobs:
           npx -y wrangler@4 deploy --config worker/wrangler.toml
 
       - name: Contrôle de santé du Worker API
+        # non bloquant : un refus Cloudflare sur le Worker ne doit pas empêcher la publication du site
+        continue-on-error: true
         if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
         run: |
           set +e
