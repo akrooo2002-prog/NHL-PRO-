@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Tests offline du collecteur officiel NHL
+        run: python tests/test_nhl_stats_collector.py
       - name: Collect official NHL stats
         run: python nhl_stats_collector.py --rosters --output data/nhl_stats.json
       - name: Validate counts and app map
