@@ -121,13 +121,12 @@ jobs:
           python3 audit_calibration.py --min-train 100 --min-test 30
           python3 build_static.py dist
           node test_static.js dist
-          printf '{"api":"https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"}\\n' > dist/config.json
+          printf '{"api":"https://nhl-pro-api.akro-nhl-pronos.workers.dev"}\\n' > dist/config.json
           cat > dist/_redirects <<'EOF'
-          /telegram https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/telegram 200
-          /collecter https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/collecter 200
-          /live https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/live 200
-          /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
-          /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
+          /collecter https://nhl-pro-api.akro-nhl-pronos.workers.dev/collecter 200
+          /live https://nhl-pro-api.akro-nhl-pronos.workers.dev/live 200
+          /refresh https://nhl-pro-api.akro-nhl-pronos.workers.dev/refresh 200
+          /healthz https://nhl-pro-api.akro-nhl-pronos.workers.dev/healthz 200
           EOF
           sed -i "s|__SW_VERSION__|nhl-odds-$GITHUB_RUN_ID|" dist/sw.js
           echo "Build Winamax validé. La publication Cloudflare est réservée au workflow global après validation complète NHL PRO."
