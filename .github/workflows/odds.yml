@@ -121,7 +121,7 @@ jobs:
           python3 audit_calibration.py --min-train 100 --min-test 30
           python3 build_static.py dist
           node test_static.js dist
-          printf '{"api":"https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"}\\n' > dist/config.json
+          printf '{"api":"https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"}\n' > dist/config.json
           cat > dist/_redirects <<'EOF'
           /live https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/live 200
           /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
