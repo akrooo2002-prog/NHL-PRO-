@@ -253,7 +253,7 @@ jobs:
           # adresse du proxy Live / Rafraîchir :
           #   · functions Netlify même origine ("/") par défaut ;
           #   · ou Worker Cloudflare si la variable WORKER_URL est définie.
-          WORKER_URL="https://nhl-telegram-bot.akro-nhl-pronos.workers.dev"
+          WORKER_URL="https://nhl-pro-api.akro-nhl-pronos.workers.dev"
           printf '{"api":"%s"}\n' "$WORKER_URL" > dist/config.json
           echo "config.json -> $WORKER_URL"
           test -f dist/data/index.json
@@ -283,7 +283,7 @@ jobs:
         run: |
           set +e
           for i in $(seq 1 8); do
-            curl -fsS https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz -o /tmp/worker-health.json
+            curl -fsS https://nhl-pro-api.akro-nhl-pronos.workers.dev/healthz -o /tmp/worker-health.json
             [ $? -eq 0 ] && break
             sleep 5
           done
@@ -304,6 +304,16 @@ jobs:
                   f.write("- ✅ NHL PRO API, refresh cooldown and SGO API key configured.\n")
           PY
 
+      # Si le nouveau Worker ne répond pas, le site garde l'ancien (scores en direct).
+      - name: Choisir le Worker utilisé par le site
+        run: |
+          if curl -fsS -m 30 "https://nhl-pro-api.akro-nhl-pronos.workers.dev/live" -o /tmp/live.json && python3 -m json.tool /tmp/live.json >/dev/null; then
+            echo "Site relié à nhl-pro-api"
+          else
+            echo "::warning::nhl-pro-api ne répond pas : le site reste sur l'ancien Worker."
+            sed -i "s|nhl-pro-api.akro|nhl-telegram-bot.akro|g" dist/config.json
+          fi
+
       # Le site est publié sur Cloudflare Pages. Aucune clé n'entre dans les fichiers publiés.
       - name: Publication Cloudflare Pages
         if: success() && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
@@ -317,10 +327,10 @@ jobs:
             exit 1
           fi
           cat > dist/_redirects <<'EOF'
-          /live https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/live 200
-          /refresh https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/refresh 200
-          /healthz https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/healthz 200
-          /odds https://nhl-telegram-bot.akro-nhl-pronos.workers.dev/odds 200
+          /live https://nhl-pro-api.akro-nhl-pronos.workers.dev/live 200
+          /refresh https://nhl-pro-api.akro-nhl-pronos.workers.dev/refresh 200
+          /healthz https://nhl-pro-api.akro-nhl-pronos.workers.dev/healthz 200
+          /odds https://nhl-pro-api.akro-nhl-pronos.workers.dev/odds 200
           EOF
           # Crée le projet Pages au premier déploiement ; s'il existe déjà, poursuit.
           npx -y wrangler@4 pages project create nhl-pro-site --production-branch=main || echo "Projet Pages déjà créé ou création à vérifier."
