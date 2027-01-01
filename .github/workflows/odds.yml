@@ -4,19 +4,22 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/odds.yml", "scripts/veille_cotes.py"]
 
 permissions:
   contents: write
   actions: write
 
 concurrency:
-  group: rafraichissement
+  group: veille-cotes
   cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,8 +34,13 @@ jobs:
           python -m pip install 'playwright>=1.44,<2'
           python -m playwright install --with-deps chromium
 
-      - name: Collecter les marchés NHL indépendamment par match
-        run: python scripts/refresh.py
+      - name: Surveiller Winamax et publier dès la sortie des cotes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python scripts/veille_cotes.py
 
       - name: Archiver les réponses brutes Winamax (diagnostic obligatoire)
         if: always()
@@ -44,94 +52,3 @@ jobs:
             data/winamax_nhl_odds.json
           if-no-files-found: warn
           retention-days: 14
-
-      - name: Vérifier les compteurs réels du JSON avant publication
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          p=json.loads(Path("data/winamax_nhl_odds.json").read_text(encoding="utf-8"))
-          targets=["1 passe ou plus","2 passes ou plus","3 passes ou plus",
-                   "1 point ou plus","2 points ou plus","3 points ou plus"]
-          matches=p.get("matches") or []
-          rows=p.get("outcomes") or []
-          if not rows:
-              raise SystemExit("REFUS: aucune cote tarifée dans le JSON.")
-          for m in matches:
-              if m.get("markets_status")=="available":
-                  counts=m.get("counts") or {}
-                  missing=[t for t in targets if counts.get(t,0)<1]
-                  if missing:
-                      raise SystemExit(f"REFUS: match {m.get('match_id')} marqué available mais compteurs absents: {missing}")
-          print("updated_at:",p.get("updated_at"))
-          print("matchs:",len(matches),"; outcomes tarifés:",len(rows))
-          print("compteurs globaux:")
-          for t in targets:
-              print(f"  {t}: {sum(1 for r in rows if r.get('target')==t)}")
-          print("statuts par match:")
-          for m in matches:
-              print(f"  {m.get('match_id')} {m.get('markets_status')} raw_bets={m.get('raw_bets')} counts={m.get('counts')}")
-          PY
-
-      - name: Commit du JSON Winamax validé
-        id: commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f data/winamax_nhl_odds.json
-          if git diff --cached --quiet; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Aucune modification de cotes."
-          else
-            git commit -m "odds: refresh Winamax player markets with per-match diagnostics"
-            git push
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            if python3 -c "import json,sys;sys.exit(not json.load(open('data/winamax_nhl_odds.json')).get('journee_complete'))"; then
-              gh workflow run refresh.yml --ref main -f deploy=true || echo "::warning::publication à relancer à la main"
-            fi
-          fi
-
-      - name: Construire et valider les cotes Winamax (sans publication)
-        if: steps.commit.outputs.changed == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -e
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Secrets Cloudflare absents : JSON commité mais non publié."
-            exit 1
-          fi
-          # odds.yml tourne indépendamment du rafraîchissement complet :
-          # reconstruire l'analyse avant build_static (analyse.json est ignoré par git).
-          python3 fetch_pronos.py
-          python3 engine.py
-          python3 - <<'PY'
-          import json
-          d=json.load(open("data/analyse.json",encoding="utf-8"))
-          games=len(d.get("games") or [])
-          players=sum(len(g.get("players") or []) for g in d.get("games") or [])
-          if games < 20 or players < 500:
-              raise SystemExit(f"Analyse refusée: {games} matchs / {players} joueurs")
-          print(f"Analyse validée: {games} matchs / {players} joueurs")
-          PY
-          python3 server.py --selftest --skip-refresh
-          python3 test_paris.py
-          python3 test_match.py
-          python3 tests/test_winamax_collector.py
-          python3 tests/test_paris_winamax.py
-          python3 test_winamax.py
-          python3 audit_calibration.py --selftest
-          python3 audit_calibration.py --min-train 100 --min-test 30
-          python3 build_static.py dist
-          node test_static.js dist
-          printf '{"api":"https://nhl-pro-api.akro-nhl-pronos.workers.dev"}\n' > dist/config.json
-          cat > dist/_redirects <<'EOF'
-          /live https://nhl-pro-api.akro-nhl-pronos.workers.dev/live 200
-          /refresh https://nhl-pro-api.akro-nhl-pronos.workers.dev/refresh 200
-          /healthz https://nhl-pro-api.akro-nhl-pronos.workers.dev/healthz 200
-          EOF
-          sed -i "s|__SW_VERSION__|nhl-odds-$GITHUB_RUN_ID|" dist/sw.js
-          echo "Build Winamax validé. La publication Cloudflare est réservée au workflow global après validation complète NHL PRO."
