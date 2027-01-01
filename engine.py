@@ -20,7 +20,7 @@ import time
 import math
 import os
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 import bisect
 import random
 
@@ -1416,8 +1416,11 @@ def run(raw):
     wx_abbr = {wx_norm(name): ab for name, ab in FR2ABBR.items()}
     wx_by_pair = {}
     for wm in wx_matches:
-        h, a = wx_abbr.get(wx_norm(wm.get("home"))), wx_abbr.get(wx_norm(wm.get("away")))
-        if h and a: wx_by_pair[(h,a)] = str(wm.get("match_id"))
+        titre = str(wm.get("title") or "").split(" - ")
+        dom = wm.get("home") or (titre[0] if len(titre) == 2 else None)
+        ext = wm.get("away") or (titre[1] if len(titre) == 2 else None)
+        h, a = wx_abbr.get(wx_norm(dom)), wx_abbr.get(wx_norm(ext))
+        if h and a: wx_by_pair.setdefault((h,a), []).append((wm.get("start_ts"), str(wm.get("match_id"))))
     wx_by_id = {}
     for row in wx_rows:
         wx_by_id.setdefault(str(row.get("match_id")), []).append(row)
@@ -1448,7 +1451,10 @@ def run(raw):
                     and ((len(a[0]) == 1 and b[0].startswith(a[0])) or a[0] == b[0]))
 
     for game in games_out:
-        mid = wx_by_pair.get((game["home"],game["away"]))
+        # même affiche ET coup d'envoi à moins de 12 h : jamais les cotes d'un autre soir
+        debut = datetime.fromisoformat(game["startUtc"].replace("Z", "+00:00")).timestamp()
+        mid = next((m for ts, m in wx_by_pair.get((game["home"],game["away"]), [])
+                    if not ts or abs(ts - debut) < 43200), None)
         if not mid: continue
         rows = wx_by_id.get(mid, [])
         game["winamaxMatchId"] = mid

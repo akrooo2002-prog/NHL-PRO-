@@ -68,7 +68,7 @@ jobs:
           timeout 600s python3 scripts/refresh.py
           echo "Collecte Winamax fraîche terminée."
           python3 - <<'PY'
-          import json, os
+          import json, os, sys
           from datetime import datetime, timezone
           path="data/winamax_nhl_odds.json"
           if not os.path.isfile(path):
@@ -92,7 +92,10 @@ jobs:
           print(f"TOTAL Buteur conservé: {buteurs}")
           updated=datetime.fromisoformat(p["updated_at"].replace("Z","+00:00"))
           age=(datetime.now(timezone.utc)-updated).total_seconds()
-          if age > 10800:
+          sys.path.insert(0,"scripts")
+          from refresh import journee
+          fige = p.get("journee_complete") == journee(datetime.now(timezone.utc).timestamp())
+          if age > 10800 and not fige:
               raise SystemExit(f"Cotes Winamax trop anciennes ({age/60:.0f} min) : calculs annulés.")
           print(f"{len(rows)} cotes Winamax prêtes avant le moteur; âge {age/60:.0f} min.")
           PY

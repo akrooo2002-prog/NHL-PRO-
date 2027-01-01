@@ -1596,7 +1596,8 @@ function ligneBilan(p){
   const g=(S.d.games||[]).find(x=>x.id===p.gid);
   const d=el("button","bpick "+etat[0]);
   d.type="button";
-  d.innerHTML='<span class="bmain"><b>'+esc(p.nom)+'</b><small>'+esc(nomType(p.mk))+(p.match?" · "+esc(affiche(p.match)):"")+'</small></span>'
+  const coteW=p.winamaxOdd?' <em style="font-style:normal;color:#a8d7ff;white-space:nowrap">· cote '+f2(p.winamaxOdd)+'</em>':"";
+  d.innerHTML='<span class="bmain"><b>'+esc(p.nom)+coteW+'</b><small>'+esc(nomType(p.mk))+(p.match?" · "+esc(affiche(p.match)):"")+'</small></span>'
     +'<span class="bprob"><b>'+pcent(p.prob)+'</b><small>annoncé</small></span><span class="bres">'+etat[1]+'</span>';
   if(g) d.onclick=()=>goDetail(g.id); else d.disabled=true;
   return d;

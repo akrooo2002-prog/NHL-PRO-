@@ -362,10 +362,15 @@ def enregistrer(histo, analyse, maintenant):
                # on ne garde que les 36 h à venir : au-delà, les données bougeront
                and quand(g["startUtc"]) < maintenant + timedelta(hours=36)]
     ouverts = {g["id"] for g in a_venir}
+    anciennes = {k: p for k, p in picks.items() if p.get("winamaxOdd")}
     for k in [k for k, p in picks.items() if p["gid"] in ouverts and p.get("debut") and quand(p["debut"]) > maintenant]:
         del picks[k]
     for g in a_venir:
         for p in propositions(g):
+            vieux = anciennes.get(p["k"])
+            if vieux and not p.get("winamaxOdd"):   # une cote déjà relevée n'est pas perdue
+                p.update(winamaxOdd=vieux["winamaxOdd"], winamaxOdds=vieux.get("winamaxOdds") or [],
+                         oddsVerified=True)
             picks[p["k"]] = dict(p, v=VERSION_MODELE)
     for k in [k for k, t in tickets.items() if t.get("type") == "jackpot"
               and any(x["gid"] in ouverts for x in t["legs"])
