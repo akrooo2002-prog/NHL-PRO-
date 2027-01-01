@@ -243,9 +243,11 @@ const note = (cond, label, extra = "") => {
 
   // ---------- 3. override gardien ----------
   console.log("\n--- override gardien ---");
+  // le modèle du labo lit « svm », l'ancien calcul lit « sv » : comparer sur la même statistique
+  const force = x => (S.d.games.some(g => g.players.some(p => p.modele)) ? x.svm : x.sv);
   const g0 = S.d.games.find(g => {
-    const o = X.goalieOptions(g, g.home).filter(x => x.sv);
-    return o.length >= 2 && o[0].sv !== o[o.length - 1].sv;
+    const o = X.goalieOptions(g, g.home).filter(x => x.sv && force(x));
+    return o.length >= 2 && new Set(o.map(force)).size > 1;
   }) || S.d.games.find(g => !g.preseason) || S.d.games[0];
   const base = X.effG(g0);
   const cible = base.players.filter(p => p.abbr === g0.away && p.pointeur.score > 0
@@ -255,13 +257,13 @@ const note = (cond, label, extra = "") => {
   const opts = X.goalieOptions(g0, g0.home);
   // sv le plus faible => probabilité la plus haute (comparaison faible vs fort,
   // indépendante du gardien déjà annoncé qui peut être l'un des deux)
-  const tri = opts.filter(x => x.sv).sort((a, b) => a.sv - b.sv);
+  const tri = opts.filter(x => x.sv && force(x)).sort((a, b) => force(a) - force(b));
   const faible = tri[0], fort = tri[tri.length - 1];
   S.ov[g0.id] = { goalies: { [opp]: faible.playerId }, absents: [] };
   const q = X.effG(g0).players.find(p => p.id === cible.id);
   S.ov[g0.id] = { goalies: { [opp]: fort.playerId }, absents: [] };
   const q2 = X.effG(g0).players.find(p => p.id === cible.id);
-  ok(fort.sv > faible.sv && q.pointeur.prob > q2.pointeur.prob,
+  ok(force(fort) > force(faible) && q.pointeur.prob > q2.pointeur.prob,
      "gardien adverse plus faible => probabilité plus haute",
      `${(100 * q2.pointeur.prob).toFixed(1)} % (fort) -> ${(100 * q.pointeur.prob).toFixed(1)} % (faible)`);
   // modèle du labo : le gardien corrige la probabilité directement, sans toucher λ
