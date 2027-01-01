@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: rafraichissement
@@ -74,6 +75,8 @@ jobs:
 
       - name: Commit du JSON Winamax validé
         id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -85,6 +88,9 @@ jobs:
             git commit -m "odds: refresh Winamax player markets with per-match diagnostics"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
+            if python3 -c "import json,sys;sys.exit(not json.load(open('data/winamax_nhl_odds.json')).get('journee_complete'))"; then
+              gh workflow run refresh.yml --ref main -f deploy=true || echo "::warning::publication à relancer à la main"
+            fi
           fi
 
       - name: Construire et valider les cotes Winamax (sans publication)

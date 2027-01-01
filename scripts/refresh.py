@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Rafraîchit les cotes Winamax avec isolation par match et preuves brutes."""
 import json, sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent
 sys.path.insert(0,str(ROOT))
@@ -34,8 +35,40 @@ def write_payload(payload):
     tmp.write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding="utf-8")
     tmp.replace(OUT)
 
+def journee(ts):
+    """Soirée NHL à laquelle appartient un instant : elle change à 10 h, heure de Paris."""
+    return (datetime.fromtimestamp(ts,ZoneInfo("Europe/Paris"))-timedelta(hours=10)).date().isoformat()
+
+def figer(entries,old,now):
+    """Un match commencé garde ses cotes d'avant-match, même retiré par Winamax."""
+    out=[]
+    for m in entries:
+        prev=old.get(str(m["match_id"]))
+        commence=(m.get("start_ts") or now+1)<=now
+        out.append(prev if commence and prev and prev.get("outcomes") else m)
+    vus={str(m["match_id"]) for m in out}
+    out+=[m for k,m in old.items() if k not in vus and m.get("outcomes")
+          and now-36*3600<(m.get("start_ts") or 0)<=now]
+    return out
+
+def soiree_complete(entries,now):
+    """Vrai si tous les matchs de la soirée encore à jouer ont toutes leurs cotes."""
+    soir=[m for m in entries if m.get("start_ts") and journee(m["start_ts"])==journee(now)]
+    def complet(m):
+        rows=m.get("outcomes") or []
+        return {*TARGETS,"Buteur"}<={r.get("target") for r in rows}
+    a_venir=[m for m in soir if m["start_ts"]>now]
+    return bool(a_venir) and all(complet(m) for m in a_venir)
+
 def main():
     existing=read_existing_payload()
+    now=datetime.now(timezone.utc).timestamp()
+    if existing.get("journee_complete")==journee(now):
+        RAW.mkdir(parents=True,exist_ok=True)
+        (RAW/"cotes_figees.json").write_text(json.dumps({"journee":journee(now),
+            "updated_at":existing.get("updated_at")}),encoding="utf-8")
+        print("Cotes complètes pour la soirée : aucune nouvelle collecte avant demain 10 h (Paris).")
+        return 0
     old=load_previous()
     c=None
     try:
@@ -64,6 +97,7 @@ def main():
         return 0
     finally:
         if c is not None: c.close()
+    entries=figer(entries,old,now)
     flat=[]
     for m in entries:
         for r in m.get("outcomes") or []:
@@ -74,7 +108,8 @@ def main():
     summary={t:sum(r.get("target")==t for r in flat) for t in TARGETS}
     payload={"updated_at":datetime.now(timezone.utc).isoformat(),"last_attempt_at":datetime.now(timezone.utc).isoformat(),
              "collection_status":"fresh","collection_error":None,"source":"Winamax",
-             "matches":entries,"outcomes":flat,"summary":summary}
+             "matches":entries,"outcomes":flat,"summary":summary,
+             "journee_complete":journee(now) if soiree_complete(entries,now) else None}
     write_payload(payload)
     print("COMPTEURS RÉELS DU JSON GLOBAL")
     for t in TARGETS: print(f"  {t}: {summary[t]}")
